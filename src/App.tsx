@@ -7,6 +7,7 @@ import { InferSeoMetaPlugin } from '@unhead/addons';
 import { Suspense } from 'react';
 import NostrProvider from '@/components/NostrProvider';
 import { NostrSync } from '@/components/NostrSync';
+import { StartOsRelaySeed } from '@/components/StartOsRelaySeed';
 import { PWAManager } from '@/components/PWAManager';
 import { PersistentStorageManager } from '@/components/PersistentStorageManager';
 import { SessionManager } from '@/components/SessionManager';
@@ -58,6 +59,7 @@ export function App() {
               <NWCProvider>
                 <UserPreferencesProvider>
                   <NostrSync />
+                  <StartOsRelaySeed />
                   <EncryptionProvider>
                     <TooltipProvider>
                       <Toaster />

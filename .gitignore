@@ -31,3 +31,9 @@ yarn.lock
 .env
 .env.*
 !.env.example
+
+# StartOS package build output
+packages/start9/javascript
+packages/start9/.pack
+packages/start9/*.s9pk
+packages/start9/startos/manifest/index.ts.bak-local

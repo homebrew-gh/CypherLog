@@ -44,6 +44,10 @@ npm run dev
 npm run build
 ```
 
+### StartOS
+
+The website can be installed on the same StartOS server as FiatLife, ERV, and NoMoXcel. The package serves this site and, when Haven or Nostr RS Relay is already installed, points the browser at that relay. See [packages/start9/README.md](packages/start9/README.md).
+
 ### Run Tests
 
 ```bash

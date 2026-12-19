@@ -1,6 +1,6 @@
 // Cypher Log Service Worker
 // Version should be updated when deploying new versions
-const CACHE_VERSION = 'v5';
+const CACHE_VERSION = 'v6';
 const STATIC_CACHE = `cypherlog-static-${CACHE_VERSION}`;
 const DYNAMIC_CACHE = `cypherlog-dynamic-${CACHE_VERSION}`;
 
@@ -21,6 +21,7 @@ const MAX_DYNAMIC_CACHE_ITEMS = 50;
 const NEVER_CACHE_PATTERNS = [
   /^wss?:\/\//,  // WebSocket connections
   /\/api\//,     // API endpoints
+  /\/startos\.json$/, // StartOS relay hints, written when the service starts
 ];
 
 // Install event - cache app shell

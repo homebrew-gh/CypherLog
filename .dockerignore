@@ -1,0 +1,17 @@
+.git
+.github
+.gradle-home
+.vercel
+.ai
+android
+node_modules
+dist
+dist-ssr
+**/*.s9pk
+packages/start9/node_modules
+packages/start9/javascript
+packages/start9/.pack
+**/.DS_Store
+*.log
+.env
+.env.*

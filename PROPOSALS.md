@@ -1,7 +1,7 @@
 # Proposals
 
 Changes to, or extensions of, a normative mechanism (BACKEND.md, TimeStamp's rules) that
-CypherLog's spec needs. Each waits for Sam's answer before it is built. Status: **P1 decided by Sam (19 Dec 2026); P3, P4 and P5 accepted by Sam (20 Dec 2026); P2 and P6 withdrawn. P7 accepted by Sam (20 Dec 2026).** App-only choices that don't touch a shared mechanism are in `SCHEMA.md` itself.
+CypherLog's spec needs. Each waits for Sam's answer before it is built. Status: **P1 decided by Sam (19 Dec 2026); P3, P4 and P5 accepted by Sam (20 Dec 2026); P2 and P6 withdrawn. P7 accepted by Sam (20 Dec 2026). P8 asked for by Sam (20 Dec 2026).** App-only choices that don't touch a shared mechanism are in `SCHEMA.md` itself.
 
 ## P1. CypherLog has no relay importer
 
@@ -92,3 +92,36 @@ that would be a proposal in homebrew-transition.
 **Other options.** (a) Refuse `external_id` on a child a non-owner creates: breaks the web app's
 retry-safe creates for contributors. (b) Give a child its creator as owner: breaks C1 (a child's
 audience always equals its parent's).
+
+## P8. A server answers at every address its host gives it
+
+**Asked for by Sam, 20 Dec 2026**, after a picture upload from the web app on his box failed with
+`403 forbidden`. Replaces his earlier "one address is enough" (M6).
+
+**BACKEND §3 and rule 11** give a server one public URL: a cookie write must carry that URL's
+Origin, and a NIP-98 `u` tag must start with it. A StartOS box has several addresses at once: its
+`.local` name and LAN IP at home, the address StartTunnel gives it away from home, a Tor address.
+With one public URL, the web app works at one of them and refuses every change at the others
+(sign-in too). People should not have to know which address is "the" one.
+
+**Proposal.** A server has one *primary* URL (`<APP>_PUBLIC_URL`, used to build links: invitations,
+password reset, pairing) and a list of *other* URLs it also answers at (`<APP>_ALSO_URLS`,
+comma-separated). Everywhere the primary URL is compared today, any of them is accepted:
+
+- a cookie write's `Origin` may be the origin of any of them;
+- a NIP-98 event's `u` may be any of them followed by the request's path and query (sign-in,
+  per-request NIP-98, step-up and adding a key alike).
+
+The guard against other websites is unchanged: the list holds only addresses of this server, set by
+whoever runs it (on StartOS, by the package from the addresses StartOS assigns), never by a request.
+Session cookies stay host-only, so signing in at one address does not sign you in at another.
+
+**Affects.** The `homebrew-server` crate (`Config`, the cookie-write check, NIP-98 checks) and its
+SPEC.md; CypherLog's Start9 package passes every address StartOS gives the interface and restarts
+the server when that list changes. For a server with one address nothing changes. BACKEND §3 /
+rule 11 could say "one of the server's configured URLs"; that would be a proposal in
+homebrew-transition.
+
+**Other options.** (a) Keep one address and send people there: what Sam rejected. (b) Accept any
+Origin whose host resolves to this machine: not knowable from inside a container, and weaker.
+

@@ -27,7 +27,7 @@ arm-pack: check-deps
 
 image-import: check-deps
 	@chmod +x scripts/build-image-import.sh scripts/build-artifacts.sh scripts/docker.sh
-	@scripts/build-image-import.sh "start9/cypherlog/main:0.2.0"
+	@scripts/build-image-import.sh "start9/cypherlog/main:0.2.1"
 	@echo "Local Docker image ready."
 
 verify: check-deps
@@ -42,13 +42,13 @@ $(BASE_NAME).s9pk: $(INGREDIENTS) $(GIT_DEPS)
 	@$(MAKE) --no-print-directory ingredients
 	@echo "   Packing '$@'..."
 	@chmod +x scripts/start-cli-docker.sh
-	@scripts/start-cli-docker.sh s9pk pack --icon icon.svg -o $@
+	@scripts/start-cli-docker.sh s9pk pack --icon icon.png -o $@
 
 $(BASE_NAME)_%.s9pk: $(INGREDIENTS) $(GIT_DEPS)
 	@$(MAKE) --no-print-directory ingredients
 	@echo "   Packing '$@'..."
 	@chmod +x scripts/start-cli-docker.sh
-	@scripts/start-cli-docker.sh s9pk pack --icon icon.svg --arch=$* -o $@
+	@scripts/start-cli-docker.sh s9pk pack --icon icon.png --arch=$* -o $@
 
 check-deps:
 	@command -v start-cli >/dev/null || \

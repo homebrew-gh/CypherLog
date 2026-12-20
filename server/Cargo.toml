@@ -1,6 +1,6 @@
 [package]
 name = "cypherlog"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 description = "CypherLog's server: home records on homebrew-server (SCHEMA.md)."
 license = "MIT"
@@ -18,7 +18,7 @@ path = "src/main.rs"
 drills = ["homebrew-server/drills"]
 
 [dependencies]
-homebrew-server = { git = "https://github.com/homebrew-gh/homebrew-server.git", rev = "6ded2a66301bccd3319881a7126c014325b93d06" }
+homebrew-server = { git = "https://github.com/homebrew-gh/homebrew-server.git", rev = "6a1f9ca48f9c7dce5ffe866149670cd28177c56e" }
 axum = { version = "0.7", features = ["json", "macros"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
@@ -27,7 +27,7 @@ time = "0.3"
 url = "2"
 
 [dev-dependencies]
-homebrew-server = { git = "https://github.com/homebrew-gh/homebrew-server.git", rev = "6ded2a66301bccd3319881a7126c014325b93d06", features = ["testkit"] }
+homebrew-server = { git = "https://github.com/homebrew-gh/homebrew-server.git", rev = "6a1f9ca48f9c7dce5ffe866149670cd28177c56e", features = ["testkit"] }
 nostr = { version = "0.44", default-features = false, features = ["std", "nip44", "nip59"] }
 rand = "0.8"
 

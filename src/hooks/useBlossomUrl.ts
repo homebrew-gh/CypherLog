@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useUserPreferences } from '@/contexts/UserPreferencesContext';
 import { generateFallbackUrls } from '@/lib/blossom';
 import { isServerUrl } from '@/lib/api/client';
+import { UPLOAD_SCHEME, uploadPreviewUrl } from '@/lib/api/fileRefs';
 import { useAuthorizedUrl } from '@/hooks/server/useAuthorizedUrl';
 
 interface UseBlossomUrlOptions {
@@ -89,6 +90,19 @@ export function useBlossomUrl(
   // A file on the CypherLog server has no Blossom mirrors; on Android it is fetched with the
   // session token first (useAuthorizedUrl).
   const authorized = useAuthorizedUrl(originalUrl);
+  // A fresh upload (not yet on a saved record) is shown from the local copy.
+  if (originalUrl?.startsWith(UPLOAD_SCHEME)) {
+    const local = uploadPreviewUrl(originalUrl);
+    return {
+      currentUrl: local ?? '',
+      isLoading: false,
+      hasFailed: !local,
+      tryNextUrl: () => {},
+      reset,
+      currentIndex: 0,
+      totalUrls: 1,
+    };
+  }
   if (originalUrl && isServerUrl(originalUrl)) {
     return {
       currentUrl: authorized.url ?? '',

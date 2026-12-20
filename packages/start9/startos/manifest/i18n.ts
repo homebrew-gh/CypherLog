@@ -9,5 +9,5 @@ export const long = {
 
 export const installAlert = {
   en_US:
-    'Before the first start, run the "Create First Account" action to make your admin account. Then open the Web UI. In the Android app, enter the address shown by "Choose Sign-in Address". Trust this server’s root certificate on each device so the .local address opens.',
+    'Before the first start, run the "Create First Account" action to make your admin account. Then open the Web UI. In the Android app, enter an address that reaches this server from where the phone is (the StartTunnel address works at home and away). Trust this server’s root certificate on each device so the .local address opens.',
 }

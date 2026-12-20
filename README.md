@@ -14,7 +14,7 @@ Your private home management hub. Track your property, appliances, vehicles, mai
 
 ### StartOS
 
-Build and sideload the package, then run **Create First Account** and **Choose Sign-in Address**. See [packages/start9/README.md](packages/start9/README.md).
+Build and sideload the package, then run **Create First Account**. See [packages/start9/README.md](packages/start9/README.md).
 
 ```bash
 cd packages/start9 && npm ci && make x86-import

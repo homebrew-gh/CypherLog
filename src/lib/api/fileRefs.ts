@@ -13,6 +13,18 @@ export function uploadRef(sha256: string): string {
   return `${UPLOAD_SCHEME}${sha256}`;
 }
 
+/** Local copies of this session's uploads, so a screen can preview one before its record is saved. */
+const uploadPreviews = new Map<string, string>();
+
+export function rememberUpload(sha256: string, file: Blob): void {
+  if (!uploadPreviews.has(sha256)) uploadPreviews.set(sha256, URL.createObjectURL(file));
+}
+
+/** For a fresh upload's `cypherlog-file:` ref, a URL the browser can show; otherwise undefined. */
+export function uploadPreviewUrl(url: string): string | undefined {
+  return url.startsWith(UPLOAD_SCHEME) ? uploadPreviews.get(url.slice(UPLOAD_SCHEME.length)) : undefined;
+}
+
 /** The URL a screen shows for one of a record's files. */
 export function urlOf(r: ServerRecord, f: RecordFile): string {
   if (f.status === 'external') return f.external_url ?? '';

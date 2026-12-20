@@ -401,7 +401,7 @@ dependencies = [
 
 [[package]]
 name = "cypherlog"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "axum",
  "homebrew-server",
@@ -717,7 +717,7 @@ dependencies = [
 [[package]]
 name = "homebrew-server"
 version = "0.1.0"
-source = "git+https://github.com/homebrew-gh/homebrew-server.git?rev=6ded2a66301bccd3319881a7126c014325b93d06#6ded2a66301bccd3319881a7126c014325b93d06"
+source = "git+https://github.com/homebrew-gh/homebrew-server.git?rev=6a1f9ca48f9c7dce5ffe866149670cd28177c56e#6a1f9ca48f9c7dce5ffe866149670cd28177c56e"
 dependencies = [
  "aes-gcm",
  "anyhow",

@@ -9,8 +9,9 @@ export class ApiError extends Error {
   constructor(
     public readonly status: number,
     public readonly code: string,
+    message?: string,
   ) {
-    super(code ? `${status}: ${code}` : `HTTP ${status}`);
+    super(message ?? (code ? `${status}: ${code}` : `HTTP ${status}`));
     this.name = 'ApiError';
   }
 
@@ -143,6 +144,15 @@ export async function apiRequest<T = unknown>(path: string, opts: RequestOptions
   }
   if (!res.ok) {
     const code = json && typeof json === 'object' && 'error' in json ? String((json as { error: unknown }).error) : '';
+    // In a browser, a refused write is almost always the page being open at an address other
+    // than the server's own (the server's guard against other websites).
+    if (res.status === 403 && code === 'forbidden' && !isNativeApp() && method !== 'GET' && !token) {
+      throw new ApiError(
+        res.status,
+        code,
+        `The server refused this change because CypherLog is open at ${window.location.origin}, which isn't one of the server's own addresses. Restart CypherLog on your server so it picks up its current addresses, or open it at its .local address.`,
+      );
+    }
     throw new ApiError(res.status, code);
   }
   return json as T;

@@ -2,8 +2,8 @@
 
 Runs the CypherLog server (`server/`, on the shared `homebrew-server` crate) as a `.s9pk` for
 **StartOS 0.4.x**. The server serves the web app and keeps its data folder at `/data/server` on
-the `main` volume. Actions: Create First Account (bootstrap), Choose Sign-in Address (the one
-`CYPHERLOG_PUBLIC_URL`), Reset an Account (reclaim). Backups snapshot the database first and
+the `main` volume. Actions: Create First Account (bootstrap), Choose Link Address (which address is
+`CYPHERLOG_PUBLIC_URL`; every other interface address goes in `CYPHERLOG_ALSO_URLS`), Reset an Account (reclaim). Backups snapshot the database first and
 restore through `cypherlog restore`, which starts a new sync epoch. No relay dependency.
 
 ## Prereqs

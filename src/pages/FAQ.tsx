@@ -51,7 +51,7 @@ const FAQ_ITEMS = [
   },
   {
     question: 'What address do I use?',
-    answer: 'The address shown by the "Choose Sign-in Address" action on StartOS, usually https://….local on your home network. CypherLog accepts sign-ins at that one address. Trust your server\'s root certificate on each computer and phone so the address opens without warnings.',
+    answer: 'Any address StartOS gives CypherLog: https://….local on your home network, the StartTunnel address away from home, or Tor. You sign in once at each address you use. On the phone, the StartTunnel address works at home and away. Trust your server\'s root certificate on each computer and phone so the address opens without warnings.',
   },
   {
     question: 'I\'m locked out. What now?',

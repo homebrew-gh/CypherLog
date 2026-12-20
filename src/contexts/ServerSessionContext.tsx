@@ -5,7 +5,7 @@
  * in with a Nostr signer or, without Nostr, with a password. A Nostr login in the app is only the
  * signer used for the server's sign-in challenge.
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { ApiError, NoServerError, ServerUnreachableError } from '@/lib/api/client';
@@ -77,10 +77,13 @@ async function loadSession(signal: AbortSignal): Promise<SessionData> {
 
 export function ServerSessionProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
-  const hasServer = !isNativeApp() || !!getStoredServerUrl();
+  // Kept in state, not only read from storage: choosing a server on Android must re-render the
+  // gate (clearing the query cache doesn't, because the session query was disabled until now).
+  const [storedServer, setStoredServer] = useState(() => getStoredServerUrl());
+  const hasServer = !isNativeApp() || !!storedServer;
 
   const q = useQuery({
-    queryKey: SESSION_QUERY_KEY,
+    queryKey: [...SESSION_QUERY_KEY, storedServer ?? ''],
     queryFn: ({ signal }) => loadSession(signal),
     enabled: hasServer,
     retry: (n, e) => !(e instanceof NoServerError) && n < 2,
@@ -126,6 +129,7 @@ export function ServerSessionProvider({ children }: { children: ReactNode }) {
       setSessionToken(null);
       setStoredHousehold(null);
       setStoredServerUrl(url);
+      setStoredServer(url);
       qc.clear();
     },
     [qc],

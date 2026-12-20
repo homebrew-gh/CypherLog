@@ -1,7 +1,8 @@
 /**
  * The one way the app talks to the CypherLog server (`/api/v1`, SCHEMA §3, docs/openapi.json).
  */
-import { getSessionToken, serverBase } from './server';
+import { CapacitorHttp, type HttpResponse } from '@capacitor/core';
+import { getSessionToken, isNativeApp, serverBase } from './server';
 
 /** An answer other than 2xx. `status` and the server's `error` text are kept for callers. */
 export class ApiError extends Error {
@@ -71,6 +72,31 @@ export function apiUrl(path: string, query?: Query): string {
   return u.toString();
 }
 
+async function nativeJsonRequest<T>(url: string, method: string, headers: Record<string, string>, body: unknown): Promise<T> {
+  const base = serverBase();
+  const h: Record<string, string> = { ...headers, 'Content-Type': 'application/json' };
+  if (base) h.Origin = new URL(base).origin;
+  let res: HttpResponse;
+  try {
+    res = await CapacitorHttp.request({ url, method, headers: h, data: body ?? {} });
+  } catch (e) {
+    throw new ServerUnreachableError(e);
+  }
+  let json: unknown = res.data;
+  if (typeof json === 'string' && json) {
+    try {
+      json = JSON.parse(json);
+    } catch {
+      json = undefined;
+    }
+  }
+  if (res.status < 200 || res.status >= 300) {
+    const code = json && typeof json === 'object' && 'error' in json ? String((json as { error: unknown }).error) : '';
+    throw new ApiError(res.status, code);
+  }
+  return (res.status === 204 ? undefined : json) as T;
+}
+
 export async function apiRequest<T = unknown>(path: string, opts: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   const token = getSessionToken();
@@ -83,10 +109,19 @@ export async function apiRequest<T = unknown>(path: string, opts: RequestOptions
     body = JSON.stringify(opts.body);
     headers['Content-Type'] = 'application/json';
   }
+  const method = opts.method ?? (body ? 'POST' : 'GET');
+  // Sign-in sets a cookie, so the server wants its own site's Origin on it (BACKEND rule 11, a
+  // guard against other websites). The Android app is a first-party client of the server it was
+  // given, but its webview's origin is https://localhost, and the patched fetch drops an Origin
+  // header (browsers forbid setting it). So native writes without a token (sign-in, invitations)
+  // go straight to the native HTTP plugin with the server's own origin.
+  if (isNativeApp() && !token && method !== 'GET' && !opts.raw) {
+    return nativeJsonRequest<T>(apiUrl(path, opts.query), method, headers, opts.body);
+  }
   let res: Response;
   try {
     res = await fetch(apiUrl(path, opts.query), {
-      method: opts.method ?? (body ? 'POST' : 'GET'),
+      method,
       headers,
       body,
       credentials: 'same-origin',

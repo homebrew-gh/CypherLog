@@ -120,3 +120,8 @@ export async function listHouseholds(signal?: AbortSignal): Promise<Household[]>
 export function createHousehold(slug: string, title: string): Promise<Household> {
   return api.post<Household>('/api/v1/households', { slug, title });
 }
+
+/** Set a new password from a one-time reset link (`/reset-password#token=…`). */
+export async function confirmPasswordReset(token: string, newPassword: string): Promise<void> {
+  await api.post('/api/v1/auth/password-reset/confirm', { token, new_password: newPassword });
+}

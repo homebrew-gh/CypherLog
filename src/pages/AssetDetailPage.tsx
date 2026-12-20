@@ -44,7 +44,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { BlossomDocumentLink } from '@/components/BlossomMedia';
-import { useCurrentUser } from '@/hooks/useCurrentUser';
+import { useServerSession } from '@/contexts/ServerSessionContext';
 import { useAppliances, useApplianceById } from '@/hooks/useAppliances';
 import { useVehicles, useVehicleById } from '@/hooks/useVehicles';
 import { useMaintenance, useMaintenanceByAppliance, useMaintenanceByVehicle, useMaintenanceByCompanyId, calculateNextDueDate, formatDueDate, isOverdue, isDueSoon } from '@/hooks/useMaintenance';
@@ -54,9 +54,8 @@ import { useCompanyById, useCompanies } from '@/hooks/useCompanies';
 import { useCompanyWorkLogsByCompanyId, useCompanyWorkLogActions } from '@/hooks/useCompanyWorkLogs';
 import { useVetVisitsByCompanyId } from '@/hooks/useVetVisits';
 import { usePets } from '@/hooks/usePets';
-import { useSubscriptionsByCompanyId, useSubscriptions } from '@/hooks/useSubscriptions';
 import { useCurrency } from '@/hooks/useCurrency';
-import { FUEL_TYPES, type MaintenanceSchedule, type Warranty, type Company, type Subscription, type CompanyWorkLog, type VetVisit } from '@/lib/types';
+import { FUEL_TYPES, type MaintenanceSchedule, type Warranty, type Company, type CompanyWorkLog, type VetVisit } from '@/lib/types';
 import { CompanyWorkLogDialog } from '@/components/CompanyWorkLogDialog';
 import { ApplianceDialog } from '@/components/ApplianceDialog';
 import { VehicleDialog } from '@/components/VehicleDialog';
@@ -364,46 +363,6 @@ function CompanySection({ companyIds, companies }: { companyIds: string[]; compa
   );
 }
 
-// SubscriptionSection component
-function SubscriptionSection({ subscriptions }: { subscriptions: Subscription[] }) {
-  const { formatForDisplay } = useCurrency();
-  return (
-    <div className="space-y-4">
-      {subscriptions.map((subscription) => (
-        <Card key={subscription.id}>
-          <CardContent className="py-4">
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex-1">
-                <div className="flex items-center gap-2 mb-2">
-                  <h4 className="font-semibold">{subscription.name}</h4>
-                  <Badge variant="outline">{subscription.subscriptionType}</Badge>
-                </div>
-
-                <div className="flex items-center gap-4 text-sm">
-                  <span className="font-semibold text-lg text-primary">
-                    {formatForDisplay(subscription.cost, subscription.currency)}
-                  </span>
-                  <span className="text-muted-foreground">/ {subscription.billingFrequency}</span>
-                </div>
-
-                {subscription.companyName && (
-                  <p className="text-sm text-muted-foreground mt-2">
-                    Provider: {subscription.companyName}
-                  </p>
-                )}
-
-                {subscription.notes && (
-                  <p className="text-sm text-muted-foreground mt-2 italic">"{subscription.notes}"</p>
-                )}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      ))}
-    </div>
-  );
-}
-
 // Appliance Detail Content
 function ApplianceDetailContent({ id }: { id: string }) {
   const navigate = useNavigate();
@@ -414,7 +373,6 @@ function ApplianceDetailContent({ id }: { id: string }) {
   const warranties = useWarrantiesByApplianceId(id);
   const { data: companies = [] } = useCompanies();
   const { formatForDisplay } = useCurrency();
-  const { data: subscriptions = [] } = useSubscriptions();
 
   // Get company IDs from maintenance and warranties
   const companyIds = [
@@ -422,11 +380,6 @@ function ApplianceDetailContent({ id }: { id: string }) {
     ...warranties.filter(w => w.companyId).map(w => w.companyId!),
   ];
   const uniqueCompanyIds = [...new Set(companyIds)];
-
-  // Get subscriptions linked to any of these companies
-  const linkedSubscriptions = subscriptions.filter(
-    s => s.companyId && uniqueCompanyIds.includes(s.companyId)
-  );
 
   useSeoMeta({
     title: appliance ? `${appliance.model} - Cypher Log` : 'Appliance Details - Cypher Log',
@@ -624,25 +577,6 @@ function ApplianceDetailContent({ id }: { id: string }) {
           </section>
         )}
 
-        {/* Subscriptions Section */}
-        {linkedSubscriptions.length > 0 && (
-          <section>
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <CreditCard className="h-5 w-5 text-primary" />
-                  Related Subscriptions
-                </CardTitle>
-                <CardDescription>
-                  {linkedSubscriptions.length} subscription{linkedSubscriptions.length !== 1 ? 's' : ''} from linked companies
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <SubscriptionSection subscriptions={linkedSubscriptions} />
-              </CardContent>
-            </Card>
-          </section>
-        )}
       </main>
     </div>
   );
@@ -657,7 +591,6 @@ function VehicleDetailContent({ id }: { id: string }) {
   const maintenance = useMaintenanceByVehicle(id);
   const warranties = useWarrantiesByVehicleId(id);
   const { data: companies = [] } = useCompanies();
-  const { data: subscriptions = [] } = useSubscriptions();
 
   // Get company IDs from maintenance and warranties
   const companyIds = [
@@ -665,11 +598,6 @@ function VehicleDetailContent({ id }: { id: string }) {
     ...warranties.filter(w => w.companyId).map(w => w.companyId!),
   ];
   const uniqueCompanyIds = [...new Set(companyIds)];
-
-  // Get subscriptions linked to any of these companies
-  const linkedSubscriptions = subscriptions.filter(
-    s => s.companyId && uniqueCompanyIds.includes(s.companyId)
-  );
 
   useSeoMeta({
     title: vehicle ? `${vehicle.name} - Cypher Log` : 'Vehicle Details - Cypher Log',
@@ -1001,25 +929,6 @@ function VehicleDetailContent({ id }: { id: string }) {
           </section>
         )}
 
-        {/* Subscriptions Section */}
-        {linkedSubscriptions.length > 0 && (
-          <section>
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <CreditCard className="h-5 w-5 text-primary" />
-                  Related Subscriptions
-                </CardTitle>
-                <CardDescription>
-                  {linkedSubscriptions.length} subscription{linkedSubscriptions.length !== 1 ? 's' : ''} from linked companies
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <SubscriptionSection subscriptions={linkedSubscriptions} />
-              </CardContent>
-            </Card>
-          </section>
-        )}
       </main>
     </div>
   );
@@ -1031,18 +940,12 @@ function HomeFeatureDetailContent({ featureName }: { featureName: string }) {
   const { data: allMaintenance = [] } = useMaintenance();
   const { data: allWarranties = [] } = useWarranties();
   const { data: companies = [] } = useCompanies();
-  const { data: subscriptions = [] } = useSubscriptions();
 
   // Filter maintenance schedules for this home feature
   const maintenance = allMaintenance.filter(m => m.homeFeature === featureName && !m.applianceId && !m.vehicleId);
   
   // Filter warranties for this home feature
   const warranties = allWarranties.filter(w => w.linkedType === 'home_feature' && w.linkedItemName === featureName);
-
-  // Filter subscriptions linked to this home feature
-  const linkedSubscriptions = subscriptions.filter(
-    s => s.linkedAssetType === 'home_feature' && s.linkedAssetName === featureName
-  );
 
   // Get company IDs from maintenance and warranties
   const companyIds = [
@@ -1165,25 +1068,6 @@ function HomeFeatureDetailContent({ featureName }: { featureName: string }) {
           </section>
         )}
 
-        {/* Subscriptions Section */}
-        {linkedSubscriptions.length > 0 && (
-          <section>
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <CreditCard className="h-5 w-5 text-primary" />
-                  Related Subscriptions
-                </CardTitle>
-                <CardDescription>
-                  {linkedSubscriptions.length} subscription{linkedSubscriptions.length !== 1 ? 's' : ''} linked to this home feature
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <SubscriptionSection subscriptions={linkedSubscriptions} />
-              </CardContent>
-            </Card>
-          </section>
-        )}
       </main>
     </div>
   );
@@ -1250,7 +1134,6 @@ function CompanyDetailContent({ id }: { id: string }) {
   const company = useCompanyById(id);
   const maintenance = useMaintenanceByCompanyId(id);
   const warranties = useWarrantiesByCompanyId(id);
-  const subscriptions = useSubscriptionsByCompanyId(id);
   const workLogs = useCompanyWorkLogsByCompanyId(id);
   const vetVisitsForCompany = useVetVisitsByCompanyId(id);
   const { data: allPets = [] } = usePets();
@@ -1763,25 +1646,6 @@ function CompanyDetailContent({ id }: { id: string }) {
           </section>
         )}
 
-        {/* Subscriptions Section */}
-        {subscriptions.length > 0 && (
-          <section>
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <CreditCard className="h-5 w-5 text-primary" />
-                  Subscriptions
-                </CardTitle>
-                <CardDescription>
-                  {subscriptions.length} subscription{subscriptions.length !== 1 ? 's' : ''} with this company
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <SubscriptionSection subscriptions={subscriptions} />
-              </CardContent>
-            </Card>
-          </section>
-        )}
       </main>
 
       <CompanyWorkLogDialog
@@ -1861,7 +1725,9 @@ function LoadingSkeleton() {
 // Main Page Component
 export function AssetDetailPage() {
   const { type, id } = useParams<{ type: string; id: string }>();
-  const { user } = useCurrentUser();
+  // Signed in to the server (the record screens no longer need a Nostr login).
+  const { status: sessionStatus } = useServerSession();
+  const user = sessionStatus !== 'signed-out' && sessionStatus !== 'no-server';
 
   // Require login
   if (!user) {

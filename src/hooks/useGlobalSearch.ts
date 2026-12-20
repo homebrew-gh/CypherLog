@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { useAppliances } from './useAppliances';
 import { useVehicles } from './useVehicles';
 import { useCompanies } from './useCompanies';
-import { useSubscriptions } from './useSubscriptions';
 import { useWarranties } from './useWarranties';
 import { useMaintenance } from './useMaintenance';
 import { usePets } from './usePets';
@@ -11,7 +10,6 @@ import type {
   Appliance, 
   Vehicle, 
   Company, 
-  Subscription, 
   Warranty, 
   MaintenanceSchedule,
   Pet,
@@ -23,7 +21,6 @@ export type SearchResultType =
   | 'appliance' 
   | 'vehicle' 
   | 'company' 
-  | 'subscription' 
   | 'warranty' 
   | 'maintenance'
   | 'pet'
@@ -35,14 +32,13 @@ export interface SearchResult {
   title: string;
   subtitle?: string;
   meta?: string;
-  item: Appliance | Vehicle | Company | Subscription | Warranty | MaintenanceSchedule | Pet | Project;
+  item: Appliance | Vehicle | Company | Warranty | MaintenanceSchedule | Pet | Project;
 }
 
 export interface GroupedSearchResults {
   appliances: SearchResult[];
   vehicles: SearchResult[];
   companies: SearchResult[];
-  subscriptions: SearchResult[];
   warranties: SearchResult[];
   maintenance: SearchResult[];
   pets: SearchResult[];
@@ -137,29 +133,6 @@ function searchCompanies(companies: Company[], query: string): SearchResult[] {
       subtitle: c.serviceType,
       meta: c.contactName,
       item: c,
-    }));
-}
-
-function searchSubscriptions(subscriptions: Subscription[], query: string): SearchResult[] {
-  return subscriptions
-    .filter(s => !s.isArchived && matchesQuery(
-      query,
-      s.name,
-      s.subscriptionType,
-      s.companyName,
-      s.notes,
-      s.linkedAssetName,
-      s.cost,
-      s.currency,
-      s.billingFrequency
-    ))
-    .map(s => ({
-      type: 'subscription' as const,
-      id: s.id,
-      title: s.name,
-      subtitle: s.subscriptionType,
-      meta: s.cost,
-      item: s,
     }));
 }
 
@@ -285,14 +258,13 @@ export function useGlobalSearch(query: string): {
   const { data: appliances = [], isLoading: appliancesLoading } = useAppliances();
   const { data: vehicles = [], isLoading: vehiclesLoading } = useVehicles();
   const { data: companies = [], isLoading: companiesLoading } = useCompanies();
-  const { data: subscriptions = [], isLoading: subscriptionsLoading } = useSubscriptions();
   const { data: warranties = [], isLoading: warrantiesLoading } = useWarranties();
   const { data: maintenance = [], isLoading: maintenanceLoading } = useMaintenance();
   const { data: pets = [], isLoading: petsLoading } = usePets();
   const { data: projects = [], isLoading: projectsLoading } = useProjects();
 
   const isLoading = appliancesLoading || vehiclesLoading || companiesLoading || 
-                    subscriptionsLoading || warrantiesLoading || maintenanceLoading ||
+                    warrantiesLoading || maintenanceLoading ||
                     petsLoading || projectsLoading;
 
   const hasQuery = query.trim().length > 0;
@@ -303,7 +275,6 @@ export function useGlobalSearch(query: string): {
         appliances: [],
         vehicles: [],
         companies: [],
-        subscriptions: [],
         warranties: [],
         maintenance: [],
         pets: [],
@@ -317,20 +288,18 @@ export function useGlobalSearch(query: string): {
       appliances: searchAppliances(appliances, q),
       vehicles: searchVehicles(vehicles, q),
       companies: searchCompanies(companies, q),
-      subscriptions: searchSubscriptions(subscriptions, q),
       warranties: searchWarranties(warranties, q),
       maintenance: searchMaintenance(maintenance, q),
       pets: searchPets(pets, q),
       projects: searchProjects(projects, q),
     };
-  }, [query, hasQuery, appliances, vehicles, companies, subscriptions, warranties, maintenance, pets, projects]);
+  }, [query, hasQuery, appliances, vehicles, companies, warranties, maintenance, pets, projects]);
 
   const totalCount = useMemo(() => {
     return (
       results.appliances.length +
       results.vehicles.length +
       results.companies.length +
-      results.subscriptions.length +
       results.warranties.length +
       results.maintenance.length +
       results.pets.length +
@@ -361,7 +330,6 @@ export function useFlatSearchResults(query: string): {
       ...results.appliances,
       ...results.vehicles,
       ...results.companies,
-      ...results.subscriptions,
       ...results.warranties,
       ...results.maintenance,
       ...results.pets,

@@ -2,7 +2,6 @@ import { useAppliances } from './useAppliances';
 import { useMaintenance } from './useMaintenance';
 import { useVehicles } from './useVehicles';
 import { useCompanies } from './useCompanies';
-import { useSubscriptions } from './useSubscriptions';
 import { useWarranties } from './useWarranties';
 import { usePets } from './usePets';
 import type { TabId } from '@/contexts/UserPreferencesContext';
@@ -22,7 +21,6 @@ export function useTabData(tabId: TabId): TabDataInfo {
   const { data: maintenance = [] } = useMaintenance();
   const { data: vehicles = [] } = useVehicles();
   const { data: companies = [] } = useCompanies();
-  const { data: subscriptions = [] } = useSubscriptions();
   const { data: warranties = [] } = useWarranties();
   const { data: pets = [] } = usePets();
 
@@ -57,14 +55,6 @@ export function useTabData(tabId: TabId): TabDataInfo {
         count: companies.length,
         itemName: 'company',
         itemNamePlural: 'companies',
-      };
-
-    case 'subscriptions':
-      return {
-        hasData: subscriptions.length > 0,
-        count: subscriptions.length,
-        itemName: 'subscription',
-        itemNamePlural: 'subscriptions',
       };
 
     case 'warranties':
@@ -110,7 +100,6 @@ export function useAllTabsData(tabIds: TabId[]): Record<TabId, TabDataInfo> {
   const { data: maintenance = [] } = useMaintenance();
   const { data: vehicles = [] } = useVehicles();
   const { data: companies = [] } = useCompanies();
-  const { data: subscriptions = [] } = useSubscriptions();
   const { data: warranties = [] } = useWarranties();
   const { data: pets = [] } = usePets();
 
@@ -151,15 +140,6 @@ export function useAllTabsData(tabIds: TabId[]): Record<TabId, TabDataInfo> {
           count: companies.length,
           itemName: 'company',
           itemNamePlural: 'companies',
-        };
-        break;
-
-      case 'subscriptions':
-        result[tabId] = {
-          hasData: subscriptions.length > 0,
-          count: subscriptions.length,
-          itemName: 'subscription',
-          itemNamePlural: 'subscriptions',
         };
         break;
 

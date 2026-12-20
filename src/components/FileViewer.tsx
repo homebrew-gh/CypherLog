@@ -28,7 +28,11 @@ type ViewableFileType = 'image' | 'pdf' | 'unknown';
 /** Detect file type from URL */
 function getFileType(url: string): ViewableFileType {
   try {
-    const pathname = new URL(url).pathname.toLowerCase();
+    const parsed = new URL(url);
+    const mime = new URLSearchParams(parsed.hash.slice(1)).get('mime') ?? '';
+    if (mime.startsWith('image/')) return 'image';
+    if (mime === 'application/pdf') return 'pdf';
+    const pathname = parsed.pathname.toLowerCase();
     
     // Image extensions
     if (/\.(jpg|jpeg|png|gif|webp|svg|bmp|ico)$/i.test(pathname)) {
@@ -49,7 +53,10 @@ function getFileType(url: string): ViewableFileType {
 /** Get filename from URL */
 function getFileName(url: string): string {
   try {
-    const pathname = new URL(url).pathname;
+    const parsed = new URL(url);
+    const named = new URLSearchParams(parsed.hash.slice(1)).get('name');
+    if (named) return named;
+    const pathname = parsed.pathname;
     const filename = pathname.split('/').pop() || 'file';
     // Truncate long hash-based filenames
     if (filename.length > 40) {

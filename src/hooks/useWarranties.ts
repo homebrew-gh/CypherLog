@@ -1,221 +1,92 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { NostrEvent } from '@nostrify/nostrify';
+/**
+ * useWarranties - warranties on the CypherLog server (SCHEMA §2.10).
+ *
+ * What a warranty covers is a `covers` link to an item, vehicle or home feature (a custom name
+ * stays in `covered_item_name`); its provider a `provider` link to a company (or `provider_name`).
+ * The server works out `end_date` from a length when no end date is given.
+ */
+import { useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 
-import { useNostr } from '@nostrify/react';
-import { useCurrentUser } from './useCurrentUser';
-import { useNostrPublish } from './useNostrPublish';
-import { useAppContext } from '@/hooks/useAppContext';
-import { useUserPreferences } from '@/contexts/UserPreferencesContext';
-import { useEncryption, useDecryptConcurrency, isAbortError } from './useEncryption';
-import { useEncryptionSettings } from '@/contexts/EncryptionContext';
-import { WARRANTY_KIND, type Warranty, type WarrantyDocument, type WarrantyLinkedType } from '@/lib/types';
-import { cacheEvents, getCachedEvents, deleteCachedEventByAddress } from '@/lib/eventCache';
-import { isRelayUrlSecure } from '@/lib/relay';
-import { getSiblingEventIdsForDeletion } from '@/lib/relayDeletion';
-import { logger } from '@/lib/logger';
-import { runWithConcurrencyLimit } from '@/lib/utils';
+import { cachedRecord, useRecordWriter, useServerRecords } from './server/useRecords';
+import { useCustomHomeFeatures } from './useCustomHomeFeatures';
+import type { RecordLink, ServerRecord } from '@/lib/api/records';
+import { createdAt, fromServerDate, num, str, textOrNull, toServerDate, toServerMoney } from '@/lib/api/convert';
+import { filesForSave, roleFiles, roleUrl } from '@/lib/api/fileRefs';
+import type { Warranty, WarrantyLinkedType } from '@/lib/types';
 
-// Encrypted content marker
-const ENCRYPTED_MARKER = 'nip44:';
+type WarrantyInput = Omit<Warranty, 'id' | 'pubkey' | 'createdAt'>;
 
-// Helper to get tag value
-function getTagValue(event: NostrEvent, tagName: string): string | undefined {
-  return event.tags.find(([name]) => name === tagName)?.[1];
-}
+const COVER_TYPES: Record<string, WarrantyLinkedType> = { item: 'appliance', vehicle: 'vehicle', feature: 'home_feature' };
 
-// Helper to parse document tags
-// Format: ["document", "<url>", "<name>", "<uploadedAt>"]
-function parseDocumentTags(event: NostrEvent): WarrantyDocument[] {
-  return event.tags
-    .filter(([name]) => name === 'document')
-    .map(tag => ({
-      url: tag[1] || '',
-      name: tag[2] || undefined,
-      uploadedAt: tag[3] || undefined,
-    }))
-    .filter(doc => doc.url);
-}
-
-// Data stored in encrypted content
-type WarrantyData = Omit<Warranty, 'id' | 'pubkey' | 'createdAt'>;
-
-// Parse a Nostr event into a Warranty object (plaintext version)
-function parseWarrantyPlaintext(event: NostrEvent): Warranty | null {
-  const id = getTagValue(event, 'd');
-  const name = getTagValue(event, 'name');
-  const warrantyType = getTagValue(event, 'warranty_type');
-
-  if (!id || !name || !warrantyType) return null;
-
+export function toWarranty(r: ServerRecord, featureName: (id: unknown) => string): Warranty {
+  const cover = r.links?.find((l) => l.relation === 'covers' && /^cypherlog:(item|vehicle|feature):/.test(l.ref));
+  const [, coverType, coverId] = cover ? cover.ref.split(':') : [];
+  const provider = r.links?.find((l) => l.relation === 'provider' && l.ref.startsWith('cypherlog:company:'));
+  const linkedType: WarrantyLinkedType | undefined = cover ? COVER_TYPES[coverType] : str(r.covered_item_name) ? 'custom' : undefined;
   return {
-    id,
-    warrantyType,
-    name,
-    description: getTagValue(event, 'description'),
-    purchaseDate: getTagValue(event, 'purchase_date'),
-    purchasePrice: getTagValue(event, 'purchase_price'),
-    warrantyStartDate: getTagValue(event, 'warranty_start_date'),
-    warrantyEndDate: getTagValue(event, 'warranty_end_date'),
-    warrantyLength: getTagValue(event, 'warranty_length'),
-    warrantyLengthValue: getTagValue(event, 'warranty_length_value') ? parseInt(getTagValue(event, 'warranty_length_value')!, 10) : undefined,
-    warrantyLengthUnit: getTagValue(event, 'warranty_length_unit') as 'weeks' | 'months' | 'years' | undefined,
-    isLifetime: getTagValue(event, 'is_lifetime') === 'true',
-    linkedType: getTagValue(event, 'linked_type') as WarrantyLinkedType | undefined,
-    linkedItemId: getTagValue(event, 'linked_item_id'),
-    linkedItemName: getTagValue(event, 'linked_item_name'),
-    companyId: getTagValue(event, 'company_id'),
-    companyName: getTagValue(event, 'company_name'),
-    isRegistered: getTagValue(event, 'is_registered') === 'true',
-    registrationDate: getTagValue(event, 'registration_date'),
-    registrationNumber: getTagValue(event, 'registration_number'),
-    registrationNotes: getTagValue(event, 'registration_notes'),
-    hasExtendedWarranty: getTagValue(event, 'has_extended_warranty') === 'true',
-    extendedWarrantyProvider: getTagValue(event, 'extended_warranty_provider'),
-    extendedWarrantyEndDate: getTagValue(event, 'extended_warranty_end_date'),
-    extendedWarrantyCost: getTagValue(event, 'extended_warranty_cost'),
-    extendedWarrantyNotes: getTagValue(event, 'extended_warranty_notes'),
-    documents: parseDocumentTags(event),
-    receiptUrl: getTagValue(event, 'receipt_url'),
-    notes: getTagValue(event, 'notes'),
-    isArchived: getTagValue(event, 'is_archived') === 'true',
-    pubkey: event.pubkey,
-    createdAt: event.created_at,
+    id: r.id,
+    warrantyType: String(r.warranty_type ?? ''),
+    name: String(r.name ?? ''),
+    description: str(r.description),
+    purchaseDate: fromServerDate(r.purchase_date) || undefined,
+    purchasePrice: str(r.purchase_price_amount),
+    warrantyStartDate: fromServerDate(r.start_date) || undefined,
+    warrantyEndDate: fromServerDate(r.end_date) || undefined,
+    warrantyLengthValue: num(r.length_value),
+    warrantyLengthUnit: str(r.length_unit) as Warranty['warrantyLengthUnit'],
+    isLifetime: !!r.is_lifetime,
+    linkedType,
+    linkedItemId: coverType === 'feature' ? undefined : coverId,
+    linkedItemName: coverType === 'feature' ? featureName(coverId) : str(r.covered_item_name),
+    companyId: provider ? provider.ref.split(':')[2] : undefined,
+    companyName: str(r.provider_name),
+    isRegistered: !!r.is_registered,
+    registrationDate: fromServerDate(r.registration_date) || undefined,
+    registrationNumber: str(r.registration_number),
+    registrationNotes: str(r.registration_notes),
+    hasExtendedWarranty: !!r.has_extended,
+    extendedWarrantyProvider: str(r.extended_provider),
+    extendedWarrantyEndDate: fromServerDate(r.extended_end_date) || undefined,
+    extendedWarrantyCost: str(r.extended_cost_amount),
+    extendedWarrantyNotes: str(r.extended_notes),
+    documents: roleFiles(r, 'document').map((d) => ({ url: d.url, name: d.name, uploadedAt: str(d.meta.uploaded_at) })),
+    receiptUrl: roleUrl(r, 'receipt'),
+    notes: str(r.notes),
+    isArchived: !!r.is_archived,
+    pubkey: r.owner_user_id,
+    createdAt: createdAt(r.created_utc),
   };
 }
 
-// Parse encrypted warranty from content
-async function parseWarrantyEncrypted(
-  event: NostrEvent,
-  decryptFn: (content: string) => Promise<WarrantyData>
-): Promise<Warranty | null> {
-  const id = getTagValue(event, 'd');
-  if (!id) return null;
-
-  try {
-    const data = await decryptFn(event.content);
-    return {
-      id,
-      ...data,
-      pubkey: event.pubkey,
-      createdAt: event.created_at,
-    };
-  } catch (error) {
-    if (isAbortError(error)) throw error;
-    logger.error('[Warranties] Failed to decrypt warranty');
-    return null;
-  }
-}
-
-// Extract deleted warranty IDs from kind 5 events
-function getDeletedWarrantyIds(deletionEvents: NostrEvent[], pubkey: string): Set<string> {
-  const deletedIds = new Set<string>();
-
-  for (const event of deletionEvents) {
-    for (const tag of event.tags) {
-      if (tag[0] === 'a') {
-        // Parse "kind:pubkey:d-tag" format
-        const parts = tag[1].split(':');
-        if (parts.length >= 3 && parts[0] === String(WARRANTY_KIND) && parts[1] === pubkey) {
-          deletedIds.add(parts[2]);
-        }
-      }
-    }
-  }
-
-  return deletedIds;
-}
-
-// Parse events into warranties
-async function parseEventsToWarranties(
-  events: NostrEvent[],
-  pubkey: string,
-  decryptForCategory: <T>(content: string) => Promise<T>,
-  decryptConcurrency: number,
-): Promise<Warranty[]> {
-  // Separate warranty events from deletion events
-  const warrantyEvents = events.filter(e => e.kind === WARRANTY_KIND);
-  const deletionEvents = events.filter(e => e.kind === 5);
-
-  // Get the set of deleted warranty IDs
-  const deletedIds = getDeletedWarrantyIds(deletionEvents, pubkey);
-
-  const results = await runWithConcurrencyLimit(
-    warrantyEvents,
-    decryptConcurrency,
-    async (event): Promise<Warranty | null> => {
-      const id = getTagValue(event, 'd');
-      if (!id || deletedIds.has(id)) return null;
-      if (event.content?.startsWith(ENCRYPTED_MARKER)) {
-        return parseWarrantyEncrypted(event, (content) => decryptForCategory<WarrantyData>(content));
-      }
-      return parseWarrantyPlaintext(event);
-    }
-  );
-
-  return results.filter((w): w is Warranty => w != null).sort((a, b) => b.createdAt - a.createdAt);
-}
-
 export function useWarranties() {
-  const { user } = useCurrentUser();
-  const { decryptForCategory } = useEncryption();
-  const decryptConcurrency = useDecryptConcurrency();
-
-  // Main query - loads from cache only
-  // Background sync is handled centrally by useDataSyncStatus
-  const query = useQuery({
-    queryKey: ['warranties', user?.pubkey],
-    queryFn: async () => {
-      if (!user?.pubkey) return [];
-
-      // Load from cache (populated by useDataSyncStatus)
-      const cachedEvents = await getCachedEvents([WARRANTY_KIND, 5], user.pubkey);
-      
-      if (cachedEvents.length > 0) {
-        const warranties = await parseEventsToWarranties(
-          cachedEvents,
-          user.pubkey,
-          decryptForCategory,
-          decryptConcurrency,
-        );
-        return warranties;
-      }
-
-      return [];
-    },
-    enabled: !!user?.pubkey,
-    staleTime: Infinity, // Data comes from IndexedDB cache, no need to refetch
-    gcTime: Infinity, // Keep in memory for the session
-    refetchOnWindowFocus: false,
-    refetchOnMount: false, // Don't refetch when component remounts - use cached data
-  });
-
-  return query;
+  const q = useServerRecords('warranty', { includeArchived: true });
+  const { featureName } = useCustomHomeFeatures();
+  const data = useMemo(() => q.data?.map((r) => toWarranty(r, featureName)), [q.data, featureName]);
+  return { ...q, data };
 }
 
 export function useWarrantyById(id: string | undefined) {
   const { data: warranties } = useWarranties();
-  return warranties?.find(w => w.id === id);
+  return warranties?.find((w) => w.id === id);
 }
 
-// Get warranties linked to a specific appliance
 export function useWarrantiesByApplianceId(applianceId: string | undefined) {
   const { data: warranties = [] } = useWarranties();
   if (!applianceId) return [];
-  return warranties.filter(w => w.linkedType === 'appliance' && w.linkedItemId === applianceId);
+  return warranties.filter((w) => w.linkedType === 'appliance' && w.linkedItemId === applianceId);
 }
 
-// Get warranties linked to a specific vehicle
 export function useWarrantiesByVehicleId(vehicleId: string | undefined) {
   const { data: warranties = [] } = useWarranties();
   if (!vehicleId) return [];
-  return warranties.filter(w => w.linkedType === 'vehicle' && w.linkedItemId === vehicleId);
+  return warranties.filter((w) => w.linkedType === 'vehicle' && w.linkedItemId === vehicleId);
 }
 
-// Get warranties linked to a specific company
 export function useWarrantiesByCompanyId(companyId: string | undefined) {
   const { data: warranties = [] } = useWarranties();
   if (!companyId) return [];
-  return warranties.filter(w => w.companyId === companyId);
+  return warranties.filter((w) => w.companyId === companyId);
 }
 
 // Get warranties expiring soon (within 90 days) sorted by expiration date
@@ -270,210 +141,73 @@ export function useExpiringWarranties(daysAhead: number = 90) {
 }
 
 export function useWarrantyActions() {
-  const { user } = useCurrentUser();
-  const { nostr } = useNostr();
-  const { config } = useAppContext();
-  const { preferences } = useUserPreferences();
-  const { mutateAsync: publishEvent } = useNostrPublish();
-  const queryClient = useQueryClient();
-  const { encryptForCategory, shouldEncrypt } = useEncryption();
-  const { isEncryptionEnabled } = useEncryptionSettings();
+  const w = useRecordWriter('warranty');
+  const qc = useQueryClient();
+  const { ensureFeature } = useCustomHomeFeatures();
 
-  const createWarranty = async (data: Omit<Warranty, 'id' | 'pubkey' | 'createdAt'>) => {
-    if (!user) throw new Error('Must be logged in');
+  const fields = (d: WarrantyInput): Record<string, unknown> => ({
+    name: d.name.trim(),
+    warranty_type: d.warrantyType,
+    description: textOrNull(d.description),
+    covered_item_name: d.linkedType === 'custom' ? textOrNull(d.linkedItemName) : null,
+    provider_name: d.companyId ? null : textOrNull(d.companyName),
+    purchase_date: toServerDate(d.purchaseDate),
+    purchase_price_amount: toServerMoney(d.purchasePrice),
+    start_date: toServerDate(d.warrantyStartDate),
+    end_date: d.isLifetime ? null : toServerDate(d.warrantyEndDate),
+    length_value: d.isLifetime ? null : (d.warrantyLengthValue ?? null),
+    length_unit: d.isLifetime ? null : (d.warrantyLengthUnit ?? null),
+    is_lifetime: !!d.isLifetime,
+    is_registered: !!d.isRegistered,
+    registration_date: toServerDate(d.registrationDate),
+    registration_number: textOrNull(d.registrationNumber),
+    registration_notes: textOrNull(d.registrationNotes),
+    has_extended: !!d.hasExtendedWarranty,
+    extended_provider: textOrNull(d.extendedWarrantyProvider),
+    extended_end_date: toServerDate(d.extendedWarrantyEndDate),
+    extended_cost_amount: toServerMoney(d.extendedWarrantyCost),
+    extended_notes: textOrNull(d.extendedWarrantyNotes),
+    notes: textOrNull(d.notes),
+  });
 
-    const id = crypto.randomUUID();
-    const useEncryption = isEncryptionEnabled('warranties');
-
-    // Base tags (always included)
-    const tags: string[][] = [
-      ['d', id],
-      ['alt', useEncryption ? 'Encrypted Cypher Log warranty data' : `Warranty: ${data.name}`],
-    ];
-
-    let content = '';
-
-    if (useEncryption && shouldEncrypt('warranties')) {
-      content = await encryptForCategory('warranties', data);
-    } else {
-      // Store data in plaintext tags
-      tags.push(['name', data.name]);
-      tags.push(['warranty_type', data.warrantyType]);
-      
-      if (data.description) tags.push(['description', data.description]);
-      if (data.purchaseDate) tags.push(['purchase_date', data.purchaseDate]);
-      if (data.purchasePrice) tags.push(['purchase_price', data.purchasePrice]);
-      if (data.warrantyStartDate) tags.push(['warranty_start_date', data.warrantyStartDate]);
-      if (data.warrantyEndDate) tags.push(['warranty_end_date', data.warrantyEndDate]);
-      if (data.warrantyLength) tags.push(['warranty_length', data.warrantyLength]);
-      if (data.warrantyLengthValue !== undefined) tags.push(['warranty_length_value', String(data.warrantyLengthValue)]);
-      if (data.warrantyLengthUnit) tags.push(['warranty_length_unit', data.warrantyLengthUnit]);
-      if (data.isLifetime) tags.push(['is_lifetime', 'true']);
-      if (data.linkedType) tags.push(['linked_type', data.linkedType]);
-      if (data.linkedItemId) tags.push(['linked_item_id', data.linkedItemId]);
-      if (data.linkedItemName) tags.push(['linked_item_name', data.linkedItemName]);
-      if (data.companyId) tags.push(['company_id', data.companyId]);
-      if (data.companyName) tags.push(['company_name', data.companyName]);
-      if (data.isRegistered !== undefined) tags.push(['is_registered', String(data.isRegistered)]);
-      if (data.registrationDate) tags.push(['registration_date', data.registrationDate]);
-      if (data.registrationNumber) tags.push(['registration_number', data.registrationNumber]);
-      if (data.registrationNotes) tags.push(['registration_notes', data.registrationNotes]);
-      if (data.hasExtendedWarranty !== undefined) tags.push(['has_extended_warranty', String(data.hasExtendedWarranty)]);
-      if (data.extendedWarrantyProvider) tags.push(['extended_warranty_provider', data.extendedWarrantyProvider]);
-      if (data.extendedWarrantyEndDate) tags.push(['extended_warranty_end_date', data.extendedWarrantyEndDate]);
-      if (data.extendedWarrantyCost) tags.push(['extended_warranty_cost', data.extendedWarrantyCost]);
-      if (data.extendedWarrantyNotes) tags.push(['extended_warranty_notes', data.extendedWarrantyNotes]);
-      if (data.receiptUrl) tags.push(['receipt_url', data.receiptUrl]);
-      if (data.notes) tags.push(['notes', data.notes]);
-      if (data.isArchived) tags.push(['is_archived', 'true']);
-
-      // Add document tags
-      if (data.documents && data.documents.length > 0) {
-        for (const doc of data.documents) {
-          const docTag = ['document', doc.url];
-          if (doc.name) docTag.push(doc.name);
-          if (doc.uploadedAt) docTag.push(doc.uploadedAt);
-          tags.push(docTag);
-        }
-      }
+  /** `covers` and `provider` links from the form; any other links the warranty has are kept. */
+  const links = async (existing: ServerRecord | undefined, d: WarrantyInput): Promise<RecordLink[]> => {
+    const out = (existing?.links ?? []).filter((l) => l.relation !== 'covers' && l.relation !== 'provider');
+    if (d.linkedType === 'appliance' && d.linkedItemId) out.push({ ref: `cypherlog:item:${d.linkedItemId}`, relation: 'covers' });
+    if (d.linkedType === 'vehicle' && d.linkedItemId) out.push({ ref: `cypherlog:vehicle:${d.linkedItemId}`, relation: 'covers' });
+    if (d.linkedType === 'home_feature' && d.linkedItemName) {
+      const fid = await ensureFeature(d.linkedItemName);
+      if (fid) out.push({ ref: `cypherlog:feature:${fid}`, relation: 'covers' });
     }
-
-    const event = await publishEvent({
-      kind: WARRANTY_KIND,
-      content,
-      tags,
-    });
-
-    if (event) {
-      await cacheEvents([event]);
-    }
-
-    // Refetch to ensure immediate data refresh after creating a warranty
-    await queryClient.refetchQueries({ queryKey: ['warranties', user.pubkey] });
-
-    return id;
+    if (d.companyId) out.push({ ref: `cypherlog:company:${d.companyId}`, relation: 'provider' });
+    return out;
   };
 
-  const updateWarranty = async (id: string, data: Omit<Warranty, 'id' | 'pubkey' | 'createdAt'>) => {
-    if (!user) throw new Error('Must be logged in');
+  const managedFiles = (d: WarrantyInput) => ({
+    receipt: [d.receiptUrl],
+    document: (d.documents ?? []).map((x) => ({ url: x.url, name: x.name, meta: x.uploadedAt ? { uploaded_at: x.uploadedAt } : undefined })),
+  });
 
-    const useEncryption = isEncryptionEnabled('warranties');
+  const createWarranty = async (data: WarrantyInput): Promise<string> => {
+    const r = await w.create(fields(data), { links: await links(undefined, data), files: filesForSave(undefined, managedFiles(data)) });
+    return r.id;
+  };
 
-    // Base tags (always included)
-    const tags: string[][] = [
-      ['d', id],
-      ['alt', useEncryption ? 'Encrypted Cypher Log warranty data' : `Warranty: ${data.name}`],
-    ];
-
-    let content = '';
-
-    if (useEncryption && shouldEncrypt('warranties')) {
-      content = await encryptForCategory('warranties', data);
-    } else {
-      // Store data in plaintext tags
-      tags.push(['name', data.name]);
-      tags.push(['warranty_type', data.warrantyType]);
-      
-      if (data.description) tags.push(['description', data.description]);
-      if (data.purchaseDate) tags.push(['purchase_date', data.purchaseDate]);
-      if (data.purchasePrice) tags.push(['purchase_price', data.purchasePrice]);
-      if (data.warrantyStartDate) tags.push(['warranty_start_date', data.warrantyStartDate]);
-      if (data.warrantyEndDate) tags.push(['warranty_end_date', data.warrantyEndDate]);
-      if (data.warrantyLength) tags.push(['warranty_length', data.warrantyLength]);
-      if (data.warrantyLengthValue !== undefined) tags.push(['warranty_length_value', String(data.warrantyLengthValue)]);
-      if (data.warrantyLengthUnit) tags.push(['warranty_length_unit', data.warrantyLengthUnit]);
-      if (data.isLifetime) tags.push(['is_lifetime', 'true']);
-      if (data.linkedType) tags.push(['linked_type', data.linkedType]);
-      if (data.linkedItemId) tags.push(['linked_item_id', data.linkedItemId]);
-      if (data.linkedItemName) tags.push(['linked_item_name', data.linkedItemName]);
-      if (data.companyId) tags.push(['company_id', data.companyId]);
-      if (data.companyName) tags.push(['company_name', data.companyName]);
-      if (data.isRegistered !== undefined) tags.push(['is_registered', String(data.isRegistered)]);
-      if (data.registrationDate) tags.push(['registration_date', data.registrationDate]);
-      if (data.registrationNumber) tags.push(['registration_number', data.registrationNumber]);
-      if (data.registrationNotes) tags.push(['registration_notes', data.registrationNotes]);
-      if (data.hasExtendedWarranty !== undefined) tags.push(['has_extended_warranty', String(data.hasExtendedWarranty)]);
-      if (data.extendedWarrantyProvider) tags.push(['extended_warranty_provider', data.extendedWarrantyProvider]);
-      if (data.extendedWarrantyEndDate) tags.push(['extended_warranty_end_date', data.extendedWarrantyEndDate]);
-      if (data.extendedWarrantyCost) tags.push(['extended_warranty_cost', data.extendedWarrantyCost]);
-      if (data.extendedWarrantyNotes) tags.push(['extended_warranty_notes', data.extendedWarrantyNotes]);
-      if (data.receiptUrl) tags.push(['receipt_url', data.receiptUrl]);
-      if (data.notes) tags.push(['notes', data.notes]);
-      if (data.isArchived) tags.push(['is_archived', 'true']);
-
-      // Add document tags
-      if (data.documents && data.documents.length > 0) {
-        for (const doc of data.documents) {
-          const docTag = ['document', doc.url];
-          if (doc.name) docTag.push(doc.name);
-          if (doc.uploadedAt) docTag.push(doc.uploadedAt);
-          tags.push(docTag);
-        }
-      }
-    }
-
-    const event = await publishEvent({
-      kind: WARRANTY_KIND,
-      content,
-      tags,
+  const updateWarranty = async (id: string, data: WarrantyInput) => {
+    const existing = cachedRecord(qc, w.slug, 'warranty', id) ?? (await w.current(id));
+    await w.update(id, { ...fields(data), is_archived: !!data.isArchived }, {
+      expectedVersion: existing.version,
+      links: await links(existing, data),
+      files: filesForSave(existing, managedFiles(data)),
     });
-
-    if (event) {
-      await cacheEvents([event]);
-    }
-
-    // Refetch to ensure immediate data refresh after updating a warranty
-    await queryClient.refetchQueries({ queryKey: ['warranties', user.pubkey] });
   };
 
   const archiveWarranty = async (id: string, isArchived: boolean) => {
-    if (!user) throw new Error('Must be logged in');
-
-    // Get current warranty data
-    const warranties = queryClient.getQueryData<Warranty[]>(['warranties', user.pubkey]) || [];
-    const warranty = warranties.find(w => w.id === id);
-    if (!warranty) throw new Error('Warranty not found');
-
-    // Update with archive status
-    await updateWarranty(id, { ...warranty, isArchived });
+    await w.update(id, { is_archived: isArchived });
   };
 
   const deleteWarranty = async (id: string) => {
-    if (!user) throw new Error('Must be logged in');
-
-    const privateRelayUrls = (preferences.privateRelays ?? []).filter(isRelayUrlSecure);
-    const publicRelayUrls = config.relayMetadata.relays
-      .filter((r) => !privateRelayUrls.includes(r.url))
-      .map((r) => r.url);
-
-    const siblingIds =
-      privateRelayUrls.length > 0 || publicRelayUrls.length > 0
-        ? await getSiblingEventIdsForDeletion(
-            nostr.group(privateRelayUrls),
-            nostr.group(publicRelayUrls),
-            WARRANTY_KIND,
-            user.pubkey,
-            { dTag: id },
-            AbortSignal.timeout(5000)
-          )
-        : [];
-
-    const tags: string[][] = [['a', `${WARRANTY_KIND}:${user.pubkey}:${id}`]];
-    for (const eventId of siblingIds) tags.push(['e', eventId]);
-
-    const event = await publishEvent({
-      kind: 5,
-      content: 'Deleted warranty',
-      tags,
-    });
-
-    if (event) {
-      await cacheEvents([event]);
-      await deleteCachedEventByAddress(WARRANTY_KIND, user.pubkey, id);
-    }
-
-    await new Promise(resolve => setTimeout(resolve, 500));
-    await queryClient.refetchQueries({ queryKey: ['warranties'] });
+    await w.remove(id);
   };
 
   return { createWarranty, updateWarranty, deleteWarranty, archiveWarranty };

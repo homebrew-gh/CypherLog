@@ -1,28 +1,17 @@
 import { createContext, useContext, useEffect, useRef, useCallback, useState, type ReactNode } from 'react';
 import { SetPrivateRelayUrlsContext } from '@/components/NostrProvider';
-import { useNostr } from '@nostrify/react';
-import { useNostrLogin } from '@nostrify/react/login';
+import { useHouseholdSlug } from '@/contexts/ServerSessionContext';
+import { api } from '@/lib/api/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
-import { useCurrentUser } from '@/hooks/useCurrentUser';
-import { useNostrPublish } from '@/hooks/useNostrPublish';
 import { useAppContext } from '@/hooks/useAppContext';
-import { isRelayUrlSecure } from '@/lib/relay';
 import { logger } from '@/lib/logger';
-
-// NIP-78: Application-specific data
-const APP_DATA_KIND = 30078;
-const APP_IDENTIFIER = 'cypherlog/preferences';
-
-// Marker to identify encrypted blossomServers field
-const ENCRYPTED_BLOSSOM_MARKER = 'nip44:';
 
 export type TabId = 
   | 'home'
   | 'appliances'
   | 'maintenance'
   | 'vehicles'
-  | 'subscriptions'
   | 'warranties'
   | 'companies'
   | 'projects'
@@ -39,12 +28,14 @@ export const AVAILABLE_TABS: TabDefinition[] = [
   { id: 'appliances', label: 'My Stuff', icon: 'Package', description: 'Track home appliances and equipment' },
   { id: 'maintenance', label: 'Maintenance', icon: 'Wrench', description: 'Schedule and track maintenance tasks' },
   { id: 'vehicles', label: 'Vehicles', icon: 'Car', description: 'Manage vehicle information and maintenance' },
-  { id: 'subscriptions', label: 'Subscriptions', icon: 'CreditCard', description: 'Track recurring subscriptions and payments' },
   { id: 'warranties', label: 'Warranties', icon: 'Shield', description: 'Store warranty information and expiration dates' },
   { id: 'companies', label: 'Companies/Services', icon: 'Users', description: 'Keep contact info for service providers' },
   { id: 'projects', label: 'Projects', icon: 'FolderKanban', description: 'Plan and track home improvement projects' },
   { id: 'pets', label: 'Pets & Animals', icon: 'PawPrint', description: 'Track your pets and their care information' },
 ];
+
+const KNOWN_TABS = new Set<string>(['home', ...AVAILABLE_TABS.map((t) => t.id)]);
+const isKnownTab = (id: string): id is TabId => KNOWN_TABS.has(id);
 
 export interface BlossomServer {
   url: string;
@@ -87,7 +78,6 @@ export interface UserPreferences {
   appliancesViewMode: 'list' | 'card';
   vehiclesViewMode: 'list' | 'card';
   companiesViewMode: 'list' | 'card';
-  subscriptionsViewMode: 'list' | 'card';
   // Color theme preference
   colorTheme: ColorTheme;
   // Currency preferences
@@ -109,10 +99,6 @@ export interface UserPreferences {
   customCompanyTypes: string[];
   // Hidden default company types
   hiddenDefaultCompanyTypes: string[];
-  // Custom subscription types
-  customSubscriptionTypes: string[];
-  // Hidden default subscription types
-  hiddenDefaultSubscriptionTypes: string[];
   // Custom home features
   customHomeFeatures: string[];
   // Hidden default home features
@@ -152,7 +138,6 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   appliancesViewMode: 'card',
   vehiclesViewMode: 'card',
   companiesViewMode: 'card',
-  subscriptionsViewMode: 'card',
   colorTheme: 'purple',
   entryCurrency: 'USD',
   displayCurrency: 'USD',
@@ -165,8 +150,6 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   hiddenDefaultVehicleTypes: [],
   customCompanyTypes: [],
   hiddenDefaultCompanyTypes: [],
-  customSubscriptionTypes: [],
-  hiddenDefaultSubscriptionTypes: [],
   customHomeFeatures: [],
   hiddenDefaultHomeFeatures: [],
   customWarrantyTypes: [],
@@ -199,7 +182,6 @@ interface UserPreferencesContextType {
   setAppliancesViewMode: (mode: 'list' | 'card') => void;
   setVehiclesViewMode: (mode: 'list' | 'card') => void;
   setCompaniesViewMode: (mode: 'list' | 'card') => void;
-  setSubscriptionsViewMode: (mode: 'list' | 'card') => void;
   // Room actions
   addCustomRoom: (room: string) => void;
   removeCustomRoom: (room: string) => void;
@@ -215,11 +197,6 @@ interface UserPreferencesContextType {
   removeCustomCompanyType: (type: string) => void;
   hideDefaultCompanyType: (type: string) => void;
   restoreDefaultCompanyType: (type: string) => void;
-  // Subscription type actions
-  addCustomSubscriptionType: (type: string) => void;
-  removeCustomSubscriptionType: (type: string) => void;
-  hideDefaultSubscriptionType: (type: string) => void;
-  restoreDefaultSubscriptionType: (type: string) => void;
   // Home feature actions
   addCustomHomeFeature: (feature: string) => void;
   removeCustomHomeFeature: (feature: string) => void;
@@ -264,10 +241,9 @@ interface UserPreferencesContextType {
 export const UserPreferencesContext = createContext<UserPreferencesContextType | null>(null);
 
 export function UserPreferencesProvider({ children }: { children: ReactNode }) {
-  const { nostr } = useNostr();
-  const { logins } = useNostrLogin();
-  const { user } = useCurrentUser();
-  const { mutateAsync: publishEvent } = useNostrPublish();
+  const slug = useHouseholdSlug();
+  // The sync bookkeeping below keys on who is signed in; the household stands in for it.
+  const user = slug ? { pubkey: slug } : null;
   const _queryClient = useQueryClient();
   const { config } = useAppContext();
   
@@ -289,112 +265,25 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
   const isPublishingRef = useRef(false);
   const lastTabChangeRef = useRef<number>(0);
 
-  // Fetch preferences from Nostr (background sync)
-  // Local storage is used as the primary source for instant loading
-  // Include relay updatedAt in query key so we re-fetch when relays change
-  const loginType = logins[0]?.type;
-  const isSlowSignerPath = loginType === 'bunker' || loginType === 'x-amber-android';
+  // Fetch preferences from the server (background sync); local storage is the primary
+  // source for instant loading.
 
   const { data: remotePreferences, isLoading: _isLoadingRemote, isFetched } = useQuery({
-    queryKey: ['user-preferences', user?.pubkey, config.relayMetadata.updatedAt, loginType],
+    queryKey: ['user-preferences', slug],
     queryFn: async (c) => {
-      if (!user?.pubkey) return null;
-
-      // Small delay to allow relay connections to establish after relay list changes
-      // This ensures we query the new relays, not the old ones
-      await new Promise(resolve => setTimeout(resolve, 500));
-
-      // Amber / bunker: NIP-42 and relay fan-out need more time than local nsec
-      const timeoutMs = isSlowSignerPath ? 18_000 : 5000;
-      const signal = AbortSignal.any([c.signal, AbortSignal.timeout(timeoutMs)]);
-
+      // Preferences live on the CypherLog server, per person and household (SCHEMA §2.18).
+      if (!slug) return null;
       try {
-        const events = await nostr.query(
-          [
-            {
-              kinds: [APP_DATA_KIND],
-              authors: [user.pubkey],
-              '#d': [APP_IDENTIFIER],
-              limit: 1,
-            },
-          ],
-          { signal }
-        );
-
-        if (events.length === 0) {
-          logger.log('[UserPreferences] No remote preferences found');
-          return null;
-        }
-
-        try {
-          const storedPrefs = JSON.parse(events[0].content) as StoredPreferences;
-          
-          // Decrypt blossomServers if encrypted
-          let blossomServers: BlossomServer[] = DEFAULT_BLOSSOM_SERVERS;
-          
-          if (storedPrefs.blossomServers) {
-            if (typeof storedPrefs.blossomServers === 'string' && storedPrefs.blossomServers.startsWith(ENCRYPTED_BLOSSOM_MARKER)) {
-              // Encrypted - try to decrypt
-              if (user.signer.nip44) {
-                try {
-                  const encryptedData = storedPrefs.blossomServers.slice(ENCRYPTED_BLOSSOM_MARKER.length);
-                  const decrypted = await user.signer.nip44.decrypt(user.pubkey, encryptedData);
-                  blossomServers = JSON.parse(decrypted) as BlossomServer[];
-                  logger.log('[UserPreferences] Decrypted blossomServers from relay');
-                } catch (decryptError) {
-                  logger.warn('[UserPreferences] Failed to decrypt blossomServers:', decryptError);
-                  // Fall back to defaults
-                }
-              } else {
-                logger.warn('[UserPreferences] Cannot decrypt blossomServers - no NIP-44 support');
-              }
-            } else if (Array.isArray(storedPrefs.blossomServers)) {
-              // Legacy unencrypted format
-              blossomServers = storedPrefs.blossomServers;
-              logger.log('[UserPreferences] Loaded unencrypted blossomServers (legacy)');
-            }
-          }
-
-          // Decrypt privateRelays if encrypted
-          let privateRelays: string[] = [];
-          if (storedPrefs.privateRelays) {
-            if (typeof storedPrefs.privateRelays === 'string' && storedPrefs.privateRelays.startsWith(ENCRYPTED_BLOSSOM_MARKER)) {
-              if (user.signer.nip44) {
-                try {
-                  const encryptedData = storedPrefs.privateRelays.slice(ENCRYPTED_BLOSSOM_MARKER.length);
-                  const decrypted = await user.signer.nip44.decrypt(user.pubkey, encryptedData);
-                  privateRelays = JSON.parse(decrypted) as string[];
-                  logger.log('[UserPreferences] Decrypted privateRelays from relay');
-                } catch (decryptError) {
-                  logger.warn('[UserPreferences] Failed to decrypt privateRelays:', decryptError);
-                }
-              }
-            } else if (Array.isArray(storedPrefs.privateRelays)) {
-              privateRelays = storedPrefs.privateRelays;
-            }
-          }
-          // Only allow wss:// as private; clear private flag for ws:// on load
-          privateRelays = privateRelays.filter(isRelayUrlSecure);
-
-          // Reconstruct full preferences
-          const preferences: UserPreferences = {
-            ...storedPrefs,
-            blossomServers,
-            privateRelays,
-          } as UserPreferences;
-          
-          logger.log('[UserPreferences] Loaded preferences from relay');
-          return preferences;
-        } catch (error) {
-          logger.warn('Failed to parse user preferences from Nostr:', error);
-          return null;
-        }
+        const r = await api.get<{ preferences: Partial<StoredPreferences>; version: number }>(
+          `/api/v1/households/${encodeURIComponent(slug)}/preferences`, undefined, c.signal);
+        if (!r.preferences || Object.keys(r.preferences).length === 0) return null;
+        return { ...DEFAULT_PREFERENCES, ...r.preferences } as UserPreferences;
       } catch (error) {
-        logger.warn('[UserPreferences] Relay fetch failed, using local storage:', error);
+        logger.warn('[UserPreferences] Server fetch failed, using local storage:', error);
         return null;
       }
     },
-    enabled: !!user?.pubkey,
+    enabled: !!slug,
     staleTime: 60000,
     // Don't block on this - local storage is our primary source
     retry: 1,
@@ -466,8 +355,7 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
             hiddenDefaultVehicleTypes: mergeStringArrays(prev.hiddenDefaultVehicleTypes, remotePreferences.hiddenDefaultVehicleTypes),
             customCompanyTypes: mergeStringArrays(prev.customCompanyTypes, remotePreferences.customCompanyTypes),
             hiddenDefaultCompanyTypes: mergeStringArrays(prev.hiddenDefaultCompanyTypes, remotePreferences.hiddenDefaultCompanyTypes),
-            customSubscriptionTypes: mergeStringArrays(prev.customSubscriptionTypes, remotePreferences.customSubscriptionTypes),
-            hiddenDefaultSubscriptionTypes: mergeStringArrays(prev.hiddenDefaultSubscriptionTypes, remotePreferences.hiddenDefaultSubscriptionTypes),
+
             customHomeFeatures: mergeStringArrays(prev.customHomeFeatures, remotePreferences.customHomeFeatures),
             hiddenDefaultHomeFeatures: mergeStringArrays(prev.hiddenDefaultHomeFeatures, remotePreferences.hiddenDefaultHomeFeatures),
             customWarrantyTypes: mergeStringArrays(prev.customWarrantyTypes, remotePreferences.customWarrantyTypes),
@@ -482,91 +370,28 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
     }
   }, [isFetched, hasSyncedFromRemote, remotePreferences, setLocalPreferences, user?.pubkey, localPreferences.activeTabs, mergeStringArrays]);
 
-  // Save preferences to Nostr (debounced)
+  // Save preferences to the server (debounced)
   const saveToNostr = useCallback(
     async (preferences: UserPreferences) => {
-      if (!user) return;
-      
-      // Prevent concurrent publishes
-      if (isPublishingRef.current) {
-        return;
-      }
-
-      // Clear any pending save
+      if (!slug) return;
       if (saveTimeoutRef.current) {
         clearTimeout(saveTimeoutRef.current);
       }
-
-      // Debounce saves to avoid spamming relays
       saveTimeoutRef.current = setTimeout(async () => {
         if (isPublishingRef.current) return;
         isPublishingRef.current = true;
-        
         try {
-          // Exclude transient UI state (activeTab) and large cached data (exchangeRates) from Nostr sync
-          // activeTab is transient UI state that doesn't need to be synced across devices
-          // exchangeRates are cached API data that can be re-fetched on any device
-          const { activeTab: _activeTab, exchangeRates: _exchangeRates, blossomServers, privateRelays, ...restPrefs } = preferences;
-          
-          // Prepare preferences for storage (activeTab excluded from sync; use default for type)
-          const prefsToSync: StoredPreferences = { ...restPrefs, activeTab: 'home' };
-          
-          // Encrypt blossomServers if user has NIP-44 support and there are servers to encrypt
-          if (blossomServers && blossomServers.length > 0) {
-            if (user.signer.nip44) {
-              try {
-                const encryptedServers = await user.signer.nip44.encrypt(
-                  user.pubkey,
-                  JSON.stringify(blossomServers)
-                );
-                prefsToSync.blossomServers = ENCRYPTED_BLOSSOM_MARKER + encryptedServers;
-                logger.log('[UserPreferences] Encrypted blossomServers for relay storage');
-              } catch (encryptError) {
-                logger.warn('[UserPreferences] Failed to encrypt blossomServers, storing unencrypted:', encryptError);
-                prefsToSync.blossomServers = blossomServers;
-              }
-            } else {
-              // No NIP-44 support, store unencrypted (legacy)
-              logger.log('[UserPreferences] No NIP-44 support, storing blossomServers unencrypted');
-              prefsToSync.blossomServers = blossomServers;
-            }
-          }
-
-          // Encrypt privateRelays in the JSON payload (same event to all write relays).
-          if (privateRelays && privateRelays.length > 0) {
-            if (user.signer.nip44) {
-              try {
-                const encryptedPrivateRelays = await user.signer.nip44.encrypt(
-                  user.pubkey,
-                  JSON.stringify(privateRelays)
-                );
-                prefsToSync.privateRelays = ENCRYPTED_BLOSSOM_MARKER + encryptedPrivateRelays;
-                logger.log('[UserPreferences] Encrypted privateRelays for relay storage');
-              } catch (encryptError) {
-                logger.warn('[UserPreferences] Failed to encrypt privateRelays, omitting from sync:', encryptError);
-              }
-            }
-          }
-
-          const tags = [
-            ['d', APP_IDENTIFIER],
-            ['alt', 'Cypher Log user preferences'],
-          ];
-
-          await publishEvent({
-            kind: APP_DATA_KIND,
-            content: JSON.stringify(prefsToSync),
-            tags,
-          });
-          logger.log('Preferences saved to Nostr relay(s)');
+          // Transient UI state, cached rates and relay-era settings stay on this device.
+          const { activeTab: _activeTab, exchangeRates: _exchangeRates, blossomServers: _b, privateRelays: _p, ...rest } = preferences;
+          await api.put(`/api/v1/households/${encodeURIComponent(slug)}/preferences`, { preferences: { ...rest, activeTab: 'home' } });
         } catch (error) {
-          logger.error('Failed to save preferences to Nostr:', error);
+          logger.error('Failed to save preferences to the server:', error);
         } finally {
           isPublishingRef.current = false;
         }
-      }, 2000); // 2 second debounce
+      }, 1000);
     },
-    [user, publishEvent]
+    [slug]
   );
 
   // Update preferences (both local and remote)
@@ -574,14 +399,14 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
     (updater: (prev: UserPreferences) => UserPreferences) => {
       setLocalPreferences((prev) => {
         const newPrefs = updater(prev);
-        // Save to Nostr if user is logged in
-        if (user) {
+        // Save to the server when signed in to a household
+        if (slug) {
           saveToNostr(newPrefs);
         }
         return newPrefs;
       });
     },
-    [setLocalPreferences, saveToNostr, user]
+    [setLocalPreferences, saveToNostr, slug]
   );
 
   // Tab actions
@@ -714,13 +539,6 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
     }));
   }, [updatePreferences]);
 
-  const setSubscriptionsViewMode = useCallback((mode: 'list' | 'card') => {
-    updatePreferences((prev) => ({
-      ...prev,
-      subscriptionsViewMode: mode,
-    }));
-  }, [updatePreferences]);
-
   // Room actions
   const addCustomRoom = useCallback((room: string) => {
     updatePreferences((prev) => {
@@ -838,46 +656,6 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
     updatePreferences((prev) => ({
       ...prev,
       hiddenDefaultCompanyTypes: (prev.hiddenDefaultCompanyTypes || []).filter(t => t !== type),
-    }));
-  }, [updatePreferences]);
-
-  // Subscription type actions
-  const addCustomSubscriptionType = useCallback((type: string) => {
-    updatePreferences((prev) => {
-      const currentCustomTypes = Array.isArray(prev.customSubscriptionTypes) ? prev.customSubscriptionTypes : [];
-      const currentHiddenTypes = Array.isArray(prev.hiddenDefaultSubscriptionTypes) ? prev.hiddenDefaultSubscriptionTypes : [];
-      if (currentCustomTypes.includes(type)) return prev;
-      return {
-        ...prev,
-        customSubscriptionTypes: [...currentCustomTypes, type],
-        // If adding a type that was a hidden default, remove it from hidden
-        hiddenDefaultSubscriptionTypes: currentHiddenTypes.filter(t => t !== type),
-      };
-    });
-  }, [updatePreferences]);
-
-  const removeCustomSubscriptionType = useCallback((type: string) => {
-    updatePreferences((prev) => ({
-      ...prev,
-      customSubscriptionTypes: Array.isArray(prev.customSubscriptionTypes) ? prev.customSubscriptionTypes.filter(t => t !== type) : [],
-    }));
-  }, [updatePreferences]);
-
-  const hideDefaultSubscriptionType = useCallback((type: string) => {
-    updatePreferences((prev) => {
-      const currentHiddenTypes = prev.hiddenDefaultSubscriptionTypes || [];
-      if (currentHiddenTypes.includes(type)) return prev;
-      return {
-        ...prev,
-        hiddenDefaultSubscriptionTypes: [...currentHiddenTypes, type],
-      };
-    });
-  }, [updatePreferences]);
-
-  const restoreDefaultSubscriptionType = useCallback((type: string) => {
-    updatePreferences((prev) => ({
-      ...prev,
-      hiddenDefaultSubscriptionTypes: (prev.hiddenDefaultSubscriptionTypes || []).filter(t => t !== type),
     }));
   }, [updatePreferences]);
 
@@ -1161,13 +939,13 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
   }));
 
   const normalizedPreferences: UserPreferences = {
-    activeTabs: localPreferences.activeTabs || [],
+    // Tabs saved before a tab was removed (Subscriptions moved to FiatLife) are dropped.
+    activeTabs: (localPreferences.activeTabs || []).filter(isKnownTab),
     activeTab: activeTab,
-    dashboardCardOrder: localPreferences.dashboardCardOrder || [],
+    dashboardCardOrder: (localPreferences.dashboardCardOrder || []).filter(isKnownTab),
     appliancesViewMode: localPreferences.appliancesViewMode || 'card',
     vehiclesViewMode: localPreferences.vehiclesViewMode || 'card',
     companiesViewMode: localPreferences.companiesViewMode || 'card',
-    subscriptionsViewMode: localPreferences.subscriptionsViewMode || 'card',
     colorTheme: localPreferences.colorTheme || 'purple',
     entryCurrency: localPreferences.entryCurrency || 'USD',
     displayCurrency: localPreferences.displayCurrency || 'USD',
@@ -1180,8 +958,6 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
     hiddenDefaultVehicleTypes: Array.isArray(localPreferences.hiddenDefaultVehicleTypes) ? localPreferences.hiddenDefaultVehicleTypes : [],
     customCompanyTypes: Array.isArray(localPreferences.customCompanyTypes) ? localPreferences.customCompanyTypes : [],
     hiddenDefaultCompanyTypes: Array.isArray(localPreferences.hiddenDefaultCompanyTypes) ? localPreferences.hiddenDefaultCompanyTypes : [],
-    customSubscriptionTypes: Array.isArray(localPreferences.customSubscriptionTypes) ? localPreferences.customSubscriptionTypes : [],
-    hiddenDefaultSubscriptionTypes: Array.isArray(localPreferences.hiddenDefaultSubscriptionTypes) ? localPreferences.hiddenDefaultSubscriptionTypes : [],
     customHomeFeatures: Array.isArray(localPreferences.customHomeFeatures) ? localPreferences.customHomeFeatures : [],
     hiddenDefaultHomeFeatures: Array.isArray(localPreferences.hiddenDefaultHomeFeatures) ? localPreferences.hiddenDefaultHomeFeatures : [],
     customWarrantyTypes: Array.isArray(localPreferences.customWarrantyTypes) ? localPreferences.customWarrantyTypes : [],
@@ -1232,7 +1008,6 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
         setAppliancesViewMode,
         setVehiclesViewMode,
         setCompaniesViewMode,
-        setSubscriptionsViewMode,
         addCustomRoom,
         removeCustomRoom,
         hideDefaultRoom,
@@ -1245,10 +1020,6 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
         removeCustomCompanyType,
         hideDefaultCompanyType,
         restoreDefaultCompanyType,
-        addCustomSubscriptionType,
-        removeCustomSubscriptionType,
-        hideDefaultSubscriptionType,
-        restoreDefaultSubscriptionType,
         addCustomHomeFeature,
         removeCustomHomeFeature,
         hideDefaultHomeFeature,

@@ -8,6 +8,12 @@ export default defineConfig(() => ({
   server: {
     host: "::",
     port: 8080,
+    // The CypherLog server in development (docs/LOCAL_DEVELOPMENT.md): run it with
+    // CYPHERLOG_LISTEN=127.0.0.1:8090 CYPHERLOG_PUBLIC_URL=http://localhost:8080
+    proxy: {
+      "/api": { target: process.env.CYPHERLOG_DEV_SERVER ?? "http://127.0.0.1:8090", changeOrigin: false },
+      "/mcp": { target: process.env.CYPHERLOG_DEV_SERVER ?? "http://127.0.0.1:8090", changeOrigin: false },
+    },
   },
   plugins: [
     react(),

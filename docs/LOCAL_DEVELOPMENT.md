@@ -214,7 +214,48 @@ When it's done, you'll have a `node_modules` folder with thousands of files. **N
 
 ## Running the Project
 
-### Start the Development Server
+### Run the CypherLog server first
+
+Since M4 the app keeps its data on the CypherLog server (`server/`), not on Nostr relays. For local
+work, run the server on port 8090 and the Vite dev server on 8080; Vite forwards `/api` and `/mcp`
+to the server, so the browser sees one origin and the session cookie works.
+
+You need Rust (stable) once, to build the server:
+
+```bash
+cd server && cargo build --release && cd ..
+```
+
+Make a data folder with a test account. `sam` and the password `devpassword1` are local test
+values for this setup only; use your own anywhere else.
+
+```bash
+mkdir -p ~/cypherlog-dev
+echo devpassword1 | ./server/target/release/cypherlog bootstrap --data ~/cypherlog-dev --username sam --password-stdin --household home --title "Home"
+```
+
+Then start the server (leave it running in its own terminal):
+
+```bash
+CYPHERLOG_LISTEN=127.0.0.1:8090 CYPHERLOG_PUBLIC_URL=http://localhost:8080 ./server/target/release/cypherlog serve --data ~/cypherlog-dev
+```
+
+and the app, on port 8080 so it matches `CYPHERLOG_PUBLIC_URL`:
+
+```bash
+npx vite --port 8080 --strictPort
+```
+
+Open http://localhost:8080 and sign in with the test account, or with a Nostr signer after you
+bootstrap with `--npub` instead of a password. To point Vite at a server somewhere else, set
+`CYPHERLOG_DEV_SERVER` (for example `http://192.168.1.20:8090`).
+
+On Android the app asks for the server address at first run. A phone on the same network can use
+your computer's address (`http://192.168.x.x:8090`, with the server listening on `0.0.0.0:8090`).
+
+### Start the Development Server (app only)
+
+Without the server running, the app opens on its server sign-in screen and can't load data.
 
 ```bash
 npm run dev

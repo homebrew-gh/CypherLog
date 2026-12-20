@@ -1,7 +1,7 @@
 # Proposals
 
 Changes to, or extensions of, a normative mechanism (BACKEND.md, TimeStamp's rules) that
-CypherLog's spec needs. Each waits for Sam's answer before it is built. Status: **P1 decided by Sam (19 Dec 2026); P3, P4 and P5 accepted by Sam (20 Dec 2026); P2 and P6 withdrawn.** App-only choices that don't touch a shared mechanism are in `SCHEMA.md` itself.
+CypherLog's spec needs. Each waits for Sam's answer before it is built. Status: **P1 decided by Sam (19 Dec 2026); P3, P4 and P5 accepted by Sam (20 Dec 2026); P2 and P6 withdrawn. P7 accepted by Sam (20 Dec 2026).** App-only choices that don't touch a shared mechanism are in `SCHEMA.md` itself.
 
 ## P1. CypherLog has no relay importer
 
@@ -62,3 +62,33 @@ contract v0 picks a name, CypherLog follows it in the same release.
 
 Was: a relay deletion arriving after import never removes server data. Not needed without an
 importer.
+
+## P7. A child's import ID belongs to the person who created it
+
+**Accepted by Sam, 20 Dec 2026.** Found by `TestInvExternalIDNoCrossOwner` (B3) while building M2.
+Built as a common column `creator_user_id` (the person, even through an API token, whose
+`created_by` names the token).
+
+**BACKEND §4** keys import IDs by (household, owner): "Another owner's identical value is never a
+match and never reveals anything." BACKEND has no child records. In CypherLog a child takes its
+parent's owner (C1), and contributors write children of household records (P4). So when Max adds a
+room to Olive's household property, the room's owner is Olive, and its `external_id` is looked up
+among Olive's records. If Olive has a *private* room with the same import ID, Max gets
+`409 conflict`; with any other ID they get `201`. That 409 tells Max that Olive holds a hidden record
+with that ID, which is the oracle B3 forbids. (With a household room, Max gets Olive's existing room
+back instead of a new one, which reveals nothing but is still the wrong record.)
+
+**Proposal.** Key import IDs by the person who created the record, not its owner: unique per
+(household, creator, `external_id`) among non-deleted rows, where the creator is the `user:<id>` in
+`created_by`. For every top-level record the creator is the owner, so nothing changes there; only
+children differ. The owner's own narrower token still gets the content-free `409` for a hidden
+record it made itself, and narrowing still can't collide. The unique index moves from
+`owner_user_id` to `created_by`, in the crate (the lookup) and in CypherLog's migration.
+
+**Affects.** The `homebrew-server` crate's create path, CypherLog's migration and SCHEMA §1. For an
+app without child records it changes nothing. BACKEND §4 could say "creator" instead of "owner";
+that would be a proposal in homebrew-transition.
+
+**Other options.** (a) Refuse `external_id` on a child a non-owner creates: breaks the web app's
+retry-safe creates for contributors. (b) Give a child its creator as owner: breaks C1 (a child's
+audience always equals its parent's).

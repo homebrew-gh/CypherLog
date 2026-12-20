@@ -59,17 +59,24 @@ Every table in §2 starts with exactly B §4's columns, written below as `-- REC
   created_by       TEXT NOT NULL,      -- 'user:<id>', 'agent:<token id>'
   updated_by       TEXT NOT NULL,
   external_id      TEXT,               -- 'nostr:<event id>', 'client:<uuid>'
-  extensions_json  TEXT NOT NULL DEFAULT '{}'
+  extensions_json  TEXT NOT NULL DEFAULT '{}',
+  creator_user_id  TEXT NOT NULL REFERENCES users(id)  -- the person behind the creating credential (P7)
 ```
 
 and each table has:
 
 ```sql
-CREATE UNIQUE INDEX idx_<table>_external_id ON <table> (household_id, owner_user_id, external_id)
+CREATE UNIQUE INDEX idx_<table>_external_id ON <table> (household_id, creator_user_id, external_id)
   WHERE external_id IS NOT NULL AND deleted_utc IS NULL;
 CREATE UNIQUE INDEX idx_<table>_change_seq ON <table> (change_seq);
 CREATE INDEX idx_<table>_list ON <table> (household_id, deleted_utc, created_utc DESC, id DESC);
 ```
+
+Import IDs are keyed by the person who created the record, not its owner (PROPOSALS P7). For a
+top-level record they are the same person; a child takes its parent's owner (C1), so keying it by
+owner would let another member's hidden child answer for it. `creator_user_id` is the person, even
+when they create through an API token (where `created_by` names the token). It is never sent over
+the API.
 
 `id`s are unique across the whole server, not just per table, so a ref names one record (B §4).
 
@@ -333,6 +340,8 @@ CREATE TABLE maintenance (
   usage_unit       TEXT CHECK (usage_unit IS NULL OR usage_unit IN ('miles', 'km', 'hours')),
   parts_json       TEXT NOT NULL DEFAULT '[]',      -- [{name, part_number?, cost_amount?}]
   anchor_date      TEXT NOT NULL,                   -- the date counting starts from (below)
+  anchor_source    TEXT NOT NULL DEFAULT 'created'  -- where anchor_date came from (below); server-only
+                   CHECK (anchor_source IN ('subject', 'created', 'person')),
   next_due_date    TEXT,                            -- derived (below); NULL for log-only
   is_archived      INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1)),
   CHECK ((item_id IS NOT NULL) + (vehicle_id IS NOT NULL) + (feature_id IS NOT NULL) <= 1),
@@ -349,7 +358,9 @@ The servicing company is a link with relation `serviced_by` (§2.17), not a colu
 agree with the app:
 
 - `anchor_date` is the subject's `purchase_date` when it has one at creation, else the schedule's
-  creation date (in the server's home zone, §6). The person may edit it.
+  creation date (in the server's home zone, §6). The person may edit it. `anchor_source` records
+  which (`subject`, `created`, `person`), so that a later change to the subject's purchase date
+  moves the anchor only when it came from there. It is never sent or accepted over the API.
 - If the schedule has live completions, `next_due_date` = the latest `completed_date` + frequency.
 - Otherwise it is the first `anchor_date` + *k* × frequency that is after today (*k* ≥ 1).
 - Adding months clamps to the month's last day (31 Jan + 1 month = 28 or 29 Feb).
@@ -697,7 +708,7 @@ For every type in §2, `/api/v1/households/{slug}/<plural>` with B §6's five op
 |---|---|---|
 | `GET /households/{slug}/maintenance/due?within_days=30&property_id=` | `read` | Live, unarchived schedules the caller can see with `next_due_date` ≤ today + `within_days` (0–366, default 30), overdue first, then by date: `{"due": [{ref, id, description, subject: {ref, title} \| null, next_due_date, days_until, last_completed_date}]}` |
 | `GET /households/{slug}/warranties/expiring?within_days=60` | `read` | Live, unarchived, non-lifetime warranties with `end_date` (or `extended_end_date` when later) in `[today − 30, today + within_days]` (0–730, default 60): `{"expiring": [{ref, id, name, end_date, days_until, covers: [{ref, title}]}]}` |
-| `GET /households/{slug}/projects/{id}/summary` | `read` | `{ref, budget: {amount, currency} \| null, planned, spent, remaining, by_category: [{category, planned, spent}], tasks: {open, done}, entries, last_entry_date}`; materials are summed per currency, never converted |
+| `GET /households/{slug}/projects/{id}/summary` | `read` | `{ref, budget: {amount, currency} \| null, planned, spent, remaining, by_category: [{category, planned, spent}], tasks: {open, done}, entries, last_entry_date}`. Materials are summed per currency, never converted: `planned` and `spent` are objects keyed by currency (`{"USD": "1150.50"}`, `"default"` for amounts with no currency), amounts as exact decimal strings. `remaining` is the budget minus what was spent in the budget's own currency, or `null` with no budget |
 | `GET /households/{slug}/history?ref=<ref>` | `read` | For an item, vehicle, feature or pet: its maintenance with completions, the warranties linked to it, its FiatLife bill links, and its vet visits, each the caller can see, newest first. A ref the caller can't see is `404` as missing |
 
 Each is computed from records the caller can see, and nothing else (B §16 rule 2): a sum, count,
@@ -798,7 +809,20 @@ was off is covered by the next scan, which looks at everything due up to today.
 `maintenance_due` notice per person who can see it, at most once per (schedule, due date):
 `notify` dedupe `maintenance_due:<schedule id>:<next_due_date>:<user id>`. For warranties, one
 `warranty_expiring` notice 30 days before the end date and one on the day, per person who can
-see it: `warranty_expiring:<warranty id>:<end date>:<30|0>:<user id>`.
+see it: `warranty_expiring:<warranty id>:<end date>:<30|0>:<user id>`. A day the server was off is
+caught up: the 30-day notice goes on any day from 30 days before until the end, the on-the-day one
+during the week after it.
+
+Each key is also written to `due_notices`, so a notice goes once even after the crate's `cleanup`
+removes finished jobs (30 days), which a schedule left overdue for months would otherwise outlive:
+
+```sql
+CREATE TABLE due_notices (
+  key          TEXT PRIMARY KEY,          -- the dedupe above
+  household_id TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+  created_utc  TEXT NOT NULL
+);
+```
 
 ## 7. Notification events
 

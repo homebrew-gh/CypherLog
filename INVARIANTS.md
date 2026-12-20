@@ -27,7 +27,7 @@ can still go wrong after the crate is right.
 |---|---|---|---|
 | B1 Hidden is the same as missing | Every route in `openapi.json` and every MCP tool, for each of the 17 record types, answers byte-identically for a missing ID, another household's record, another member's private record, a soft-deleted record (non-owner), a hidden parent's child, and a record a token's visibilities exclude. Callers: other member, reader, other household's member, admin, `mcp`/`api`/`peer_app` tokens | `TestInvHiddenEqualsMissingSweep`, `TestInvSweepCoversEveryRouteAndType` | M2 |
 | B2 Derived data follows its source | Cards' figures, `/maintenance/due`, `/warranties/expiring`, `/projects/{id}/summary`, `/history`, search hits, `linked_from`, list filters and the feed never count, sum, date or name a record the caller can't see | `TestInvDerivedFollowsSource` | M2 |
-| B3 Import IDs never cross owners | `external_id` (`client:…` and any later import scheme) uniqueness per (household, owner) on every table; another owner's identical value is no match and no oracle; the owner's narrower token gets the content-free `409` | `TestInvExternalIDNoCrossOwner` | M2 |
+| B3 Import IDs never cross owners | `external_id` (`client:…` and any later import scheme) uniqueness per (household, creator) on every table (P7: a child's owner is its parent's, so the creator is what keys it); another person's identical value is no match and no oracle; the owner's narrower token gets the content-free `409` | `TestInvExternalIDNoCrossOwner` | M2 |
 | B4 Unknown fields survive | Unknown fields sent on create or edit come back unchanged after edits, visibility changes, cascades, drafts and export | `TestInvUnknownFieldsSurvive` | M2 |
 | B5 Validate before writing | Every create, edit, cascade, link, file attach and approve either writes all of it or nothing, including when the database step fails after any statement (failure injection on every write path) | `TestInvFailedWriteLeavesNothing`, `TestInvFailureInjectionCoversEveryWritePath` | M2 |
 | B6 Tokens can't become people | No token reaches account, token, admin or invitation routes; agents only draft, for every record type | `TestInvTokensCantBecomePeople` | M2 |
@@ -104,3 +104,34 @@ import run. No importer (PROPOSALS P1).
 
 Filled in as each test lands, as TimeStamp's `INVARIANTS.md` does: one row per rule, listing every
 test that guards it. A rule with no passing test keeps its milestone "In review".
+
+All tests are in `server/tests/`. Run them with `cargo test` in `server/`; the two drills need
+`cargo test --release --features drills --test drills`.
+
+| Rule | Tests (file) | Status (20 Dec 2026) |
+|---|---|---|
+| B1 | `TestInvHiddenEqualsMissingSweep`, `TestInvSweepCoversEveryRouteAndType` (privacy.rs) | Pass; 2,000+ comparisons |
+| B2 | `TestInvDerivedFollowsSource` (derived.rs) | Pass |
+| B3 | `TestInvExternalIDNoCrossOwner` (records.rs) | Pass, with P7 (import IDs keyed by creator); every type, for a member, a reader and another household |
+| B4 | `TestInvUnknownFieldsSurvive` (records.rs) | Pass |
+| B5 | `TestInvFailedWriteLeavesNothing`, `TestInvFailureInjectionCoversEveryWritePath` (writes.rs) | Pass; a failure after each row write of 138 write paths (586 injections) |
+| B6 | `TestInvTokensCantBecomePeople` (auth.rs) | Pass |
+| B7 | `TestInvRouteTableCoversEveryRoute` (auth.rs), `TestOpenAPIMatchesRoutes` (openapi.rs) | Pass |
+| B11 | `TestInvCookieWritesNeedOriginAndJSON` (auth.rs) | Pass |
+| B13 | `TestInvJobsFencedCommit` (schedules.rs) | Pass |
+| B14 | `TestInvNoFetchOfRecordURLs` (auth.rs) | Pass |
+| B16 | `TestInvMigrationsRerunnable` (migrations.rs) | Pass |
+| B17 | `TestDrillRestore` (drills.rs) | Pass |
+| B18 | `TestDrillKillLoop` (drills.rs) | Pass; 200 kills under six kinds of write |
+| B19 | Floors in every test above (`[B19]` messages) | Pass |
+| C1 | `TestInvChildrenFollowParent`, `TestInvParentNarrowingRemovesChildrenFromFeed` (app_rules.rs) | Pass |
+| C2 | `TestInvReferenceAudienceRule`, `TestInvNarrowingAReferencedRecordIsRefused` (app_rules.rs) | Pass |
+| C4 | `TestInvServerNeverPublishesRecords` (app_rules.rs) | Pass |
+| C5 | `TestInvFileHashMustMatch`, `TestInvFilesFollowTheirRecord` (app_rules.rs) | Pass |
+| C6 | `TestInvDueDatesMatchTheRule`, `TestInvCheckFindsNoDrift` (schedules.rs) | Pass; 600 random operations checked against a separate oracle |
+| C7 | `TestInvNotificationsCarryNoContent`, `TestInvDueNoticesSentOnce` (schedules.rs) | Pass |
+
+Also in M2: `TestListsPageCompletely` (paging.rs, lists page fully when sort values tie; found by
+the kill drill), `TestCheckOnEmptyDatabase` and `TestCheckOnGeneratedHousehold` (check.rs, 2,000+
+records), and the smoke test (smoke.rs).
+

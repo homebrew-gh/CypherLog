@@ -6,7 +6,7 @@ ARCH="${1:-x86_64}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MANIFEST="$ROOT/startos/manifest/index.ts"
 BACKUP="$ROOT/startos/manifest/index.ts.bak-local"
-TAG="start9/cypherlog/main:0.1.0"
+TAG="start9/cypherlog/main:0.2.0"
 
 cd "$ROOT"
 export PATH="${HOME}/.local/bin:${PATH:-}"

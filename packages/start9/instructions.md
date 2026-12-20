@@ -1,24 +1,45 @@
 # CypherLog
 
-Household records — appliances, vehicles, maintenance, warranties, subscriptions, pets, and projects — synced over Nostr with the same key you already use.
+Your household records (property, rooms, appliances, vehicles, maintenance, warranties, service
+providers, pets and projects) kept on your own StartOS server.
 
-## What this package does
+## First run
 
-- Serves the CypherLog website on your StartOS server, next to FiatLife, ERV, and NoMoXcel.
-- When **Haven** or **Nostr RS Relay** is installed, adds that relay’s secure LAN address (`wss://…local`) so this browser talks to the same relay as your other apps.
-- Leaves your Nostr key in the browser (extension, bunker, or an in-app login). The server only serves the site.
+1. Before starting the service, run the **Create First Account** action. Choose a username and
+   either your **npub** (to sign in with your Nostr key) or **A password** (the action shows it
+   once). It also creates your first household.
+2. Start the service and open the **Web UI**.
+3. Sign in. With a Nostr key, use a browser extension, a bunker (NIP-46), or Amber on Android.
+4. Invite the rest of your household from the app's account menu.
 
-## What this package does not do
+## The sign-in address
 
-- It does not run a relay. Install **Haven** (preferred — it also stores files) or **Nostr RS Relay**.
-- It does not store your nsec. FiatLife and ERV keep an encrypted key on the server; CypherLog does not.
-- It does not mark the local relay as private. Events stay encrypted. Private mode stores plaintext and is still a manual setting.
+CypherLog accepts sign-ins at one address, so a sign-in made at one address can't be used at
+another. By default that's a public domain if you've added one, otherwise this server's
+`https://….local` address. If you open CypherLog somewhere else (for example over StartTunnel),
+run **Choose Sign-in Address** and pick that address. The service restarts.
 
-## Setup
+[Trust this server's root certificate](https://docs.start9.com/user-manual/trust-ca.html) on
+each computer and phone, so the `https://` address opens without warnings.
 
-1. Install **Haven** or **Nostr RS Relay** and add your pubkey to its allowlist.
-2. Open the **Web UI** from this service.
-3. [Trust this server’s root CA](https://docs.start9.com/user-manual/trust-ca.html) in your browser so `wss://….local` can connect.
-4. Sign in with the same Nostr key you use on your other devices.
+## Android app
 
-The internal address `ws://….startos` is only for containers on the server. The browser uses the LAN `wss://` address from `/startos.json`.
+At first run the app asks for the server's address. Enter the sign-in address above, exactly
+(it starts with `https://`). Edits made while the phone is away from home are sent when it
+reconnects; if someone changed the same record meanwhile, the app shows both versions and you
+pick.
+
+## Locked out
+
+Stop the service and run **Reset an Account**. It signs that account out everywhere and gives a
+one-time link to set a new password. Start the service and open the link within 24 hours.
+
+## Backups
+
+StartOS backups carry everything: the database, attachments and settings. After a restore,
+every device reloads its data from the server.
+
+## Coming from 0.1.x
+
+0.1.x kept records on your Nostr relay. Those records stay on the relay and are not moved; enter
+them again in the app. Haven and Nostr RS Relay are no longer needed by CypherLog.

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Build the Vite site on the host and stage a runtime image context.
+# Build the Vite site on the host and stage a runtime image context
+# (the server itself is compiled inside the image, against Debian bookworm).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
@@ -12,7 +13,10 @@ echo ">> vite build"
 mkdir -p "$OUT"
 rm -rf "$OUT/dist"
 cp -a "$ROOT/dist" "$OUT/dist"
-cp "$IMAGE/nginx.conf" "$IMAGE/entrypoint.sh" "$IMAGE/Dockerfile.runtime" "$OUT/"
+rm -rf "$OUT/server" "$OUT/nginx.conf"
+mkdir -p "$OUT/server"
+cp -a "$ROOT/server/Cargo.toml" "$ROOT/server/Cargo.lock" "$ROOT/server/src" "$OUT/server/"
+cp "$IMAGE/entrypoint.sh" "$IMAGE/Dockerfile.runtime" "$OUT/"
 mv "$OUT/Dockerfile.runtime" "$OUT/Dockerfile"
 chmod 755 "$OUT/entrypoint.sh"
 echo ">> wrote $OUT"

@@ -1,14 +1,13 @@
 export const short = {
-  en_US:
-    'Household log for maintenance, vehicles, and projects on your Nostr relay.',
+  en_US: 'Your household records (home, vehicles, maintenance, warranties, pets, projects) on your own server.',
 }
 
 export const long = {
   en_US:
-    'Cypher Log keeps appliances, vehicles, maintenance, warranties, subscriptions, pets, and projects on your Nostr relay. This package serves that website on StartOS, beside FiatLife, ERV, and NoMoXcel. Sign in with your existing key. When Haven or Nostr RS Relay is installed here, the site adds that relay so this browser uses the same one as your other apps.',
+    'CypherLog keeps track of your property, rooms, appliances, vehicles, maintenance schedules, warranties, service providers, pets and projects. This package runs the CypherLog server on your StartOS box: your records and files stay here, in one database that StartOS backs up. Use it from the web UI or the CypherLog Android app, and sign in with your Nostr key (browser extension, bunker or Amber) or a password. Part of the homebrew suite beside FiatLife, ERV and NoMoXcel.',
 }
 
 export const installAlert = {
   en_US:
-    'Open the Web UI and sign in with the same Nostr key you use on your other devices. If Haven or Nostr RS Relay is installed on this server, CypherLog adds its secure LAN address automatically. Trust this server’s root CA in your browser so that connection can succeed.',
+    'Before the first start, run the "Create First Account" action to make your admin account. Then open the Web UI. In the Android app, enter the address shown by "Choose Sign-in Address". Trust this server’s root certificate on each device so the .local address opens.',
 }

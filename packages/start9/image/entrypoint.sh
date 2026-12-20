@@ -1,14 +1,10 @@
 #!/bin/sh
-# Write the relay list StartOS detected, then serve the built site.
+# Run the CypherLog server CLI with the data folder on the package volume.
+# `cypherlog-run serve` is the daemon; the StartOS actions use the same wrapper for
+# bootstrap, reclaim, backup and restore (those need the server stopped: one process per folder).
 set -eu
-
-RELAYS="${CL_DETECTED_RELAYS_JSON:-[]}"
-case "$RELAYS" in
-  \[*) ;;
-  *) RELAYS='[]' ;;
-esac
-
-printf '{"relays":%s}\n' "$RELAYS" > /srv/startos.json
-chmod 644 /srv/startos.json
-
-exec nginx -g 'daemon off;'
+: "${CYPHERLOG_DATA:=/data/server}"
+mkdir -p "$CYPHERLOG_DATA"
+chmod 700 "$CYPHERLOG_DATA"
+export CYPHERLOG_DATA
+exec /usr/local/bin/cypherlog "$@"

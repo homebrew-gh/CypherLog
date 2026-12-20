@@ -30,26 +30,5 @@ export const manifest = setupManifest({
     start: null,
     stop: null,
   },
-  dependencies: {
-    haven: {
-      description:
-        'Preferred local Nostr relay. Haven also stores Blossom files for receipts and photos.',
-      optional: true,
-      s9pk: null,
-      metadata: {
-        title: 'Haven',
-        icon: '../assets/haven.svg',
-      },
-    },
-    'nostr-rs-relay': {
-      description:
-        'Local Nostr relay used by FiatLife and NoMoXcel when Haven is not installed.',
-      optional: true,
-      s9pk: null,
-      metadata: {
-        title: 'Nostr RS Relay',
-        icon: '../assets/nostr-rs-relay.svg',
-      },
-    },
-  },
+  dependencies: {},
 })

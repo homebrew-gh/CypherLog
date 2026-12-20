@@ -15,7 +15,7 @@ step 3. Rule names (`B1`, `C3`) are in [`INVARIANTS.md`](INVARIANTS.md).
 | M3 | ~~Importer~~ | — | Withdrawn 19 Dec 2026 (no importer, P1) |
 | M4 | Web and Android apps on the server | this repo | In review (device checklist in `docs/reviews/M4.md`) |
 | M5 | Cards and links across apps | this repo (+ peers) | Not started |
-| M6 | Start9 package | `packages/start9/` | Not started |
+| M6 | Start9 package | `packages/start9/` | In progress |
 
 Every milestone's bar also includes: `npm run test` passes (for anything touching the app),
 `cargo test` and `cargo clippy -- -D warnings` pass (for anything touching Rust), no test from an

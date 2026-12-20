@@ -27,7 +27,7 @@ arm-pack: check-deps
 
 image-import: check-deps
 	@chmod +x scripts/build-image-import.sh scripts/build-artifacts.sh scripts/docker.sh
-	@scripts/build-image-import.sh "start9/cypherlog/main:0.1.0"
+	@scripts/build-image-import.sh "start9/cypherlog/main:0.2.0"
 	@echo "Local Docker image ready."
 
 verify: check-deps

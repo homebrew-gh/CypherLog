@@ -5,7 +5,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 PACK="$ROOT/packages/start9/.pack"
-IMAGE_TAG="${1:-start9/cypherlog/main:0.1.0}"
+IMAGE_TAG="${1:-start9/cypherlog/main:0.2.0}"
 
 echo ">> building web artifacts"
 "$(dirname "$0")/build-artifacts.sh"

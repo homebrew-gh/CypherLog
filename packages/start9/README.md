@@ -1,8 +1,10 @@
-# CypherLog StartOS package (0.1.x)
+# CypherLog StartOS package (0.2.x)
 
-Serves the CypherLog website as a `.s9pk` for **StartOS 0.4.x**.
-
-The site runs in your browser and uses your existing Nostr key. It does not bundle a relay. When **Haven** or **Nostr RS Relay** is installed on the same server, the package publishes that relay’s LAN `wss://` address and the site adds it on load. Haven is preferred when both are installed, matching the rest of the homebrew suite.
+Runs the CypherLog server (`server/`, on the shared `homebrew-server` crate) as a `.s9pk` for
+**StartOS 0.4.x**. The server serves the web app and keeps its data folder at `/data/server` on
+the `main` volume. Actions: Create First Account (bootstrap), Choose Sign-in Address (the one
+`CYPHERLOG_PUBLIC_URL`), Reset an Account (reclaim). Backups snapshot the database first and
+restore through `cypherlog restore`, which starts a new sync epoch. No relay dependency.
 
 ## Prereqs
 
@@ -16,7 +18,8 @@ sudo apt install squashfs-tools squashfs-tools-ng
 
 ## Build (recommended — same path as FiatLife and NoMoXcel)
 
-Host-builds the site, then packs a local image so `start-cli` does not need `docker buildx`:
+Host-builds the site, then builds a local image (the Rust server compiles inside it, on Debian
+bookworm, fetching `homebrew-server` from GitHub) so `start-cli` does not need `docker buildx`:
 
 ```bash
 cd packages/start9
@@ -52,13 +55,13 @@ make x86-import install
 
 ### Sideload updates
 
-StartOS treats a sideload as an update only when the package version is higher than what is installed. For wrapper-only changes, bump `version` in place in `startos/versions/current.ts` (for example `0.1.0:0` → `0.1.0:1`) and rebuild. Do not add a new file under `other` unless that version has its own migration.
+StartOS treats a sideload as an update only when the package version is higher than what is installed. For wrapper-only changes, bump `version` in place in `startos/versions/current.ts` (for example `0.2.0:0` → `0.2.0:1`) and rebuild. Do not add a new file under `other` unless that version has its own migration.
 
 ## Layout
 
 | Path | Purpose |
 |------|---------|
 | `startos/` | TypeScript SDK (manifest, main, interfaces) |
-| `image/` | nginx image that serves the built site and `/startos.json` |
+| `image/` | Image that builds and runs the server and serves the built site |
 | `scripts/` | Host-build and local-image pack helpers |
 | `instructions.md` | Shown at install time |

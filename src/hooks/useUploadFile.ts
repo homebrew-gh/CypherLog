@@ -10,7 +10,7 @@ import { useMutation } from '@tanstack/react-query';
 
 import { useServerSession } from '@/contexts/ServerSessionContext';
 import { uploadFile } from '@/lib/api/records';
-import { uploadRef } from '@/lib/api/fileRefs';
+import { rememberUpload, uploadRef } from '@/lib/api/fileRefs';
 
 /** Kept for screens that still catch it; the server never needs a separate media server. */
 export class NoPrivateServerError extends Error {
@@ -27,6 +27,7 @@ export function useUploadFile() {
       if (!slug) throw new Error('Must be signed in to upload files');
       if (household?.role === 'reader') throw new Error('Readers can view but not add files');
       const r = await uploadFile(slug, file);
+      rememberUpload(r.sha256, file);
       return [
         ['url', uploadRef(r.sha256)],
         ['x', r.sha256],

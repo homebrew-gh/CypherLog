@@ -278,3 +278,34 @@ async fn TestInvNoFetchOfRecordURLs() {
     tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1);
 }
+
+/// [P8] A server answers at every address it is given (`also_urls`): a cookie write from any of
+/// their origins is accepted and NIP-98 sign-in works at any of them; anything else stays refused.
+#[tokio::test]
+async fn TestInvEveryConfiguredAddressIsOwn() {
+    let also = ["https://box.local", "https://203.0.113.9:8443"];
+    let ts = TestServer::with_config(cypherlog::app(), |c| c.also_urls = also.iter().map(|s| s.to_string()).collect());
+    let owner = ts.person("olive", false);
+    ts.household("home", &owner);
+    let ck = format!("{}={}", ts.state.cfg.session_cookie(), owner.session);
+    // Cookie writes: JSON and the binary upload, from each address.
+    for origin in [ORIGIN, also[0], also[1]] {
+        let r = ts.send_with("POST", "/api/v1/households/home/pets", &[("cookie", &ck), ("content-type", "application/json"), ("origin", origin)], Some(json!({"name": "Rex", "pet_type": "Dog"}).to_string().as_bytes())).await;
+        assert_eq!(r.code(), 201, "[P8] a cookie write from {origin} answered {}", r.code());
+        let r = ts.send_with("POST", "/api/v1/households/home/files", &[("cookie", &ck), ("content-type", "image/jpeg"), ("origin", origin)], Some(format!("\u{ff}\u{d8}\u{ff}{origin}").as_bytes())).await;
+        assert!(r.code() == 201 || r.code() == 200, "[P8] an upload from {origin} answered {}", r.code());
+    }
+    for origin in ["https://evil.example", "https://box.local.evil.example", "http://box.local"] {
+        let r = ts.send_with("POST", "/api/v1/households/home/pets", &[("cookie", &ck), ("content-type", "application/json"), ("origin", origin)], Some(json!({"name": "Rex", "pet_type": "Dog"}).to_string().as_bytes())).await;
+        assert_eq!(r.code(), 403, "[P8] a cookie write from {origin} answered {}", r.code());
+    }
+    // Nostr sign-in with `u` at each address; a foreign one is refused.
+    for (base, want) in [(also[0], 200), (also[1], 200), ("https://evil.example", 401)] {
+        let c = ts.challenge("sign_in", Cred::None).await;
+        let url = format!("{base}/api/v1/auth/nostr/verify");
+        let ev = ts.nip98_with(&owner.keys, "POST", &url, None, Some(&c), ts.state.clock.unix());
+        let body = json!({"event": serde_json::from_str::<Value>(&nostr::JsonUtil::as_json(&ev)).unwrap(), "bearer": true});
+        let r = ts.send_public("POST", "/api/v1/auth/nostr/verify", &body, None).await;
+        assert_eq!(r.code(), want, "[P8] sign-in with u at {base} answered {}", r.code());
+    }
+}

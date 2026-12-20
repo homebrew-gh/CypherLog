@@ -18,9 +18,8 @@ export const mounts = () =>
 
 /**
  * The web UI's HTTPS addresses, best first: a public domain (a certificate phones trust), then
- * the LAN `.local` address, then any other HTTPS address. The server accepts one public URL
- * (BACKEND §3: the NIP-98 `u` tag and the Origin of cookie writes must match it), so this list
- * is what the "Choose Sign-in Address" action offers.
+ * the LAN `.local` address, then any other address. The server answers at all of them (P8); the
+ * "Choose Link Address" action picks which one links are built from.
  */
 export const uiAddresses = (effects: T.Effects) =>
   sdk.serviceInterface.getOwn(effects, 'ui', (i) => {

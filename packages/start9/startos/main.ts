@@ -10,7 +10,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
   const chosen = (await storeJson.read((s) => s.publicUrl).const(effects)) ?? ''
   const addresses = (await uiAddresses(effects).const()) ?? []
   const publicUrl = chosen || addresses[0] || `http://localhost:${uiPort}`
-  console.info(`Sign-in address: ${publicUrl}`)
+  // The server answers at every address StartOS gives the web UI (LAN, StartTunnel, Tor, …);
+  // the chosen one is only what links (invitations, password resets) are built from (P8).
+  const also = addresses.filter((a) => a !== publicUrl)
+  console.info(`Link address: ${publicUrl}; also answering at: ${also.join(', ') || 'none'}`)
 
   const subcontainer = await sdk.SubContainer.of(
     effects,
@@ -25,6 +28,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
       command: ['/usr/local/bin/cypherlog-run', 'serve'],
       env: {
         CYPHERLOG_PUBLIC_URL: publicUrl,
+        CYPHERLOG_ALSO_URLS: also.join(','),
       },
     },
     ready: {

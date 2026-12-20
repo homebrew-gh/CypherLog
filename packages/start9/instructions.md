@@ -12,20 +12,21 @@ providers, pets and projects) kept on your own StartOS server.
 3. Sign in. With a Nostr key, use a browser extension, a bunker (NIP-46), or Amber on Android.
 4. Invite the rest of your household from the app's account menu.
 
-## The sign-in address
+## Addresses
 
-CypherLog accepts sign-ins at one address, so a sign-in made at one address can't be used at
-another. By default that's a public domain if you've added one, otherwise this server's
-`https://….local` address. If you open CypherLog somewhere else (for example over StartTunnel),
-run **Choose Sign-in Address** and pick that address. The service restarts.
+CypherLog works at every address StartOS gives its Web UI: the `https://….local` address at
+home, the StartTunnel address away from home, Tor. A sign-in is kept per address, so you sign in
+once at each address you use. **Choose Link Address** only picks which address goes into
+invitation and password-reset links.
 
 [Trust this server's root certificate](https://docs.start9.com/user-manual/trust-ca.html) on
 each computer and phone, so the `https://` address opens without warnings.
 
 ## Android app
 
-At first run the app asks for the server's address. Enter the sign-in address above, exactly
-(it starts with `https://`). Edits made while the phone is away from home are sent when it
+At first run the app asks for the server's address. Enter the one that reaches your server from
+wherever the phone is: the StartTunnel address works at home and away; the `.local` address only
+on your home Wi-Fi. Edits made while the phone is away from home are sent when it
 reconnects; if someone changed the same record meanwhile, the app shows both versions and you
 pick.
 

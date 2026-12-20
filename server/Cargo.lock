@@ -717,6 +717,7 @@ dependencies = [
 [[package]]
 name = "homebrew-server"
 version = "0.1.0"
+source = "git+https://github.com/homebrew-gh/homebrew-server.git?rev=6ded2a66301bccd3319881a7126c014325b93d06#6ded2a66301bccd3319881a7126c014325b93d06"
 dependencies = [
  "aes-gcm",
  "anyhow",

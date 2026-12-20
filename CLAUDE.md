@@ -22,6 +22,11 @@ Node 20 (`.nvmrc`). Every npm script runs `npm i --silent` first.
 
 `npm run test` must pass before a change is done (see AGENTS.md). Custom ESLint rules live in `eslint-rules/` (no inline `<script>`, no placeholder comments, require a web manifest).
 
+## Server (`server/`)
+
+- Rust crate `cypherlog`; `cargo test` and `cargo clippy --all-targets -- -D warnings` in `server/`.
+- It depends on `homebrew-server` from GitHub (homebrew-gh/homebrew-server), pinned by `rev` in `server/Cargo.toml`. After a crate change is pushed, bump the `rev`. To build against a local checkout while working on both, add to `server/.cargo/config.toml` (not committed): `[patch."https://github.com/homebrew-gh/homebrew-server.git"] homebrew-server = { path = "../../homebrew-server" }`.
+
 ## Android (Capacitor)
 
 - Config: `capacitor.config.json` (appId `io.cypherlog.app`, `webDir: dist`). Native project is `android/`.

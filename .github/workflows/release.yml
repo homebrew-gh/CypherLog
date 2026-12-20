@@ -1,0 +1,267 @@
+# Build a Cypher Log release and publish it on GitHub: the signed Android APK and the StartOS
+# package for x86_64 and aarch64 (arm boxes such as a Raspberry Pi).
+#
+# Run it from the Actions tab: Release > Run workflow, on main. The version comes from
+# package.json (kept in step with server/Cargo.toml, android/app/build.gradle and
+# packages/start9/startos/versions/current.ts; see docs/RELEASE_GUIDE.md) and the tag is v<version>.
+#
+# Required repository secrets (Settings > Secrets and variables > Actions):
+#   CYPHERLOG_RELEASE_KEYSTORE_BASE64  the Android release keystore (.jks), base64-encoded
+#   CYPHERLOG_RELEASE_STORE_PASSWORD   keystore password
+#   CYPHERLOG_RELEASE_KEY_ALIAS        key alias
+#   CYPHERLOG_RELEASE_KEY_PASSWORD     key password
+#   CYPHERLOG_STARTOS_DEV_KEY          the StartOS developer key (~/.startos/developer.key.pem) the
+#                                      installed package was signed with; StartOS only installs an
+#                                      update signed by the same key
+# Optional repository variable:
+#   START_CLI_VERSION                  a start-cli release tag to install (default: newest)
+
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: "Release notes (leave blank to list the merged pull requests since the last release)"
+        required: false
+        default: ""
+      prerelease:
+        description: "Mark as a pre-release"
+        type: boolean
+        default: false
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Read and check versions
+        id: v
+        run: |
+          v="$(jq -r .version package.json)"
+          cargo_v="$(sed -n 's/^version = "\(.*\)"/\1/p' server/Cargo.toml | head -1)"
+          gradle_v="$(sed -n 's/^ *versionName "\(.*\)"/\1/p' android/app/build.gradle)"
+          pkg_v="$(sed -n "s/^ *version: '\([0-9.]*\):[0-9]*'.*/\1/p" packages/start9/startos/versions/current.ts)"
+          echo "package.json=$v server=$cargo_v android=$gradle_v startos=$pkg_v"
+          for x in "$cargo_v" "$gradle_v" "$pkg_v"; do
+            [[ "$x" == "$v" ]] || { echo "::error::Versions differ (package.json $v, server $cargo_v, android $gradle_v, startos $pkg_v)."; exit 1; }
+          done
+          if git rev-parse -q --verify "refs/tags/v$v" >/dev/null; then
+            echo "::error::Tag v$v already exists. Bump the version first."
+            exit 1
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "tag=v$v" >> "$GITHUB_OUTPUT"
+
+  android:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check signing secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CYPHERLOG_RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.CYPHERLOG_RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.CYPHERLOG_RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.CYPHERLOG_RELEASE_KEY_PASSWORD }}
+        run: |
+          missing=()
+          [[ -n "$KEYSTORE_BASE64" ]] || missing+=(CYPHERLOG_RELEASE_KEYSTORE_BASE64)
+          [[ -n "$STORE_PASSWORD" ]] || missing+=(CYPHERLOG_RELEASE_STORE_PASSWORD)
+          [[ -n "$KEY_ALIAS" ]] || missing+=(CYPHERLOG_RELEASE_KEY_ALIAS)
+          [[ -n "$KEY_PASSWORD" ]] || missing+=(CYPHERLOG_RELEASE_KEY_PASSWORD)
+          if (( ${#missing[@]} > 0 )); then
+            echo "::error::Missing repository secrets: ${missing[*]}."
+            exit 1
+          fi
+
+      - name: Restore keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CYPHERLOG_RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          keystore="$RUNNER_TEMP/cypherlog-release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          echo "CYPHERLOG_RELEASE_STORE_FILE=$keystore" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Build the web app into the Android project
+        run: npm run cap:sync
+
+      - name: Build signed release APK
+        working-directory: android
+        env:
+          CYPHERLOG_RELEASE_STORE_PASSWORD: ${{ secrets.CYPHERLOG_RELEASE_STORE_PASSWORD }}
+          CYPHERLOG_RELEASE_KEY_ALIAS: ${{ secrets.CYPHERLOG_RELEASE_KEY_ALIAS }}
+          CYPHERLOG_RELEASE_KEY_PASSWORD: ${{ secrets.CYPHERLOG_RELEASE_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Verify signature and stage
+        run: |
+          src=android/app/build/outputs/apk/release/app-release.apk
+          if [[ ! -f "$src" ]]; then
+            echo "::error::No signed APK at $src (Gradle writes app-release-unsigned.apk when signing is not set up)."
+            exit 1
+          fi
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
+          "$apksigner" verify --print-certs "$src" | tee "$RUNNER_TEMP/certs.txt"
+          mkdir -p out
+          cp "$src" "out/cypherlog-${{ needs.version.outputs.tag }}.apk"
+          awk -F': ' '/certificate SHA-256 digest/{print $2; exit}' "$RUNNER_TEMP/certs.txt" > out/apk-cert-sha256.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: out/
+          retention-days: 3
+
+      - name: Remove keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/cypherlog-release.jks"
+
+  startos:
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-latest
+            make: x86-import
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+            make: arm-import
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check signing secret
+        env:
+          DEV_KEY: ${{ secrets.CYPHERLOG_STARTOS_DEV_KEY }}
+        run: |
+          if ! grep -q "BEGIN" <<< "$DEV_KEY"; then
+            echo "::error::Missing or malformed secret CYPHERLOG_STARTOS_DEV_KEY. Paste the whole PEM file, including the BEGIN and END lines."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq squashfs-tools squashfs-tools-ng jq > /dev/null
+
+      - name: Install start-cli
+        env:
+          GH_TOKEN: ${{ github.token }}
+          START_CLI_VERSION: ${{ vars.START_CLI_VERSION }}
+        run: |
+          asset="start-cli_$(uname -m)-linux"
+          if [[ -n "$START_CLI_VERSION" ]]; then
+            api="https://api.github.com/repos/Start9Labs/start-technologies/releases/tags/$START_CLI_VERSION"
+            filter='[.assets[] | select(.name=="'"$asset"'")] | first | .browser_download_url'
+          else
+            api="https://api.github.com/repos/Start9Labs/start-technologies/releases"
+            filter='[.[].assets[] | select(.name=="'"$asset"'")] | first | .browser_download_url'
+          fi
+          url="$(curl -fsS -H "Authorization: token $GH_TOKEN" "$api" | jq -r "$filter")"
+          if [[ -z "$url" || "$url" == "null" ]]; then
+            echo "::error::Could not find $asset in Start9Labs/start-technologies releases."
+            exit 1
+          fi
+          curl -fsSL -H "Authorization: token $GH_TOKEN" -H "Accept: application/octet-stream" "$url" -o "$RUNNER_TEMP/start-cli"
+          sudo install -m 755 "$RUNNER_TEMP/start-cli" /usr/local/bin/start-cli
+          start-cli --version
+
+      - name: Install signing key
+        env:
+          DEV_KEY: ${{ secrets.CYPHERLOG_STARTOS_DEV_KEY }}
+        run: |
+          umask 077
+          mkdir -p ~/.startos packages/start9/.startos
+          # Older start-cli reads developer.key.pem, newer reads id.key.pem plus a workspace key.
+          printf '%s\n' "$DEV_KEY" > ~/.startos/developer.key.pem
+          cp ~/.startos/developer.key.pem ~/.startos/id.key.pem
+          cp ~/.startos/developer.key.pem packages/start9/.startos/build.key.pem
+
+      - name: Build and pack
+        working-directory: packages/start9
+        run: |
+          npm ci
+          make ${{ matrix.make }}
+          start-cli s9pk inspect cypherlog_${{ matrix.arch }}.s9pk manifest | jq -r '"\(.id) \(.version)"'
+          mkdir -p ../../out
+          cp cypherlog_${{ matrix.arch }}.s9pk ../../out/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: startos-${{ matrix.arch }}
+          path: out/
+          retention-days: 3
+
+      - name: Remove signing key
+        if: always()
+        run: rm -f ~/.startos/developer.key.pem ~/.startos/id.key.pem packages/start9/.startos/build.key.pem
+
+  publish:
+    needs: [version, android, startos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+          VERSION: ${{ needs.version.outputs.version }}
+          NOTES_INPUT: ${{ inputs.notes }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          cd assets
+          cert="$(cat apk-cert-sha256.txt)"
+          rm apk-cert-sha256.txt
+          sha256sum * > SHA256SUMS
+          {
+            if [[ -n "$NOTES_INPUT" ]]; then printf '%s\n\n' "$NOTES_INPUT"; fi
+            echo "**StartOS:** sideload \`cypherlog_x86_64.s9pk\` (most boxes) or \`cypherlog_aarch64.s9pk\` (arm boxes such as a Raspberry Pi)."
+            echo
+            echo "**Android:** install \`cypherlog-$TAG.apk\`. Signing certificate SHA-256: \`$cert\`"
+            echo
+            echo "Checksums are in \`SHA256SUMS\`."
+          } > "$RUNNER_TEMP/notes.md"
+          args=(release create "$TAG" ./*
+            --target "$GITHUB_SHA"
+            --title "Cypher Log $VERSION"
+            --notes-file "$RUNNER_TEMP/notes.md")
+          [[ -z "$NOTES_INPUT" ]] && args+=(--generate-notes)
+          [[ "$PRERELEASE" == "true" ]] && args+=(--prerelease)
+          gh "${args[@]}"

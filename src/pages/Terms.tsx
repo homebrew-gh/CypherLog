@@ -8,10 +8,10 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 export function Terms() {
   useSeoMeta({
     title: 'Terms of Use - Cypher Log',
-    description: 'Terms of use for Cypher Log - a decentralized home management application built on the Nostr protocol.',
+    description: 'Terms of use for Cypher Log, self-hosted household records.',
   });
 
-  const lastUpdated = 'February 4, 2026';
+  const lastUpdated = 'December 20, 2026';
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-sky-50 to-sky-100 dark:from-slate-900 dark:to-slate-800 tool-pattern-bg">
@@ -78,7 +78,7 @@ export function Terms() {
             </CardHeader>
             <CardContent className="space-y-4 text-sm text-slate-600 dark:text-slate-400">
               <p>
-                Cypher Log is a client-side web application for home and life management (e.g. assets, maintenance, projects, pets). It is built on the Nostr protocol and runs in your browser. It does not operate its own servers that store your data; your data is published to and stored on Nostr relays that you configure.
+                Cypher Log is self-hosted software for home and life management (e.g. assets, maintenance, projects, pets). You run the CypherLog server yourself, usually as a StartOS package, and use it through the web app it serves or the Android app. Sign-in uses Nostr keys or a password. The developers do not operate servers that store your data; it stays on the server you run.
               </p>
               <p>
                 The application is provided for organizational and personal use. It is not a substitute for professional advice (legal, financial, medical, or otherwise).
@@ -96,10 +96,10 @@ export function Terms() {
             </CardHeader>
             <CardContent className="space-y-4 text-sm text-slate-600 dark:text-slate-400">
               <p>
-                You agree to use Cypher Log only for lawful purposes and in a way that does not infringe the rights of others or restrict their use of the application or the Nostr network. You must not use the application to store or transmit illegal content, harass others, or attempt to compromise the security or availability of relays or third-party services.
+                You agree to use Cypher Log only for lawful purposes and in a way that does not infringe the rights of others or restrict their use of the application. You must not use the application to store or transmit illegal content, harass others, or attempt to compromise the security or availability of servers or third-party services.
               </p>
               <p>
-                You are responsible for the data you publish through Cypher Log to Nostr relays. Compliance with applicable laws (including data protection and export controls) is your responsibility.
+                You are responsible for the data you store in Cypher Log and for who you give access to it. Compliance with applicable laws (including data protection and export controls) is your responsibility.
               </p>
             </CardContent>
           </Card>
@@ -120,7 +120,7 @@ export function Terms() {
                 <strong className="text-slate-800 dark:text-slate-200">Data you enter.</strong> You are solely responsible for the accuracy, legality, and sensitivity of the information you store. Do not enter highly sensitive data (e.g. full financial or medical identifiers) unless you understand and accept the risks. See our Privacy Policy for more detail.
               </p>
               <p>
-                <strong className="text-slate-800 dark:text-slate-200">Relays and third parties.</strong> Your data is stored on third-party Nostr relays. Their availability, policies, and data handling are outside our control. Use of relays and any linked services (e.g. file hosting) is at your own risk.
+                <strong className="text-slate-800 dark:text-slate-200">Your server.</strong> Your data is stored on the server you run. Keeping it available, secure and backed up is your responsibility, as is any linked service you choose to use.
               </p>
             </CardContent>
           </Card>
@@ -135,7 +135,7 @@ export function Terms() {
             </CardHeader>
             <CardContent className="space-y-4 text-sm text-slate-600 dark:text-slate-400">
               <p>
-                Cypher Log is provided &quot;as is&quot; and &quot;as available&quot; without warranties of any kind, express or implied. We do not warrant that the application will be uninterrupted, error-free, or secure, or that data will not be lost, delayed, or altered by relays or network conditions.
+                Cypher Log is provided &quot;as is&quot; and &quot;as available&quot; without warranties of any kind, express or implied. We do not warrant that the application will be uninterrupted, error-free, or secure, or that data will not be lost, delayed, or altered by server, hardware or network failures.
               </p>
               <p>
                 You use the application entirely at your own risk.
@@ -153,7 +153,7 @@ export function Terms() {
             </CardHeader>
             <CardContent className="space-y-4 text-sm text-slate-600 dark:text-slate-400">
               <p>
-                To the fullest extent permitted by law, the developers and contributors of Cypher Log shall not be liable for any direct, indirect, incidental, special, consequential, or punitive damages arising from your use of or inability to use the application, including but not limited to loss of data, loss of keys, relay failures, security breaches, or reliance on the accuracy of any content.
+                To the fullest extent permitted by law, the developers and contributors of Cypher Log shall not be liable for any direct, indirect, incidental, special, consequential, or punitive damages arising from your use of or inability to use the application, including but not limited to loss of data, loss of keys, server failures, security breaches, or reliance on the accuracy of any content.
               </p>
               <p>
                 In no event shall our aggregate liability exceed the amount you paid to use Cypher Log in the twelve months preceding the claim (and if you paid nothing, that amount is zero).

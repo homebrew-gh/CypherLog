@@ -9,13 +9,13 @@ step 3. Rule names (`B1`, `C3`) are in [`INVARIANTS.md`](INVARIANTS.md).
 
 | # | Milestone | Where | State |
 |---|---|---|---|
-| M0 | Spec | this repo + `homebrew-server/SPEC.md` | In review |
-| M1 | Shared crate core | `~/Projects/homebrew-server` | In review |
+| M0 | Spec | this repo + `homebrew-server/SPEC.md` | Complete (confirmed by Sam, 20 Dec 2026) |
+| M1 | Shared crate core | `~/Projects/homebrew-server` | Complete (confirmed by Sam, 20 Dec 2026) |
 | M2 | CypherLog server core | this repo, `server/` | Complete (confirmed by Sam, 20 Dec 2026) |
 | M3 | ~~Importer~~ | — | Withdrawn 19 Dec 2026 (no importer, P1) |
-| M4 | Web and Android apps on the server | this repo | In review (device checklist in `docs/reviews/M4.md`) |
-| M5 | Cards and links across apps | this repo (+ peers) | Not started |
-| M6 | Start9 package | `packages/start9/` | In progress |
+| M4 | Web and Android apps on the server | this repo | Complete (confirmed by Sam, 20 Dec 2026) |
+| M5 | Cards and links across apps | this repo (+ peers) | Not started; deferred until FiatLife moves to its server (Sam, 20 Dec 2026) |
+| M6 | Start9 package | `packages/start9/` | Complete (confirmed by Sam, 20 Dec 2026) |
 
 Every milestone's bar also includes: `npm run test` passes (for anything touching the app),
 `cargo test` and `cargo clippy -- -D warnings` pass (for anything touching Rust), no test from an
@@ -113,7 +113,9 @@ references don't shift.
 **Bar** (Sam decided [D3] on 20 Dec 2026: self-hosted package only, no public site):
 - `make x86-import` builds a `.s9pk` that runs the server and serves the site on one interface,
   with the data folder on the package volume and StartOS backups covering it.
-- Installing over 0.1.x works; a backup taken on the box restores on a fresh install (the restore
-  drill, by hand, written up in the review).
+- Installing over 0.1.x works. StartOS backups carry the data folder and a restore makes clients
+  resync. (Changed 20 Dec 2026 by Sam: no by-hand restore drill on the box; StartOS handles
+  backups. The package's backup and restore steps were run against the image instead, see the
+  review.)
 - The bootstrap action gives the first admin a way in without a shell.
 - The package has no relay dependency (a relay for DM notifications is just a URL in settings).

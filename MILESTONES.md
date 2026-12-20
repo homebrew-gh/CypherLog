@@ -10,7 +10,7 @@ step 3. Rule names (`B1`, `C3`) are in [`INVARIANTS.md`](INVARIANTS.md).
 | # | Milestone | Where | State |
 |---|---|---|---|
 | M0 | Spec | this repo + `homebrew-server/SPEC.md` | In review |
-| M1 | Shared crate core | `~/Projects/homebrew-server` | Not started (waits for M0) |
+| M1 | Shared crate core | `~/Projects/homebrew-server` | In review |
 | M2 | CypherLog server core | this repo, `server/` | Not started |
 | M3 | ~~Importer~~ | — | Withdrawn 19 Dec 2026 (no importer, P1) |
 | M4 | Web and Android apps on the server | this repo | Not started |

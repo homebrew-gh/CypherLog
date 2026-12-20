@@ -4,7 +4,6 @@ import {
   Package, 
   Car, 
   Building2, 
-  CreditCard, 
   Shield, 
   Wrench,
   PawPrint,
@@ -23,7 +22,6 @@ import {
 import { useGlobalSearch, type SearchResult, type SearchResultType } from '@/hooks/useGlobalSearch';
 import type { 
   Company, 
-  Subscription, 
   Warranty, 
   MaintenanceSchedule,
 } from '@/lib/types';
@@ -33,7 +31,6 @@ const typeIcons: Record<SearchResultType, React.ReactNode> = {
   appliance: <Package className="h-4 w-4" />,
   vehicle: <Car className="h-4 w-4" />,
   company: <Building2 className="h-4 w-4" />,
-  subscription: <CreditCard className="h-4 w-4" />,
   warranty: <Shield className="h-4 w-4" />,
   maintenance: <Wrench className="h-4 w-4" />,
   pet: <PawPrint className="h-4 w-4" />,
@@ -46,7 +43,6 @@ const typeLabels: Record<SearchResultType, string> = {
   appliance: 'My Stuff',
   vehicle: 'Vehicles',
   company: 'Companies',
-  subscription: 'Subscriptions',
   warranty: 'Warranties',
   maintenance: 'Maintenance',
   pet: 'Pets',
@@ -58,7 +54,6 @@ interface GlobalSearchDialogProps {
   onOpenChange: (open: boolean) => void;
   // Callbacks for items that don't have dedicated pages
   onSelectCompany?: (company: Company) => void;
-  onSelectSubscription?: (subscription: Subscription) => void;
   onSelectWarranty?: (warranty: Warranty) => void;
   onSelectMaintenance?: (maintenance: MaintenanceSchedule) => void;
 }
@@ -67,7 +62,6 @@ export function GlobalSearchDialog({
   open,
   onOpenChange,
   onSelectCompany,
-  onSelectSubscription,
   onSelectWarranty,
   onSelectMaintenance,
 }: GlobalSearchDialogProps) {
@@ -108,9 +102,6 @@ export function GlobalSearchDialog({
       case 'company':
         onSelectCompany?.(result.item as Company);
         break;
-      case 'subscription':
-        onSelectSubscription?.(result.item as Subscription);
-        break;
       case 'warranty':
         onSelectWarranty?.(result.item as Warranty);
         break;
@@ -125,7 +116,7 @@ export function GlobalSearchDialog({
         break;
     }
     onOpenChange(false);
-  }, [navigate, onOpenChange, onSelectCompany, onSelectSubscription, onSelectWarranty, onSelectMaintenance]);
+  }, [navigate, onOpenChange, onSelectCompany, onSelectWarranty, onSelectMaintenance]);
 
   const renderResultItem = (result: SearchResult) => (
     <CommandItem
@@ -202,18 +193,9 @@ export function GlobalSearchDialog({
               </>
             )}
 
-            {results.subscriptions.length > 0 && (
-              <>
-                {(results.appliances.length > 0 || results.vehicles.length > 0 || results.companies.length > 0) && <CommandSeparator />}
-                <CommandGroup heading={typeLabels.subscription}>
-                  {results.subscriptions.slice(0, 5).map(renderResultItem)}
-                </CommandGroup>
-              </>
-            )}
-
             {results.warranties.length > 0 && (
               <>
-                {(results.appliances.length > 0 || results.vehicles.length > 0 || results.companies.length > 0 || results.subscriptions.length > 0) && <CommandSeparator />}
+                {(results.appliances.length > 0 || results.vehicles.length > 0 || results.companies.length > 0) && <CommandSeparator />}
                 <CommandGroup heading={typeLabels.warranty}>
                   {results.warranties.slice(0, 5).map(renderResultItem)}
                 </CommandGroup>
@@ -222,7 +204,7 @@ export function GlobalSearchDialog({
 
             {results.maintenance.length > 0 && (
               <>
-                {(results.appliances.length > 0 || results.vehicles.length > 0 || results.companies.length > 0 || results.subscriptions.length > 0 || results.warranties.length > 0) && <CommandSeparator />}
+                {(results.appliances.length > 0 || results.vehicles.length > 0 || results.companies.length > 0 || results.warranties.length > 0) && <CommandSeparator />}
                 <CommandGroup heading={typeLabels.maintenance}>
                   {results.maintenance.slice(0, 5).map(renderResultItem)}
                 </CommandGroup>
@@ -231,7 +213,7 @@ export function GlobalSearchDialog({
 
             {results.pets.length > 0 && (
               <>
-                {(results.appliances.length > 0 || results.vehicles.length > 0 || results.companies.length > 0 || results.subscriptions.length > 0 || results.warranties.length > 0 || results.maintenance.length > 0) && <CommandSeparator />}
+                {(results.appliances.length > 0 || results.vehicles.length > 0 || results.companies.length > 0 || results.warranties.length > 0 || results.maintenance.length > 0) && <CommandSeparator />}
                 <CommandGroup heading={typeLabels.pet}>
                   {results.pets.slice(0, 5).map(renderResultItem)}
                 </CommandGroup>
@@ -240,7 +222,7 @@ export function GlobalSearchDialog({
 
             {results.projects.length > 0 && (
               <>
-                {(results.appliances.length > 0 || results.vehicles.length > 0 || results.companies.length > 0 || results.subscriptions.length > 0 || results.warranties.length > 0 || results.maintenance.length > 0 || results.pets.length > 0) && <CommandSeparator />}
+                {(results.appliances.length > 0 || results.vehicles.length > 0 || results.companies.length > 0 || results.warranties.length > 0 || results.maintenance.length > 0 || results.pets.length > 0) && <CommandSeparator />}
                 <CommandGroup heading={typeLabels.project}>
                   {results.projects.slice(0, 5).map(renderResultItem)}
                 </CommandGroup>

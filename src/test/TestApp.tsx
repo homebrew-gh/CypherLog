@@ -1,10 +1,10 @@
+import { ServerSessionProvider } from '@/contexts/ServerSessionContext';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createHead, UnheadProvider } from '@unhead/react/client';
 import { BrowserRouter } from 'react-router-dom';
 import { NostrLoginProvider } from '@nostrify/react/login';
 import NostrProvider from '@/components/NostrProvider';
 import { AppProvider } from '@/components/AppProvider';
-import { NWCProvider } from '@/contexts/NWCContext';
 import { AppConfig } from '@/contexts/AppContext';
 
 interface TestAppProps {
@@ -35,15 +35,15 @@ export function TestApp({ children }: TestAppProps) {
     <UnheadProvider head={head}>
       <AppProvider storageKey='test-app-config' defaultConfig={defaultConfig}>
         <QueryClientProvider client={queryClient}>
+          <ServerSessionProvider>
           <NostrLoginProvider storageKey='test-login'>
             <NostrProvider>
-              <NWCProvider>
                 <BrowserRouter>
                   {children}
                 </BrowserRouter>
-              </NWCProvider>
             </NostrProvider>
           </NostrLoginProvider>
+          </ServerSessionProvider>
         </QueryClientProvider>
       </AppProvider>
     </UnheadProvider>

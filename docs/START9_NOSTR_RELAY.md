@@ -51,4 +51,4 @@ Official documentation: [Start9 Nostr RS Relay](https://docs.start9.com/service-
 | (Optional) Mark as Private (wss:// only) | Relay settings (gear) in Cypher Log |
 | (LAN) Trust Root CA for .local TLS | [Start9 docs](https://docs.start9.com/user-manual/trust-ca.html) |
 
-No application code changes are required for Cypher Log to interact with Start9 Nostr RS Relay; it is a standard Nostr relay.
+No application code changes are required for the hosted Cypher Log site to talk to a StartOS relay; it is a standard Nostr relay. To run Cypher Log itself on that server, install the package in [packages/start9](../packages/start9/README.md). That package serves this website and adds the local relay’s LAN address automatically.

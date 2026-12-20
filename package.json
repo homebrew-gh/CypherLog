@@ -1,16 +1,16 @@
 {
   "name": "cypherlog",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.2.0",
   "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "npm i --silent && vite",
-    "build": "npm i --silent && vite build -l error && cp dist/index.html dist/404.html && echo 'Project built successfully!'",
+    "build": "npm i --silent && vite build -l error && echo 'Project built successfully!'",
     "cap:sync": "npm run build && npx cap sync android",
     "cap:open:android": "npx cap open android",
     "generate:android-icons": "node scripts/generate-android-launcher-icons.mjs",
-    "test": "npm i --silent && tsc --noEmit && eslint && vitest run --reporter=dot --silent && vite build -l error && cp dist/index.html dist/404.html && echo 'All tests passed!'"
+    "test": "npm i --silent && tsc --noEmit && eslint && vitest run --reporter=dot --silent && vite build -l error && echo 'All tests passed!'"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.1",

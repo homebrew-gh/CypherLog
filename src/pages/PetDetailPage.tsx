@@ -39,7 +39,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { BlossomImage, BlossomDocumentLink } from '@/components/BlossomMedia';
 import { VetVisitDialog } from '@/components/VetVisitDialog';
 import { PetDialog } from '@/components/PetDialog';
-import { useCurrentUser } from '@/hooks/useCurrentUser';
+import { useServerSession } from '@/contexts/ServerSessionContext';
 import { usePetById, usePets } from '@/hooks/usePets';
 import { useCompanyById } from '@/hooks/useCompanies';
 import { useVetVisitsByPetId, useVetVisitActions } from '@/hooks/useVetVisits';
@@ -115,7 +115,9 @@ function formatRelativeDate(dateStr: string): string {
 export function PetDetailPage() {
   const { petId } = useParams<{ petId: string }>();
   const navigate = useNavigate();
-  const { user } = useCurrentUser();
+  // Signed in to the server (the record screens no longer need a Nostr login).
+  const { status: sessionStatus } = useServerSession();
+  const user = sessionStatus !== 'signed-out' && sessionStatus !== 'no-server';
   const { isLoading: isPetsLoading } = usePets();
   
   const pet = usePetById(petId);

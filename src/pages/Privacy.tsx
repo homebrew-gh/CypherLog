@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
-import { Home, ArrowLeft, Shield, Lock, Server, Key, Eye, Database, Globe, AlertTriangle, Wifi } from 'lucide-react';
+import { Home, ArrowLeft, Shield, Server, Key, Eye, Database, Globe, AlertTriangle } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -9,10 +9,10 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 export function Privacy() {
   useSeoMeta({
     title: 'Privacy Policy - Cypher Log',
-    description: 'Privacy policy for Cypher Log - a decentralized home management application built on top of the Nostr protocol.',
+    description: 'Privacy policy for Cypher Log, self-hosted household records.',
   });
 
-  const lastUpdated = 'February 5, 2026';
+  const lastUpdated = 'December 20, 2026';
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-sky-50 to-sky-100 dark:from-slate-900 dark:to-slate-800 tool-pattern-bg">
@@ -76,8 +76,8 @@ export function Privacy() {
               <li>Any other information that could enable identity theft or fraud</li>
             </ul>
             <p>
-              While Cypher Log offers encryption features, <strong>no system is completely secure</strong>. 
-              Encryption can fail, keys can be compromised, and relays may not honor deletion requests. 
+              <strong>No system is completely secure</strong>. Servers can be compromised, backups can be
+              lost or copied, and keys can be stolen. 
               The developers of Cypher Log accept <strong>no liability</strong> for any data breaches, 
               unauthorized access, or misuse of information you choose to store.
             </p>
@@ -92,17 +92,16 @@ export function Privacy() {
         <Card className="bg-white dark:bg-slate-800 border-sky-200 dark:border-slate-700 mb-6">
           <CardContent className="pt-6">
             <p className="text-slate-600 dark:text-slate-400 mb-4">
-              Cypher Log is a decentralized application built on the Nostr protocol. This privacy policy explains how your data is handled, stored, and protected when you use Cypher Log.
+              Cypher Log is household record-keeping software that you run yourself, usually as a package on your own StartOS server. This page explains where your data goes and who can see it.
             </p>
             <p className="text-slate-600 dark:text-slate-400">
-              <strong className="text-slate-800 dark:text-slate-200">Key Point:</strong> Cypher Log does not operate servers that store your data. Your data is stored on Nostr relays that you choose and control.
+              <strong className="text-slate-800 dark:text-slate-200">Key Point:</strong> The developers of Cypher Log run no servers and never receive your data. Everything you enter stays on the server you or your household run.
             </p>
           </CardContent>
         </Card>
 
         {/* Sections */}
         <div className="space-y-6">
-          {/* How Cypher Log Works */}
           <Card className="bg-white dark:bg-slate-800 border-sky-200 dark:border-slate-700">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-lg">
@@ -112,18 +111,16 @@ export function Privacy() {
             </CardHeader>
             <CardContent className="space-y-4 text-sm text-slate-600 dark:text-slate-400">
               <p>
-                Cypher Log is a client-side web application that runs entirely in your browser. It uses the Nostr protocol to store and retrieve your data from decentralized relay servers.
+                The CypherLog server keeps your household’s records in one database and your attachments in one folder. The web app it serves and the Android app both read and write through it, over HTTPS at the address the server is set up with.
               </p>
               <ul className="list-disc list-inside space-y-2 ml-2">
-                <li>Cypher Log does not have its own backend servers or databases</li>
-                <li>All application logic runs locally in your web browser</li>
-                <li>Your data is published to and retrieved from Nostr relays</li>
-                <li>You control which relays store your data</li>
+                <li>The server runs on hardware you control</li>
+                <li>There is no Cypher Log cloud service, account system or telemetry</li>
+                <li>The apps talk only to your server, plus your Nostr signer when you sign in</li>
               </ul>
             </CardContent>
           </Card>
 
-          {/* Data We Collect */}
           <Card className="bg-white dark:bg-slate-800 border-sky-200 dark:border-slate-700">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-lg">
@@ -133,126 +130,11 @@ export function Privacy() {
             </CardHeader>
             <CardContent className="space-y-4 text-sm text-slate-600 dark:text-slate-400">
               <p>
-                When you use Cypher Log, you may create the following types of data. 
-                <strong className="text-amber-700 dark:text-amber-400"> You are solely responsible for what information you choose to enter.</strong>
+                Whatever you enter: property and rooms, appliances and possessions, vehicles, maintenance, companies and their invoices, warranties, pets and vet visits, projects, and the files you attach to them. The server also keeps what it needs to run: accounts, households and their members, sign-in sessions and devices, and a log of changes so your devices stay in step.
               </p>
-              <p className="font-medium text-slate-800 dark:text-slate-200">Home Items ("My Stuff")</p>
-              <ul className="list-disc list-inside space-y-1 ml-2 mb-3">
-                <li>Model, manufacturer, purchase date, price, room location</li>
-                <li>Receipt images and product manuals (uploaded files)</li>
-              </ul>
-              <p className="font-medium text-slate-800 dark:text-slate-200">Vehicles</p>
-              <ul className="list-disc list-inside space-y-1 ml-2 mb-3">
-                <li>Make, model, year, name, fuel type</li>
-                <li>License plates, VIN, registration numbers, hull IDs, tail numbers</li>
-                <li>Mileage/engine hours, registration expiry dates</li>
-                <li>Purchase information and documents</li>
-              </ul>
-              <p className="font-medium text-slate-800 dark:text-slate-200">Maintenance</p>
-              <ul className="list-disc list-inside space-y-1 ml-2 mb-3">
-                <li>Task descriptions, schedules, frequencies</li>
-                <li>Part numbers, costs, completion records</li>
-                <li>Mileage/hours at completion</li>
-              </ul>
-              <p className="font-medium text-slate-800 dark:text-slate-200">Subscriptions</p>
-              <ul className="list-disc list-inside space-y-1 ml-2 mb-3">
-                <li>Service names, costs, billing frequencies</li>
-                <li>Linked assets and service providers</li>
-              </ul>
-              <p className="font-medium text-slate-800 dark:text-slate-200">Warranties</p>
-              <ul className="list-disc list-inside space-y-1 ml-2 mb-3">
-                <li>Product names, purchase information</li>
-                <li>Warranty dates, registration numbers</li>
-                <li>Extended warranty details</li>
-                <li>Warranty documents (uploaded files)</li>
-              </ul>
-              <p className="font-medium text-slate-800 dark:text-slate-200">Companies/Service Providers</p>
-              <ul className="list-disc list-inside space-y-1 ml-2 mb-3">
-                <li>Business names, contact information (phone, email, website)</li>
-                <li>Addresses, license numbers, insurance information</li>
-                <li>Invoices and payment history (uploaded files)</li>
-                <li>Ratings and notes</li>
-              </ul>
-              <p className="font-medium text-slate-800 dark:text-slate-200">Projects</p>
-              <ul className="list-disc list-inside space-y-1 ml-2 mb-3">
-                <li>Project names, descriptions, timelines</li>
-                <li>Budgets and expense tracking (materials/expenses with optional estimated vs actual prices; items are editable)</li>
-                <li>Tasks, materials/expenses, progress diary entries</li>
-                <li>Research and planning notes (description, text, optional documents and quotes; each note is timestamped)</li>
-                <li>Progress photos and uploaded documents (uploaded files)</li>
-              </ul>
-              <p className="font-medium text-slate-800 dark:text-slate-200">Pets & Animals</p>
-              <ul className="list-disc list-inside space-y-1 ml-2 mb-3">
-                <li>Pet names, species, breeds, birth/adoption dates</li>
-                <li>Microchip IDs, license numbers</li>
-                <li>Veterinary clinic information</li>
-                <li>Medical information (allergies, medications, conditions)</li>
-                <li>Vet visit records (dates, diagnoses, treatments, costs)</li>
-                <li>Photos and documents (uploaded files)</li>
-              </ul>
-              <p className="font-medium text-slate-800 dark:text-slate-200">User Preferences</p>
-              <ul className="list-disc list-inside space-y-1 ml-2">
-                <li>Tab configuration, display settings, theme preferences</li>
-                <li>Custom room names, vehicle types, subscription types</li>
-                <li>Relay configuration and preferences</li>
-                <li>Private relay list (stored encrypted in NIP-78)</li>
-                <li>Currency preferences</li>
-              </ul>
             </CardContent>
           </Card>
 
-          {/* Encryption */}
-          <Card className="bg-white dark:bg-slate-800 border-sky-200 dark:border-slate-700">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-lg">
-                <Lock className="h-5 w-5 text-sky-600" />
-                Encryption
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4 text-sm text-slate-600 dark:text-slate-400">
-              <p>
-                Cypher Log uses NIP-44 encryption for all data categories by default. However, <strong>encryption is not a guarantee of security</strong>.
-              </p>
-              <p className="font-medium text-slate-800 dark:text-slate-200">All Data Categories Encrypted:</p>
-              <ul className="list-disc list-inside space-y-1 ml-2 mb-3">
-                <li>Home items ("My Stuff"), vehicles, maintenance, subscriptions, warranties</li>
-                <li>Pets and vet visits, companies/service providers, projects and project entries/tasks/materials/research notes</li>
-              </ul>
-              <p>
-                Data sent to <strong>public relays</strong> is always NIP-44 encrypted. Data sent to relays you mark as <strong>private</strong> is stored in plaintext on that relay only (see Private Relays below).
-              </p>
-              <p className="font-medium text-slate-800 dark:text-slate-200">Private Relays:</p>
-              <ul className="list-disc list-inside space-y-2 ml-2 mb-3">
-                <li>You can mark relays as "private" in Settings &gt; Manage Relays. Data sent to private relays is stored in <strong>plaintext</strong> on that relay—only for self-hosted or fully trusted relays.</li>
-                <li>Private relay URLs are stored <strong>encrypted</strong> in your app preferences (NIP-78) and are <strong>never</strong> included in your public relay list (NIP-65).</li>
-                <li>Only <strong>wss://</strong> (secure WebSocket) relays can be marked private so traffic is encrypted in transit.</li>
-                <li>When you mark a relay private, you must confirm that you understand the data will be stored in plaintext on that relay.</li>
-              </ul>
-              <p className="font-medium text-slate-800 dark:text-slate-200">Encryption Limitations:</p>
-              <ul className="list-disc list-inside space-y-2 ml-2 mb-3">
-                <li><strong>Requires compatible signer:</strong> Encryption requires a Nostr signer that supports NIP-44. If your signer doesn't support NIP-44, encryption will fail.</li>
-                <li><strong>Encryption can fail:</strong> If encryption fails for any reason, Cypher Log will NOT store your data in plaintext without your knowledge. The operation will fail and you will be notified.</li>
-                <li><strong>Key compromise:</strong> If your Nostr private key is compromised, all encrypted data can be decrypted by whoever has your key.</li>
-                <li><strong>Metadata visible:</strong> Even with encrypted content, event metadata (timestamps, event kind, public key) is visible to relay operators.</li>
-              </ul>
-              <p className="font-medium text-slate-800 dark:text-slate-200">Blossom Server &amp; Private Relay Configuration:</p>
-              <ul className="list-disc list-inside space-y-2 ml-2 mb-3">
-                <li><strong>Your Blossom server URLs and private relay list are encrypted</strong> using NIP-44 before being stored on Nostr relays</li>
-                <li>This protects private server addresses and private relay URLs from being visible on public relays</li>
-                <li>Only you can decrypt and see your configured server URLs and private relay list</li>
-                <li>Requires a signer that supports NIP-44 encryption</li>
-              </ul>
-              <p className="font-medium text-slate-800 dark:text-slate-200">Data NOT Encrypted (by design):</p>
-              <ul className="list-disc list-inside space-y-2 ml-2">
-                <li><strong>Relay list (NIP-65):</strong> Public so other Nostr clients can discover you (private relays are excluded from NIP-65)</li>
-                <li><strong>App preferences:</strong> Tab configuration, display settings, custom type lists (Blossom URLs and private relay list are encrypted)</li>
-                <li><strong>Profile data:</strong> If you create a profile, it follows standard Nostr conventions</li>
-                <li><strong>Uploaded files:</strong> Files uploaded to Blossom servers are NOT encrypted and are publicly accessible via their URLs</li>
-              </ul>
-            </CardContent>
-          </Card>
-
-          {/* Data Storage */}
           <Card className="bg-white dark:bg-slate-800 border-sky-200 dark:border-slate-700">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-lg">
@@ -262,61 +144,33 @@ export function Privacy() {
             </CardHeader>
             <CardContent className="space-y-4 text-sm text-slate-600 dark:text-slate-400">
               <p>
-                Your data is stored in two locations:
+                Your data is stored on your server’s disk, readable by whoever administers that server. On StartOS it is included in the system’s backups. The Android app also keeps a copy of your records on the phone so you can look at them and edit them offline; signing out clears it.
               </p>
-              <p className="font-medium text-slate-800 dark:text-slate-200">1. Nostr Relays</p>
-              <ul className="list-disc list-inside space-y-2 ml-2 mb-4">
-                <li>Your data is published to the Nostr relays you have configured</li>
-                <li>You can add, remove, or change relays at any time</li>
-                <li>Relays you mark as "private" receive plaintext copies of your data; all other relays receive NIP-44 encrypted data</li>
-                <li>Private relay URLs are stored encrypted in your app preferences (NIP-78) and are excluded from your public relay list (NIP-65)</li>
-                <li><strong>NIP-42 relay authentication:</strong> Cypher Log supports NIP-42. When a relay requires authentication (e.g. whitelisted pubkeys or auth_required), the app responds to the relay&apos;s AUTH challenge by signing a kind 22242 event with your logged-in Nostr identity. This allows use of closed or whitelisted relays; authentication is only sent when you are logged in. Relays that do not require auth are unaffected.</li>
-                <li>Relay operators may have their own data retention policies</li>
-                <li>Cypher Log has no control over relay operators or their policies</li>
-              </ul>
-              <p className="font-medium text-slate-800 dark:text-slate-200">2. Local Browser Storage</p>
-              <ul className="list-disc list-inside space-y-2 ml-2">
-                <li>Some settings are cached locally in your browser for performance</li>
-                <li>This includes relay configuration, encryption preferences, and UI preferences</li>
-                <li>Local storage can be cleared by clearing your browser data</li>
-              </ul>
+              <p>
+                Data sent between the apps and your server is encrypted in transit (HTTPS). Data on the server’s disk is not encrypted by Cypher Log itself; protect the server and its backups accordingly.
+              </p>
             </CardContent>
           </Card>
 
-          {/* Your Keys */}
           <Card className="bg-white dark:bg-slate-800 border-sky-200 dark:border-slate-700">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-lg">
                 <Key className="h-5 w-5 text-sky-600" />
-                Your Nostr Identity ("House Key")
+                Signing In
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4 text-sm text-slate-600 dark:text-slate-400">
               <p>
-                Cypher Log uses your Nostr identity for authentication and data ownership:
+                You sign in with your Nostr key through a signer (a browser extension, a bunker, or Amber on Android), or with a username and password. The server stores your public key (npub) and, for password accounts, only a salted hash of the password.
               </p>
               <ul className="list-disc list-inside space-y-2 ml-2">
-                <li><strong>Cypher Log never has access to your private key:</strong> Authentication is handled by your Nostr signer (browser extension, Amber, etc.) or generated locally in your browser</li>
-                <li><strong>Your public key identifies your data:</strong> All events you create are signed with your Nostr identity</li>
-                <li><strong>You own your data:</strong> Because you control your private key, you control your data</li>
-                <li><strong>Portable identity:</strong> You can use the same Nostr identity across any Nostr application</li>
+                <li>Your Nostr private key (nsec) is never sent to the server</li>
+                <li>Sign-ins are tied to the one address your server is set up with</li>
+                <li>Each signed-in device can be seen and removed from your account</li>
               </ul>
-              <p className="font-medium text-slate-800 dark:text-slate-200 mt-4">House Key Recommendation</p>
-              <p>
-                We recommend creating a dedicated "House Key" (a separate Nostr identity) specifically for Cypher Log, rather than using your social Nostr identity. Benefits include:
-              </p>
-              <ul className="list-disc list-inside space-y-2 ml-2">
-                <li><strong>Security isolation:</strong> If your social profile key is compromised, your home data remains protected</li>
-                <li><strong>Household sharing:</strong> You can share a House Key with family members without connecting social identities</li>
-                <li><strong>Privacy separation:</strong> Your home management data stays separate from your social presence on Nostr</li>
-              </ul>
-              <p className="mt-4">
-                <strong>Important:</strong> If you lose your private key (House Key or otherwise), you will permanently lose access to all data associated with that key. Cypher Log cannot recover lost keys. Always back up your keys securely.
-              </p>
             </CardContent>
           </Card>
 
-          {/* Third Parties */}
           <Card className="bg-white dark:bg-slate-800 border-sky-200 dark:border-slate-700">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-lg">
@@ -326,95 +180,11 @@ export function Privacy() {
             </CardHeader>
             <CardContent className="space-y-4 text-sm text-slate-600 dark:text-slate-400">
               <p>
-                Cypher Log interacts with the following third parties. We have no control over their privacy practices or data handling.
+                Cypher Log sends your records to no third party. Your Nostr signer sees the sign-in challenge it signs. Some features open outside sites only when you choose them, such as a link you saved on a record. Whoever runs your server, and anyone with access to its backups, can read your household’s data.
               </p>
-              <p className="font-medium text-slate-800 dark:text-slate-200">Nostr Relays</p>
-              <ul className="list-disc list-inside space-y-2 ml-2 mb-4">
-                <li>Relays receive and store your Nostr events</li>
-                <li>Relay operators may log connection information (IP addresses, timestamps)</li>
-                <li>Cypher Log supports NIP-42 relay authentication: when a relay requires auth (e.g. whitelisted pubkeys), the app signs an auth challenge with your logged-in identity so you can use closed or whitelisted relays</li>
-                <li>Each relay has its own privacy practices and terms of service</li>
-                <li>Relays may retain data even after deletion requests</li>
-                <li>Using private or self-hosted relays gives you more control</li>
-              </ul>
-              <p className="font-medium text-slate-800 dark:text-slate-200">Blossom/Media Servers (File Uploads)</p>
-              <ul className="list-disc list-inside space-y-2 ml-2 mb-4">
-                <li>Uploaded files (receipts, manuals, photos, documents) are stored on media servers you configure</li>
-                <li><strong className="text-green-600 dark:text-green-400">Your Blossom server URLs are encrypted</strong> with NIP-44 so public relays cannot see your private server addresses</li>
-                <li><strong className="text-red-600 dark:text-red-400">Uploaded files themselves are NOT encrypted</strong> and may be publicly accessible via their URLs</li>
-                <li>Do not upload files containing sensitive information (bank statements, medical records, identification documents)</li>
-                <li>Media server operators can see and access all files you upload</li>
-                <li>Deletion of uploaded files depends on the media server's policies</li>
-              </ul>
-              <p className="font-medium text-slate-800 dark:text-slate-200">Currency Exchange Rate APIs</p>
-              <ul className="list-disc list-inside space-y-2 ml-2 mb-4">
-                <li>Cypher Log fetches currency exchange rates from third-party APIs for display purposes</li>
-                <li>These requests may be logged by the API providers</li>
-                <li>No personal data is transmitted with these requests</li>
-              </ul>
-              <p className="font-medium text-slate-800 dark:text-slate-200">BTCMap API (Optional)</p>
-              <ul className="list-disc list-inside space-y-2 ml-2 mb-4">
-                <li>If you use the Bitcoin acceptance lookup feature for companies, requests are made to BTCMap</li>
-                <li>Only business location queries are transmitted, not your personal data</li>
-              </ul>
-              <p className="font-medium text-slate-800 dark:text-slate-200">Nostr Wallet Connect (Optional)</p>
-              <ul className="list-disc list-inside space-y-2 ml-2 mb-4">
-                <li>If you connect a Lightning wallet via NWC, connection strings are stored locally in your browser</li>
-                <li>Payment requests are sent directly to your configured wallet service</li>
-                <li>Cypher Log does not have access to your wallet funds</li>
-              </ul>
-              <p className="font-medium text-slate-800 dark:text-slate-200">No Analytics or Tracking</p>
-              <ul className="list-disc list-inside space-y-2 ml-2">
-                <li>Cypher Log does not include analytics, tracking pixels, or advertising</li>
-                <li>Cypher Log does not collect usage statistics</li>
-                <li>Cypher Log does not share data with advertisers or data brokers</li>
-              </ul>
             </CardContent>
           </Card>
 
-          {/* IP Address & Network Privacy */}
-          <Card className="bg-white dark:bg-slate-800 border-sky-200 dark:border-slate-700">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-lg">
-                <Wifi className="h-5 w-5 text-sky-600" />
-                IP Address & Network Privacy
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4 text-sm text-slate-600 dark:text-slate-400">
-              <p>
-                <strong className="text-slate-800 dark:text-slate-200">Important:</strong> Your IP address is visible to certain third parties when using Cypher Log. This is inherent to how Nostr and web applications work.
-              </p>
-              <p className="font-medium text-slate-800 dark:text-slate-200">Who Can See Your IP Address:</p>
-              <ul className="list-disc list-inside space-y-2 ml-2 mb-4">
-                <li><strong>Nostr Relays:</strong> Every relay you connect to sees your IP address. Relay operators can correlate your IP with your pubkey and connection timestamps.</li>
-                <li><strong>Blossom/Media Servers:</strong> When uploading or viewing files, media servers see your IP address.</li>
-                <li><strong>Remote Signers:</strong> If using NIP-46 (Nostr Connect, nsec.app, etc.), the relay used for signer communication sees your IP.</li>
-                <li><strong>The Website Host:</strong> If accessing Cypher Log from a hosted version, the hosting provider (Cloudflare, Vercel, Netlify, etc.) sees visitor IPs.</li>
-              </ul>
-              <p className="font-medium text-slate-800 dark:text-slate-200">What This Means:</p>
-              <ul className="list-disc list-inside space-y-2 ml-2 mb-4">
-                <li>Relay operators can see that your IP address uses Cypher Log (based on the event kinds you publish)</li>
-                <li>They can see when you connect and how often</li>
-                <li>They cannot read your encrypted content, but they know you have data</li>
-                <li>If relays keep logs, this information could potentially be subpoenaed</li>
-              </ul>
-              <p className="font-medium text-slate-800 dark:text-slate-200">How to Protect Your IP:</p>
-              <ul className="list-disc list-inside space-y-2 ml-2 mb-4">
-                <li><strong>Use a VPN:</strong> Routes your traffic through another server, hiding your real IP from relays</li>
-                <li><strong>Use Tor:</strong> Provides stronger anonymity, though some relays may block Tor exit nodes</li>
-                <li><strong>Self-host relays:</strong> Run your own relay so only you see the connection logs</li>
-                <li><strong>Use private relays:</strong> Trusted relays with strict privacy policies</li>
-              </ul>
-              <p className="font-medium text-slate-800 dark:text-slate-200">What Cypher Log Does NOT Expose:</p>
-              <ul className="list-disc list-inside space-y-2 ml-2">
-                <li>Your IP is not visible to other Nostr users - only to relay/server operators</li>
-                <li>Your IP is not stored in your Nostr events</li>
-                <li>Relays do not share your IP with each other (unless they collude)</li>
-              </ul>
-            </CardContent>
-          </Card>
-
-          {/* Data Deletion */}
           <Card className="bg-white dark:bg-slate-800 border-sky-200 dark:border-slate-700">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-lg">
@@ -424,22 +194,11 @@ export function Privacy() {
             </CardHeader>
             <CardContent className="space-y-4 text-sm text-slate-600 dark:text-slate-400">
               <p>
-                When you delete items in Cypher Log:
-              </p>
-              <ul className="list-disc list-inside space-y-2 ml-2">
-                <li>A deletion request (NIP-09) is published to your relays</li>
-                <li>Well-behaved relays will honor deletion requests and remove the data</li>
-                <li>However, deletion cannot be guaranteed across all relays</li>
-                <li>Some relays may retain data or not support deletion requests</li>
-                <li>Previously distributed data may exist in backups or caches</li>
-              </ul>
-              <p>
-                To clear local data, clear your browser's local storage and cookies for this site.
+                Deleting a record removes it from the server and, the next time they sync, from your other devices. A deleted record can still exist in backups taken before you deleted it. Removing CypherLog from your server removes its data from that server.
               </p>
             </CardContent>
           </Card>
 
-          {/* Your Rights */}
           <Card className="bg-white dark:bg-slate-800 border-sky-200 dark:border-slate-700">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-lg">
@@ -448,15 +207,10 @@ export function Privacy() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4 text-sm text-slate-600 dark:text-slate-400">
-              <p>
-                Because Cypher Log is built on Nostr, you have significant control over your data:
-              </p>
               <ul className="list-disc list-inside space-y-2 ml-2">
-                <li><strong>Data portability:</strong> Your data is stored in an open format and can be accessed by any Nostr client</li>
-                <li><strong>Relay choice:</strong> You choose which relays store your data</li>
-                <li><strong>Encryption:</strong> All data categories are encrypted on public relays; data on relays you mark as private is stored in plaintext on that relay only</li>
-                <li><strong>Identity ownership:</strong> You own your Nostr keys and can use them anywhere</li>
-                <li><strong>No account required:</strong> Cypher Log doesn't require creating an account with us - you just use your Nostr identity</li>
+                <li>You choose where the server runs and who has an account on it</li>
+                <li>Household owners decide who can read or edit each household</li>
+                <li>You can export or remove your data by working with your server directly</li>
               </ul>
             </CardContent>
           </Card>
@@ -477,15 +231,15 @@ export function Privacy() {
                 <li>Make no guarantees about the security, reliability, or availability of the application</li>
                 <li>Are not responsible for any data loss, data breaches, or unauthorized access to your data</li>
                 <li>Are not liable for any damages arising from your use of the application</li>
-                <li>Do not guarantee that encryption will protect your data in all circumstances</li>
-                <li>Have no control over Nostr relays, media servers, or other third-party services</li>
+                <li>Have no control over the server you run, its backups, or your Nostr signer</li>
                 <li>Cannot recover lost data or private keys</li>
               </ul>
               <p className="font-semibold">
                 You are solely responsible for:
               </p>
               <ul className="list-disc list-inside space-y-2 ml-2">
-                <li>Backing up your Nostr private keys (House Keys)</li>
+                <li>Running, securing and backing up your CypherLog server</li>
+                <li>Backing up your Nostr private key</li>
                 <li>Choosing what data to enter into the application</li>
                 <li>Understanding the risks of storing personal information</li>
                 <li>Complying with applicable laws and regulations</li>
@@ -521,7 +275,6 @@ export function Privacy() {
               <ul className="list-disc list-inside space-y-2 ml-2">
                 <li>Review the source code on GitHub</li>
                 <li>Open an issue on the project repository</li>
-                <li>Reach out via Nostr to the project maintainers</li>
               </ul>
             </CardContent>
           </Card>

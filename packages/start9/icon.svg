@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="CypherLog">
+  <defs>
+    <linearGradient id="bg" x1="16" y1="8" x2="112" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22d3ee"/>
+      <stop offset="55%" stop-color="#0e7490"/>
+      <stop offset="100%" stop-color="#134e4a"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#bg)"/>
+  <path d="M64 28 L100 52 V96 H28 V52 Z" fill="#ecfeff"/>
+  <path d="M64 36 L92 56 V90 H36 V56 Z" fill="#0f766e"/>
+  <rect x="56" y="68" width="16" height="22" rx="2" fill="#ecfeff"/>
+  <path d="M58 68 V62 a6 6 0 0 1 12 0 V68" fill="none" stroke="#ecfeff" stroke-width="3" stroke-linecap="round"/>
+</svg>

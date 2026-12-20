@@ -33,7 +33,7 @@ const BLOSSOM_DELETE_KIND = 24242;
 /** NIP-57 zap request (useZaps). */
 const ZAP_REQUEST_KIND = 9734;
 
-/** NIP-98 HTTP auth (useShakespeare). */
+/** NIP-98 style HTTP auth: the CypherLog server sign-in challenge. */
 const NIP98_KIND = 27235;
 
 /** NIP-22 comments. */

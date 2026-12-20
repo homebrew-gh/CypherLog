@@ -18,7 +18,7 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useCurrentUser } from '@/hooks/useCurrentUser';
+import { useServerSession } from '@/contexts/ServerSessionContext';
 import { useApplianceById } from '@/hooks/useAppliances';
 import { useMaintenanceByAppliance, calculateNextDueDate, formatDueDate, isOverdue, isDueSoon } from '@/hooks/useMaintenance';
 import { useMaintenanceCompletions } from '@/hooks/useMaintenanceCompletions';
@@ -32,7 +32,9 @@ import NotFound from './NotFound';
 export function ApplianceMaintenancePage() {
   const { applianceId } = useParams<{ applianceId: string }>();
   const navigate = useNavigate();
-  const { user } = useCurrentUser();
+  // Signed in to the server (the record screens no longer need a Nostr login).
+  const { status: sessionStatus } = useServerSession();
+  const user = sessionStatus !== 'signed-out' && sessionStatus !== 'no-server';
   
   const appliance = useApplianceById(applianceId);
   const maintenance = useMaintenanceByAppliance(applianceId);

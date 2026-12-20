@@ -6,7 +6,6 @@ import { createHead, UnheadProvider } from '@unhead/react/client';
 import { InferSeoMetaPlugin } from '@unhead/addons';
 import { Suspense } from 'react';
 import NostrProvider from '@/components/NostrProvider';
-import { NostrSync } from '@/components/NostrSync';
 import { PWAManager } from '@/components/PWAManager';
 import { PersistentStorageManager } from '@/components/PersistentStorageManager';
 import { SessionManager } from '@/components/SessionManager';
@@ -14,10 +13,11 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { NostrLoginProvider } from '@nostrify/react/login';
 import { AppProvider } from '@/components/AppProvider';
-import { NWCProvider } from '@/contexts/NWCContext';
 import { UserPreferencesProvider } from '@/contexts/UserPreferencesContext';
 import { EncryptionProvider } from '@/contexts/EncryptionContext';
 import { AppConfig } from '@/contexts/AppContext';
+import { ServerSync } from '@/components/server/ServerSync';
+import { ServerSessionProvider } from '@/contexts/ServerSessionContext';
 import { DEFAULT_RELAY_METADATA_ENTRIES } from '@/lib/defaultAppRelays';
 import AppRouter from './AppRouter';
 
@@ -52,15 +52,15 @@ export function App() {
     <UnheadProvider head={head}>
       <AppProvider storageKey="nostr:app-config" defaultConfig={defaultConfig}>
         <QueryClientProvider client={queryClient}>
-          <NostrLoginProvider storageKey='nostr:login'>
-            <SessionManager />
-            <NostrProvider>
-              <NWCProvider>
+          <ServerSessionProvider>
+            <NostrLoginProvider storageKey='nostr:login'>
+              <SessionManager />
+              <NostrProvider>
                 <UserPreferencesProvider>
-                  <NostrSync />
                   <EncryptionProvider>
                     <TooltipProvider>
                       <Toaster />
+                    <ServerSync />
                       <PWAManager />
                       <PersistentStorageManager />
                       <Suspense>
@@ -69,9 +69,9 @@ export function App() {
                     </TooltipProvider>
                   </EncryptionProvider>
                 </UserPreferencesProvider>
-              </NWCProvider>
-            </NostrProvider>
-          </NostrLoginProvider>
+              </NostrProvider>
+            </NostrLoginProvider>
+          </ServerSessionProvider>
         </QueryClientProvider>
       </AppProvider>
     </UnheadProvider>

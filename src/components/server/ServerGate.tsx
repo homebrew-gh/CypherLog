@@ -1,0 +1,376 @@
+/**
+ * What the app shows until it has a server, a signed-in person and a household: the server
+ * address (Android), sign-in (Nostr or password), finishing an invited account, or making a
+ * first household.
+ */
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { AlertTriangle, KeyRound, Loader2, LockKeyhole, Server, Home } from 'lucide-react';
+
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Separator } from '@/components/ui/separator';
+import { Logo } from '@/components/Logo';
+import { LoginArea } from '@/components/auth/LoginArea';
+import { LoadingAnimation } from '@/components/LoadingAnimation';
+import { useServerSession } from '@/contexts/ServerSessionContext';
+import { useCurrentUser } from '@/hooks/useCurrentUser';
+import { nip19 } from 'nostr-tools';
+import { ApiError, ServerUnreachableError } from '@/lib/api/client';
+import { isNativeApp, normalizeServerUrl, getStoredServerUrl } from '@/lib/api/server';
+import { acceptInvitation, confirmPasswordReset, createHousehold, signInWithNostr, signInWithPassword } from '@/lib/api/session';
+
+function explain(e: unknown): string {
+  if (e instanceof ServerUnreachableError) return 'The server could not be reached. Check the address and your connection.';
+  if (e instanceof ApiError) {
+    if (e.status === 401) return 'That sign-in was not accepted.';
+    if (e.status === 403) return e.code || 'This key has no account on this server. Ask the server admin for an invitation.';
+    if (e.status === 429) return 'Too many attempts. Wait a minute and try again.';
+    if (e.status === 409) return 'That name is taken.';
+    if (e.code) return e.code;
+  }
+  return e instanceof Error ? e.message : 'Something went wrong.';
+}
+
+function Shell({ icon, title, description, children }: { icon: ReactNode; title: string; description: string; children: ReactNode }) {
+  return (
+    <div className="max-w-md mx-auto py-12">
+      <div className="flex flex-col items-center text-center mb-8">
+        <div className="inline-flex items-center justify-center w-24 h-24 rounded-3xl mb-5 overflow-hidden shadow-xl bg-white/80 dark:bg-[#3a3a3a]">
+          <Logo className="h-24 w-24 object-cover" />
+        </div>
+        <h1 className="text-3xl font-bold text-theme-heading">Cypher Log</h1>
+      </div>
+      <Card className="border-border shadow-lg">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">{icon}{title}</CardTitle>
+          <CardDescription>{description}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">{children}</CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function ErrorLine({ text }: { text: string | null }) {
+  if (!text) return null;
+  return (
+    <Alert variant="destructive">
+      <AlertTriangle className="h-4 w-4" />
+      <AlertDescription>{text}</AlertDescription>
+    </Alert>
+  );
+}
+
+/** Android, first run: which server holds this person's records. */
+function ServerAddress() {
+  const { setServerUrl } = useServerSession();
+  const [value, setValue] = useState(getStoredServerUrl() ?? '');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const url = normalizeServerUrl(value);
+    if (!url) {
+      setError('Enter the address of your CypherLog server, like https://cypherlog.example.com');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await fetch(`${url}/api/v1/health`, { signal: AbortSignal.timeout(15_000) });
+      if (!r.ok) throw new Error();
+      setServerUrl(url);
+    } catch {
+      setError('No CypherLog server answered at that address.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Shell icon={<Server className="h-5 w-5 text-primary" />} title="Your server" description="Cypher Log keeps your records on your own server. Enter its address.">
+      <form onSubmit={submit} className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="server-url">Server address</Label>
+          <Input id="server-url" inputMode="url" autoCapitalize="none" autoCorrect="off" placeholder="https://cypherlog.example.com" value={value} onChange={(e) => setValue(e.target.value)} />
+        </div>
+        <ErrorLine text={error} />
+        <Button type="submit" className="w-full" disabled={busy}>
+          {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Connect
+        </Button>
+      </form>
+    </Shell>
+  );
+}
+
+function PasswordForm({ onDone }: { onDone: () => void }) {
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await signInWithPassword(username.trim(), password);
+      onDone();
+    } catch (err) {
+      setError(explain(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form onSubmit={submit} className="space-y-3">
+      <div className="space-y-2">
+        <Label htmlFor="username">Username or email</Label>
+        <Input id="username" autoComplete="username" autoCapitalize="none" value={username} onChange={(e) => setUsername(e.target.value)} />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="password">Password</Label>
+        <Input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+      </div>
+      <ErrorLine text={error} />
+      <Button type="submit" variant="outline" className="w-full" disabled={busy || !username || !password}>
+        {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <LockKeyhole className="h-4 w-4 mr-2" />}Sign in with password
+      </Button>
+    </form>
+  );
+}
+
+/** An invited Nostr key's first sign-in: pick the account's name. */
+function FinishAccount({ ticket, onDone }: { ticket: string; onDone: () => void }) {
+  const [username, setUsername] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await acceptInvitation({ signupTicket: ticket, username: username.trim().toLowerCase(), displayName: displayName.trim() || username.trim() });
+      onDone();
+    } catch (err) {
+      setError(explain(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Shell icon={<KeyRound className="h-5 w-5 text-primary" />} title="Finish your account" description="You were invited. Choose how you'll appear to your household.">
+      <form onSubmit={submit} className="space-y-3">
+        <div className="space-y-2">
+          <Label htmlFor="new-username">Username</Label>
+          <Input id="new-username" autoCapitalize="none" placeholder="lowercase letters, digits, - or _" value={username} onChange={(e) => setUsername(e.target.value)} />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="display-name">Display name</Label>
+          <Input id="display-name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+        </div>
+        <ErrorLine text={error} />
+        <Button type="submit" className="w-full" disabled={busy || !username}>
+          {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Join
+        </Button>
+      </form>
+    </Shell>
+  );
+}
+
+function SignIn() {
+  const { refresh } = useServerSession();
+  const { user } = useCurrentUser();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [ticket, setTicket] = useState<string | null>(null);
+  const tried = useRef<string | null>(null);
+
+  const nostrSignIn = async () => {
+    if (!user) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await signInWithNostr(user.signer);
+      if (r.kind === 'needs_profile') setTicket(r.ticket);
+      else await refresh();
+    } catch (e) {
+      // Name the key that signed, so a mix-up between signer accounts is easy to spot.
+      const npub = nip19.npubEncode(user.pubkey);
+      setError(
+        e instanceof ApiError && e.status === 403 && e.code !== 'forbidden'
+          ? `This key (${npub.slice(0, 12)}…${npub.slice(-6)}) has no account on this server. Ask the server admin for an invitation, or sign in with the key the account was made for.`
+          : explain(e),
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // A Nostr login just added in this screen goes straight on to the server's challenge.
+  useEffect(() => {
+    if (user && tried.current !== user.pubkey) {
+      tried.current = user.pubkey;
+      void nostrSignIn();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.pubkey]);
+
+  if (ticket) return <FinishAccount ticket={ticket} onDone={() => void refresh()} />;
+
+  return (
+    <Shell icon={<KeyRound className="h-5 w-5 text-primary" />} title="Sign in" description="Sign in with your Nostr key, or with a password if your household gave you one.">
+      <div className="space-y-3">
+        {user ? (
+          <Button className="w-full" onClick={() => void nostrSignIn()} disabled={busy}>
+            {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <KeyRound className="h-4 w-4 mr-2" />}Sign in with Nostr
+          </Button>
+        ) : (
+          <div className="flex justify-center"><LoginArea className="justify-center w-full" /></div>
+        )}
+        {user && <div className="flex justify-center"><LoginArea className="max-w-60" /></div>}
+        <ErrorLine text={error} />
+      </div>
+      <div className="flex items-center gap-3 text-xs text-muted-foreground">
+        <Separator className="flex-1" />or<Separator className="flex-1" />
+      </div>
+      <PasswordForm onDone={() => void refresh()} />
+    </Shell>
+  );
+}
+
+function FirstHousehold() {
+  const { refresh, profile } = useServerSession();
+  const [title, setTitle] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const slug = title.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'home';
+    setBusy(true);
+    setError(null);
+    try {
+      await createHousehold(slug, title.trim() || 'Home');
+      await refresh();
+    } catch (err) {
+      setError(explain(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Shell icon={<Home className="h-5 w-5 text-primary" />} title={`Welcome${profile ? `, ${profile.display_name}` : ''}`} description="You're not in a household yet. Start one, or ask a member to invite you.">
+      <form onSubmit={submit} className="space-y-3">
+        <div className="space-y-2">
+          <Label htmlFor="household-title">Household name</Label>
+          <Input id="household-title" placeholder="The Lake House" value={title} onChange={(e) => setTitle(e.target.value)} />
+        </div>
+        <ErrorLine text={error} />
+        <Button type="submit" className="w-full" disabled={busy}>
+          {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Create household
+        </Button>
+      </form>
+    </Shell>
+  );
+}
+
+function Unreachable() {
+  const { refresh, setServerUrl } = useServerSession();
+  return (
+    <Shell icon={<AlertTriangle className="h-5 w-5 text-destructive" />} title="Can't reach your server" description="Your records are on your server, and it isn't answering right now.">
+      <Button className="w-full" onClick={() => void refresh()}>Try again</Button>
+      {isNativeApp() && (
+        <Button variant="outline" className="w-full" onClick={() => setServerUrl(null)}>Change server</Button>
+      )}
+    </Shell>
+  );
+}
+
+/**
+ * `/reset-password#token=…`: the one-time link from "Reset an Account" (StartOS) or
+ * `cypherlog reclaim`. Sets a new password; every session of the account was already ended.
+ */
+export function ResetPasswordPage() {
+  const token = new URLSearchParams(window.location.hash.slice(1)).get('token') ?? '';
+  const [password, setPassword] = useState('');
+  const [again, setAgain] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (password.length < 8) return setError('Use at least 8 characters.');
+    if (password !== again) return setError("The two passwords don't match.");
+    setBusy(true);
+    setError(null);
+    try {
+      await confirmPasswordReset(token, password);
+      setDone(true);
+    } catch (err) {
+      setError(err instanceof ApiError && err.status === 400 ? 'This link has expired or was already used. Ask for a new one.' : explain(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!token) {
+    return (
+      <Shell icon={<LockKeyhole className="h-5 w-5 text-primary" />} title="Reset link incomplete" description="Open the whole link you were given, including everything after the #.">
+        <Button className="w-full" onClick={() => window.location.assign('/')}>Go to sign-in</Button>
+      </Shell>
+    );
+  }
+  if (done) {
+    return (
+      <Shell icon={<LockKeyhole className="h-5 w-5 text-primary" />} title="Password set" description="Sign in with your username and the new password.">
+        <Button className="w-full" onClick={() => window.location.assign('/')}>Go to sign-in</Button>
+      </Shell>
+    );
+  }
+  return (
+    <Shell icon={<LockKeyhole className="h-5 w-5 text-primary" />} title="Set a new password" description="This link works once. Your account was signed out everywhere when it was made.">
+      <form onSubmit={submit} className="space-y-3">
+        <div className="space-y-2">
+          <Label htmlFor="new-password">New password</Label>
+          <Input id="new-password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="new-password-again">Again</Label>
+          <Input id="new-password-again" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
+        </div>
+        <ErrorLine text={error} />
+        <Button type="submit" className="w-full" disabled={busy || !password}>
+          {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Set password
+        </Button>
+      </form>
+    </Shell>
+  );
+}
+
+/** Renders `children` only once there is a server, a signed-in person and a household. */
+export function ServerGate({ children }: { children: ReactNode }) {
+  const s = useServerSession();
+  switch (s.status) {
+    case 'no-server':
+      return <ServerAddress />;
+    case 'loading':
+      return <LoadingAnimation size="md" message="Connecting to your server..." />;
+    case 'unreachable':
+      return <Unreachable />;
+    case 'signed-out':
+      return <SignIn />;
+    case 'signed-in':
+      return s.household ? <>{children}</> : <FirstHousehold />;
+  }
+}

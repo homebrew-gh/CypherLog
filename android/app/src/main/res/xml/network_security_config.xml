@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- CypherLog talks to the household's own server, usually a StartOS box whose HTTPS
+     certificate is signed by the box's root CA, which the user installs on the phone.
+     Android ignores user-installed CAs unless the app opts in, so trust them here. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

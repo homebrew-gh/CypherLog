@@ -13,7 +13,6 @@ import {
   Package, 
   Wrench, 
   Car, 
-  CreditCard, 
   Shield, 
   Users, 
   FolderKanban,
@@ -23,7 +22,6 @@ import {
   GripVertical,
   Pencil,
   Check,
-  DollarSign,
   CheckCircle2,
   Tag,
   EyeOff,
@@ -37,15 +35,12 @@ import { cn } from '@/lib/utils';
 import { useAppliances } from '@/hooks/useAppliances';
 import { useVehicles } from '@/hooks/useVehicles';
 import { useCompanies } from '@/hooks/useCompanies';
-import { useSubscriptions } from '@/hooks/useSubscriptions';
 import { useWarranties, useExpiringWarranties, isWarrantyExpired, isWarrantyExpiringSoon, formatWarrantyTimeRemaining, parseWarrantyEndDate } from '@/hooks/useWarranties';
 import { useMaintenance, useApplianceMaintenance, useVehicleMaintenance, calculateNextDueDate, formatDueDate, isOverdue, isDueSoon } from '@/hooks/useMaintenance';
 import { useMaintenanceCompletions } from '@/hooks/useMaintenanceCompletions';
 import { useTabPreferences, type TabId } from '@/hooks/useTabPreferences';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { useDataSyncStatus } from '@/hooks/useDataSyncStatus';
-import { useCurrency } from '@/hooks/useCurrency';
-import { parseCurrencyAmount, formatCurrency, convertCurrency } from '@/lib/currency';
 import { usePets } from '@/hooks/usePets';
 import { useProjects } from '@/hooks/useProjects';
 import { PropertyProfileCard } from '@/components/PropertyProfileCard';
@@ -56,7 +51,6 @@ const _TAB_ICONS: Record<TabId, React.ComponentType<{ className?: string }>> = {
   appliances: Package,
   maintenance: Wrench,
   vehicles: Car,
-  subscriptions: CreditCard,
   warranties: Shield,
   companies: Users,
   projects: FolderKanban,
@@ -70,7 +64,6 @@ type WidgetId =
   | 'companies'
   | 'home-maintenance'
   | 'vehicle-maintenance'
-  | 'subscriptions'
   | 'warranties'
   | 'projects'
   | 'pets';
@@ -91,7 +84,6 @@ const WIDGET_CONFIGS: WidgetConfig[] = [
   { id: 'companies', tabId: 'companies', label: 'Companies & Services', icon: Users, colSpan: 1 },
   { id: 'home-maintenance', tabId: 'maintenance', label: 'Upcoming Home Maintenance', icon: Home, colSpan: 1 },
   { id: 'vehicle-maintenance', tabId: 'maintenance', label: 'Upcoming Vehicle Maintenance', icon: Car, colSpan: 1 },
-  { id: 'subscriptions', tabId: 'subscriptions', label: 'Subscriptions', icon: CreditCard, colSpan: 1 },
   { id: 'warranties', tabId: 'warranties', label: 'Warranties', icon: Shield, colSpan: 1 },
   { id: 'projects', tabId: 'projects', label: 'Projects', icon: FolderKanban, colSpan: 1 },
   { id: 'pets', tabId: 'pets', label: 'Pets & Animals', icon: PawPrint, colSpan: 1 },
@@ -111,7 +103,6 @@ export function HomeTab({ onNavigateToTab, onAddTab }: HomeTabProps) {
   const { data: appliances = [], isLoading: isLoadingAppliances } = useAppliances();
   const { data: vehicles = [], isLoading: isLoadingVehicles } = useVehicles();
   const { data: companies = [], isLoading: isLoadingCompanies } = useCompanies();
-  const { data: subscriptions = [], isLoading: isLoadingSubscriptions } = useSubscriptions();
   const { data: warranties = [], isLoading: isLoadingWarranties } = useWarranties();
   const { data: pets = [], isLoading: isLoadingPets } = usePets();
   const { data: projects = [], isLoading: isLoadingProjects } = useProjects();
@@ -124,16 +115,12 @@ export function HomeTab({ onNavigateToTab, onAddTab }: HomeTabProps) {
   // Track data sync status for showing loading states
   const { isSyncing: isDataSyncing, isSynced: _isDataSynced, categories: syncCategories } = useDataSyncStatus();
   
-  // Currency preferences
-  const { entryCurrency, displayCurrency, hasRates, rates } = useCurrency();
-  
   // Show loading if:
   // 1. TanStack query is loading, OR
   // 2. Data sync is in progress AND we have no data yet AND sync hasn't completed
   const showAppliancesLoading = isLoadingAppliances || (isDataSyncing && appliances.length === 0 && !syncCategories.appliances.synced);
   const showVehiclesLoading = isLoadingVehicles || (isDataSyncing && vehicles.length === 0 && !syncCategories.vehicles.synced);
   const showCompaniesLoading = isLoadingCompanies || (isDataSyncing && companies.length === 0 && !syncCategories.companies.synced);
-  const showSubscriptionsLoading = isLoadingSubscriptions || (isDataSyncing && subscriptions.length === 0 && !syncCategories.subscriptions.synced);
   const showMaintenanceLoading = isLoadingMaintenance || (isDataSyncing && maintenance.length === 0 && !syncCategories.maintenance.synced);
   const showWarrantiesLoading = isLoadingWarranties || (isDataSyncing && warranties.length === 0 && !syncCategories.warranties?.synced);
   const showPetsLoading = isLoadingPets || (isDataSyncing && pets.length === 0 && !syncCategories.pets?.synced);
@@ -223,7 +210,7 @@ export function HomeTab({ onNavigateToTab, onAddTab }: HomeTabProps) {
   // This creates the iOS-style "fake randomness" effect
   const [animationParams] = useState<Map<WidgetId, { delay: number; duration: number }>>(() => {
     const params = new Map<WidgetId, { delay: number; duration: number }>();
-    const allWidgets: WidgetId[] = ['appliances', 'vehicles', 'companies', 'home-maintenance', 'vehicle-maintenance', 'subscriptions', 'warranties', 'projects', 'pets'];
+    const allWidgets: WidgetId[] = ['appliances', 'vehicles', 'companies', 'home-maintenance', 'vehicle-maintenance', 'warranties', 'projects', 'pets'];
     allWidgets.forEach(widget => {
       // Random negative delay (-0.06s to -0.94s) to offset animation start
       // Random duration (0.275s to 0.41s) for slight speed variation (25% slower than original)
@@ -375,21 +362,6 @@ export function HomeTab({ onNavigateToTab, onAddTab }: HomeTabProps) {
     });
   }, [companies]);
 
-  // Get unique subscription types from subscriptions
-  const usedSubscriptionTypes = useMemo(() => {
-    const types = new Set<string>();
-    subscriptions.forEach(sub => {
-      if (sub.subscriptionType) {
-        types.add(sub.subscriptionType);
-      }
-    });
-    return Array.from(types).sort((a, b) => {
-      if (a === 'Uncategorized' || a === 'Other') return 1;
-      if (b === 'Uncategorized' || b === 'Other') return -1;
-      return a.localeCompare(b);
-    });
-  }, [subscriptions]);
-
   // Get unique warranty types from warranties
   const usedWarrantyTypes = useMemo(() => {
     const types = new Set<string>();
@@ -423,48 +395,6 @@ export function HomeTab({ onNavigateToTab, onAddTab }: HomeTabProps) {
 
   // Get active (non-archived) projects
   const activeProjects = useMemo(() => projects.filter(p => !p.isArchived), [projects]);
-
-  // Calculate total monthly cost estimate for subscriptions with currency conversion
-  const { totalMonthlyCost: _totalMonthlyCost, formattedTotalMonthlyCost } = useMemo(() => {
-    let total = 0;
-    for (const sub of subscriptions) {
-      // Extract numeric value from cost string
-      const numericCost = parseCurrencyAmount(sub.cost);
-      const subCurrency = sub.currency || entryCurrency;
-      
-      // Convert to display currency if rates are available
-      let costInDisplayCurrency = numericCost;
-      if (hasRates && subCurrency !== displayCurrency) {
-        costInDisplayCurrency = convertCurrency(numericCost, subCurrency, displayCurrency, rates);
-      }
-      
-      // Convert to monthly equivalent
-      switch (sub.billingFrequency) {
-        case 'weekly':
-          total += costInDisplayCurrency * 4.33; // Average weeks per month
-          break;
-        case 'monthly':
-          total += costInDisplayCurrency;
-          break;
-        case 'quarterly':
-          total += costInDisplayCurrency / 3;
-          break;
-        case 'semi-annually':
-          total += costInDisplayCurrency / 6;
-          break;
-        case 'annually':
-          total += costInDisplayCurrency / 12;
-          break;
-        case 'one-time':
-          // Don't add one-time costs to monthly
-          break;
-      }
-    }
-    return {
-      totalMonthlyCost: total,
-      formattedTotalMonthlyCost: formatCurrency(total, displayCurrency),
-    };
-  }, [subscriptions, entryCurrency, displayCurrency, hasRates, rates]);
 
   // Get ordered list of active widgets based on active tabs (excluding hidden)
   const activeWidgets = useMemo((): WidgetId[] => {
@@ -1295,68 +1225,6 @@ export function HomeTab({ onNavigateToTab, onAddTab }: HomeTabProps) {
                     </WidgetCard>
                   );
                   
-                case 'subscriptions':
-                  return (
-                    <WidgetCard
-                      title="Subscriptions"
-                      icon={CreditCard}
-                      onClick={() => !isEditMode && onNavigateToTab('subscriptions')}
-                      isLoading={showSubscriptionsLoading}
-                      clickable={!isEditMode}
-                    >
-                      {subscriptions.length === 0 ? (
-                        <p className="text-muted-foreground text-sm">No subscriptions tracked yet</p>
-                      ) : (
-                        <div className="space-y-3">
-                          {/* Monthly Cost Summary at top */}
-                          <div className="flex items-center gap-2 p-2 rounded-lg bg-primary/10">
-                            <DollarSign className="h-4 w-4 text-primary" />
-                            <span className="text-sm text-muted-foreground">Est. Monthly:</span>
-                            <span className="font-bold text-primary ml-auto">{formattedTotalMonthlyCost}</span>
-                          </div>
-                          
-                          {/* Subscription type buttons */}
-                          {usedSubscriptionTypes.length > 0 && (
-                            <div className="flex flex-wrap gap-2">
-                              {usedSubscriptionTypes.slice(0, 6).map(type => {
-                                const count = subscriptions.filter(s => s.subscriptionType === type).length;
-                                return (
-                                  <button
-                                    key={type}
-                                    onClick={(e) => {
-                                      if (isEditMode) {
-                                        e.stopPropagation();
-                                        return;
-                                      }
-                                      e.stopPropagation();
-                                      onNavigateToTab('subscriptions', `type-${type}`);
-                                    }}
-                                    disabled={isEditMode}
-                                    className={cn(
-                                      "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium bg-primary/10 text-primary transition-colors",
-                                      !isEditMode && "hover:bg-primary/20"
-                                    )}
-                                  >
-                                    <CreditCard className="h-3.5 w-3.5" />
-                                    {type}
-                                    <Badge variant="secondary" className="ml-1 text-[10px] px-1.5 py-0 bg-primary/20">
-                                      {count}
-                                    </Badge>
-                                  </button>
-                                );
-                              })}
-                              {usedSubscriptionTypes.length > 6 && (
-                                <span className="text-sm text-muted-foreground self-center">
-                                  +{usedSubscriptionTypes.length - 6} more
-                                </span>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </WidgetCard>
-                  );
-
                 case 'warranties':
                   return (
                     <WidgetCard

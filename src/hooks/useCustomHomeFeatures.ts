@@ -1,56 +1,27 @@
-import { useMemo } from 'react';
 import { useUserPreferences } from '@/contexts/UserPreferencesContext';
 import { DEFAULT_HOME_FEATURES } from '@/lib/types';
+import { usePlaces } from './server/usePlaces';
 
+/** The primary property's home features by name (records on the server; see usePlaces). */
 export function useCustomHomeFeatures() {
-  const { 
-    preferences, 
-    addCustomHomeFeature, 
-    removeCustomHomeFeature,
-    hideDefaultHomeFeature,
-    restoreDefaultHomeFeature,
-  } = useUserPreferences();
-
-  // Ensure arrays are always defined with fallbacks
-  const customHomeFeatures = preferences.customHomeFeatures || [];
+  const { preferences, hideDefaultHomeFeature, restoreDefaultHomeFeature } = useUserPreferences();
   const hiddenDefaultHomeFeatures = preferences.hiddenDefaultHomeFeatures || [];
-
-  // Get visible default home features (excluding hidden ones)
-  const visibleDefaultHomeFeatures = useMemo(() => {
-    return DEFAULT_HOME_FEATURES.filter(feature => !hiddenDefaultHomeFeatures.includes(feature));
-  }, [hiddenDefaultHomeFeatures]);
-
-  // Combine and sort all visible home features alphabetically
-  const allHomeFeatures = useMemo(() => {
-    return [...visibleDefaultHomeFeatures, ...customHomeFeatures].sort((a, b) =>
-      a.toLowerCase().localeCompare(b.toLowerCase())
-    );
-  }, [visibleDefaultHomeFeatures, customHomeFeatures]);
-
-  // Check if a home feature is a default home feature
-  const isDefaultHomeFeature = (feature: string): boolean => {
-    return DEFAULT_HOME_FEATURES.includes(feature as typeof DEFAULT_HOME_FEATURES[number]);
-  };
-
-  // Remove a home feature (handles both custom and default home features)
-  const removeHomeFeature = (feature: string) => {
-    if (isDefaultHomeFeature(feature)) {
-      hideDefaultHomeFeature(feature);
-    } else {
-      removeCustomHomeFeature(feature);
-    }
-  };
+  const p = usePlaces('feature', DEFAULT_HOME_FEATURES, hiddenDefaultHomeFeatures, hideDefaultHomeFeature, restoreDefaultHomeFeature);
 
   return {
-    customHomeFeatures,
-    hiddenDefaultHomeFeatures,
-    visibleDefaultHomeFeatures,
-    allHomeFeatures,
-    addCustomHomeFeature,
-    removeCustomHomeFeature,
-    removeHomeFeature,
-    hideDefaultHomeFeature,
+    customHomeFeatures: p.custom,
+    hiddenDefaultHomeFeatures: hiddenDefaultHomeFeatures.filter((h) => !p.names.some((n) => n.toLowerCase() === h.toLowerCase())),
+    visibleDefaultHomeFeatures: p.visibleDefaults,
+    allHomeFeatures: p.all,
+    addCustomHomeFeature: p.add,
+    removeCustomHomeFeature: p.remove,
+    removeHomeFeature: p.remove,
+    hideDefaultHomeFeature: p.remove,
     restoreDefaultHomeFeature,
-    isDefaultHomeFeature,
+    isDefaultHomeFeature: p.isDefault,
+    /** Feature record id for a name, creating the feature if needed. */
+    ensureFeature: p.ensure,
+    /** A feature's name from its record id. */
+    featureName: p.nameOf,
   };
 }

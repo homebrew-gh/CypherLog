@@ -18,7 +18,7 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useCurrentUser } from '@/hooks/useCurrentUser';
+import { useServerSession } from '@/contexts/ServerSessionContext';
 import { useHomeFeatureMaintenance, calculateNextDueDate, formatDueDate, isOverdue, isDueSoon } from '@/hooks/useMaintenance';
 import { useMaintenanceCompletions } from '@/hooks/useMaintenanceCompletions';
 import { MaintenanceDialog } from '@/components/MaintenanceDialog';
@@ -31,7 +31,9 @@ import NotFound from './NotFound';
 export function HomeFeatureMaintenancePage() {
   const { feature } = useParams<{ feature: string }>();
   const navigate = useNavigate();
-  const { user } = useCurrentUser();
+  // Signed in to the server (the record screens no longer need a Nostr login).
+  const { status: sessionStatus } = useServerSession();
+  const user = sessionStatus !== 'signed-out' && sessionStatus !== 'no-server';
   
   // Decode the feature name from URL
   const featureName = feature ? decodeURIComponent(feature) : '';

@@ -1,6 +1,8 @@
 # Project Overview
 
-This project is a Nostr client application built with React 18.x, TailwindCSS 3.x, Vite, shadcn/ui, and Nostrify.
+This project is a React 18.x, TailwindCSS 3.x, Vite and shadcn/ui app (Cypher Log) whose data lives on its own self-hosted server (`server/`, Rust; see SCHEMA.md and MILESTONES.md). Nostr is used only to sign in: records are read and written through `src/lib/api/`, not through relays.
+
+> **Relay-era sections below.** Much of this guide was written for the original Nostr-relay template: the relay, NIP-65, `useNostrPublish`, Blossom upload, DM, zap and NIP-19 routing sections describe code that is switched off (kept in `src/legacy` and similar) until it is removed. Don't build new features on it. Use the server API hooks instead.
 
 ## Technology Stack
 

@@ -22,7 +22,7 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useCurrentUser } from '@/hooks/useCurrentUser';
+import { useServerSession } from '@/contexts/ServerSessionContext';
 import { useVehicleById } from '@/hooks/useVehicles';
 import { useMaintenanceByVehicle, calculateNextDueDate, formatDueDate, isOverdue, isDueSoon } from '@/hooks/useMaintenance';
 import { useMaintenanceCompletions } from '@/hooks/useMaintenanceCompletions';
@@ -50,7 +50,9 @@ function getVehicleIcon(type: string) {
 export function VehicleMaintenancePage() {
   const { vehicleId } = useParams<{ vehicleId: string }>();
   const navigate = useNavigate();
-  const { user } = useCurrentUser();
+  // Signed in to the server (the record screens no longer need a Nostr login).
+  const { status: sessionStatus } = useServerSession();
+  const user = sessionStatus !== 'signed-out' && sessionStatus !== 'no-server';
   
   const vehicle = useVehicleById(vehicleId);
   const maintenance = useMaintenanceByVehicle(vehicleId);

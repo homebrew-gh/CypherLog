@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Archive, Trash2, AlertTriangle, Wrench, CreditCard, Shield } from 'lucide-react';
+import { Archive, Trash2, AlertTriangle, Wrench, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
@@ -13,7 +13,6 @@ import {
 } from '@/components/ui/dialog';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useMaintenance, useMaintenanceActions } from '@/hooks/useMaintenance';
-import { useSubscriptions, useSubscriptionActions } from '@/hooks/useSubscriptions';
 import { useWarranties, useWarrantyActions } from '@/hooks/useWarranties';
 import { useMaintenanceCompletionActions } from '@/hooks/useMaintenanceCompletions';
 import { toast } from '@/hooks/useToast';
@@ -45,11 +44,9 @@ export function ArchiveConfirmDialog({
   onConfirm,
 }: ArchiveConfirmDialogProps) {
   const { data: maintenance = [] } = useMaintenance();
-  const { data: subscriptions = [] } = useSubscriptions();
   const { data: warranties = [] } = useWarranties();
 
   const { archiveMaintenance, deleteMaintenance } = useMaintenanceActions();
-  const { archiveSubscription, deleteSubscription } = useSubscriptionActions();
   const { archiveWarranty, deleteWarranty } = useWarrantyActions();
   const { deleteCompletionsByMaintenanceId } = useMaintenanceCompletionActions();
 
@@ -76,20 +73,6 @@ export function ArchiveConfirmDialog({
       });
     }
 
-    // Find linked subscriptions
-    const linkedSubscriptions = subscriptions.filter(s => 
-      s.linkedAssetType === assetType && s.linkedAssetId === assetId
-    );
-
-    if (linkedSubscriptions.length > 0) {
-      items.push({
-        tabName: 'Subscriptions',
-        icon: <CreditCard className="h-4 w-4" />,
-        items: linkedSubscriptions.map(s => ({ id: s.id, name: s.name })),
-        action: linkedActions['subscriptions'] || 'archive',
-      });
-    }
-
     // Find linked warranties
     const linkedWarranties = warranties.filter(w => 
       w.linkedType === assetType && w.linkedItemId === assetId
@@ -104,11 +87,11 @@ export function ArchiveConfirmDialog({
       });
     }
 
-    // Companies are not linked directly, but maintenance/subscriptions are
+    // Companies are not linked directly, but maintenance is
     // We'll handle companies separately if needed
 
     return items;
-  }, [maintenance, subscriptions, warranties, asset.id, assetType, linkedActions]);
+  }, [maintenance, warranties, asset.id, assetType, linkedActions]);
 
   // Initialize default actions when dialog opens
   useState(() => {
@@ -152,12 +135,6 @@ export function ArchiveConfirmDialog({
                 // Delete completions first, then maintenance
                 await deleteCompletionsByMaintenanceId(item.id);
                 await deleteMaintenance(item.id);
-              }
-            } else if (tabKey === 'subscriptions') {
-              if (action === 'archive') {
-                await archiveSubscription(item.id, true);
-              } else if (action === 'delete') {
-                await deleteSubscription(item.id);
               }
             } else if (tabKey === 'warranties') {
               if (action === 'archive') {

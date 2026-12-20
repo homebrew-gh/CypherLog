@@ -10,7 +10,6 @@ import {
   Package, 
   Wrench, 
   Car, 
-  CreditCard, 
   Shield, 
   Building2, 
   Hammer,
@@ -78,18 +77,6 @@ const tourSteps: TourStep[] = [
       'Track mileage and fuel consumption',
       'Schedule oil changes and inspections',
       'Store insurance and registration info',
-    ],
-  },
-  {
-    id: 'subscriptions',
-    title: 'Control Your Subscriptions',
-    description: 'Keep track of all your recurring subscriptions and memberships. Never be surprised by a forgotten renewal again.',
-    icon: <CreditCard className="h-12 w-12" />,
-    color: 'from-purple-500/20 to-purple-500/5',
-    tips: [
-      'Track monthly and annual costs',
-      'Set renewal reminders',
-      'Calculate total subscription spending',
     ],
   },
   {

@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useUserPreferences } from '@/contexts/UserPreferencesContext';
 import { generateFallbackUrls } from '@/lib/blossom';
+import { isServerUrl } from '@/lib/api/client';
+import { useAuthorizedUrl } from '@/hooks/server/useAuthorizedUrl';
 
 interface UseBlossomUrlOptions {
   /** Whether to automatically try fallbacks on error (default: true) */
@@ -83,7 +85,22 @@ export function useBlossomUrl(
     setCurrentIndex(0);
     setIsLoading(false);
   }, []);
-  
+
+  // A file on the CypherLog server has no Blossom mirrors; on Android it is fetched with the
+  // session token first (useAuthorizedUrl).
+  const authorized = useAuthorizedUrl(originalUrl);
+  if (originalUrl && isServerUrl(originalUrl)) {
+    return {
+      currentUrl: authorized.url ?? '',
+      isLoading: authorized.url === undefined && !authorized.failed,
+      hasFailed: authorized.failed,
+      tryNextUrl: () => {},
+      reset,
+      currentIndex: 0,
+      totalUrls: 1,
+    };
+  }
+
   return {
     currentUrl: fallbackUrls[currentIndex] || originalUrl,
     isLoading,

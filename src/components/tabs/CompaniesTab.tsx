@@ -24,7 +24,6 @@ import {
   CircleDot,
   FileUp,
   UserPlus,
-  CreditCard,
   FileText,
   Bitcoin,
   ExternalLink
@@ -39,7 +38,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { CompanyDialog, parseVcf, type VcfData } from '@/components/CompanyDialog';
 import { CompanyDetailDialog } from '@/components/CompanyDetailDialog';
 import { useCompanies } from '@/hooks/useCompanies';
-import { useSubscriptionsByCompanyId } from '@/hooks/useSubscriptions';
 import { useUserPreferences } from '@/contexts/UserPreferencesContext';
 import { toast } from '@/hooks/useToast';
 import type { Company } from '@/lib/types';
@@ -478,8 +476,6 @@ function getBtcMapSearchUrl(company: Company): string {
 
 function CompanyCard({ company, onClick }: CompanyCardProps) {
   const ServiceIcon = getServiceIcon(company.serviceType);
-  const linkedSubscriptions = useSubscriptionsByCompanyId(company.id);
-  const hasActiveSubscription = linkedSubscriptions.length > 0;
   
   return (
     <div className="group relative flex flex-col p-4 rounded-xl border-2 border-border bg-gradient-to-br from-card to-muted/30 hover:border-primary/50 hover:shadow-md transition-all duration-200">
@@ -552,14 +548,6 @@ function CompanyCard({ company, onClick }: CompanyCardProps) {
               <span>Accepts Bitcoin</span>
               <ExternalLink className="h-2.5 w-2.5 ml-0.5" />
             </a>
-          )}
-
-          {/* Active Subscription Badge */}
-          {hasActiveSubscription && (
-            <p className="text-xs text-primary flex items-center gap-1">
-              <CreditCard className="h-3 w-3" />
-              <span>{linkedSubscriptions.length} active subscription{linkedSubscriptions.length === 1 ? '' : 's'}</span>
-            </p>
           )}
 
           {/* Invoice Count */}

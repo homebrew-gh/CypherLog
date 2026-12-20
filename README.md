@@ -1,53 +1,48 @@
 # Cypher Log
 
-Your private home management hub. Track appliances, vehicles, maintenance schedules, subscriptions, warranties, projects, pets, and more — all encrypted and synced via Nostr.
-
-[![Edit with Shakespeare](https://shakespeare.diy/badge.svg)](https://shakespeare.diy/clone?url=https%3A%2F%2Fgithub.com%2Fhomebrew-gh%2FCypherLog.git)
+Your private home management hub. Track your property, appliances, vehicles, maintenance, warranties, service providers, pets and projects, on a server you run yourself.
 
 ## Features
 
-- **All-in-One Tracking** — Appliances, vehicles, subscriptions, warranties, pets, projects, and service providers
-- **Private & Portable** — End-to-end encryption with Nostr. Your data, your control
-- **Stay Organized** — Schedule maintenance, plan projects, and never miss a renewal
-- **Local-First** — Data cached locally for instant loading, synced with Nostr relays in the background
-- **Multi-Account Support** — Switch between Nostr accounts seamlessly
-- **Lightning Payments** — Support via zaps with WebLN and NWC integration
-
-## Screenshots
-
-*Coming soon*
+- **All-in-One Tracking**: property and rooms, appliances, vehicles, maintenance, companies and invoices, warranties, pets and vet visits, projects
+- **Self-Hosted**: your records and attachments live on your own CypherLog server, usually a StartOS package
+- **Households**: invite family members as owners, contributors or readers; belong to more than one household
+- **Nostr Sign-In**: sign in with a NIP-07 extension, a NIP-46 bunker or Amber on Android; your nsec never leaves your signer. Username and password accounts are there for members without Nostr
+- **Web and Android**: the server serves the web app; the Android app keeps working offline and syncs when it reconnects
 
 ## Getting Started
 
-### Prerequisites
+### StartOS
 
-- Node.js 18+
-- A Nostr browser extension (Alby, nos2x, etc.) or generate keys in-app
-
-### Installation
+Build and sideload the package, then run **Create First Account** and **Choose Sign-in Address**. See [packages/start9/README.md](packages/start9/README.md).
 
 ```bash
-# Clone the repository
+cd packages/start9 && npm ci && make x86-import
+```
+
+### Local development
+
+You need Node.js 20 and Rust (stable). Run the server first, then the web app; [docs/LOCAL_DEVELOPMENT.md](docs/LOCAL_DEVELOPMENT.md) has the commands, including making a first account.
+
+```bash
 git clone https://github.com/homebrew-gh/CypherLog.git
 cd CypherLog
-
-# Install dependencies
 npm install
-
-# Start development server
 npm run dev
 ```
 
-### Build for Production
+### Android
 
 ```bash
-npm run build
+npm run cap:sync
+cd android && ./gradlew assembleDebug
 ```
 
 ### Run Tests
 
 ```bash
 npm run test
+cd server && cargo test && cargo clippy --all-targets -- -D warnings
 ```
 
 ## Technology Stack
@@ -62,7 +57,7 @@ Cypher Log is built with the following open source technologies:
 | [TypeScript](https://www.typescriptlang.org/) | Type-safe JavaScript | Apache-2.0 |
 | [Vite](https://vitejs.dev/) | Build tool and dev server | MIT |
 
-### Nostr Integration
+### Nostr Sign-In
 
 | Technology | Description | License |
 |------------|-------------|---------|
@@ -112,12 +107,6 @@ Cypher Log is built with the following open source technologies:
 | [Recharts](https://recharts.org/) | React charting library | MIT |
 | [qrcode](https://github.com/soldair/node-qrcode) | QR code generation | MIT |
 
-### Lightning/Bitcoin Integration
-
-| Technology | Description | License |
-|------------|-------------|---------|
-| [Alby SDK](https://github.com/getAlby/js-sdk) | Lightning wallet integration | MIT |
-
 ### Fonts
 
 | Font | Description | License |
@@ -134,35 +123,18 @@ Cypher Log is built with the following open source technologies:
 | [Vitest](https://vitest.dev/) | Testing framework | MIT |
 | [Testing Library](https://testing-library.com/) | React testing utilities | MIT |
 
-## Nostr Protocol
+## Server
 
-Cypher Log uses custom Nostr event kinds for data storage. See [NIP.md](./NIP.md) for the complete protocol specification.
+The CypherLog server (`server/`) is a Rust service built on the shared [homebrew-server](https://github.com/homebrew-gh/homebrew-server) crate (accounts, Nostr and password sign-in, households, the change feed, files and backups). CypherLog's own records and their schema are described in [SCHEMA.md](./SCHEMA.md); the milestones of the move off Nostr relays are in [MILESTONES.md](./MILESTONES.md).
 
-### Custom Event Kinds
-
-| Kind | Type | Description |
-|------|------|-------------|
-| 32627 | Addressable | Home appliances/stuff |
-| 32628 | Addressable | Vehicles |
-| 37003 | Addressable | Companies/service providers |
-| 30229 | Addressable | Maintenance schedules |
-| 9413 | Regular | Maintenance completions |
-| 37004 | Addressable | Subscriptions |
-| 35043 | Addressable | Warranties |
-| 38033 | Addressable | Pets/animals |
-| 35389 | Addressable | Projects |
-| 1661 | Regular | Project diary entries |
-| 4209 | Regular | Project tasks |
-| 8347 | Regular | Project materials/expenses |
-| 7443 | Regular | Vet visits |
-
-### Encryption
-
-Cypher Log supports optional NIP-44 encryption for sensitive data categories. When enabled, data is encrypted to your own public key before being published to relays.
+Before version 0.2, Cypher Log stored records as custom Nostr events on relays; [NIP.md](./NIP.md) documents those kinds. The relay-era code is switched off and will be removed.
 
 ## Project Structure
 
 ```
+server/             # Rust server (cargo)
+packages/start9/    # StartOS package
+android/            # Capacitor Android project
 src/
 ├── components/     # UI components
 │   ├── auth/       # Authentication components
@@ -187,7 +159,7 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 
 ## Part of the homebrew suite
 
-This app is one of a set of self-hosted, Nostr-based apps that share one identity and one personal relay. The suite-level plan — end goal, architecture, how each app fits — lives in [homebrew-suite](https://github.com/homebrew-gh/homebrew-suite) (`PLAN.md`).
+This app is one of a set of self-hosted apps that share one Nostr identity for sign-in. The suite-level plan — end goal, architecture, how each app fits — lives in [homebrew-suite](https://github.com/homebrew-gh/homebrew-suite) (`PLAN.md`).
 
 ## License
 
@@ -196,14 +168,13 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ## Acknowledgments
 
 - Built with [Shakespeare](https://shakespeare.diy)
-- Powered by the [Nostr](https://nostr.com) protocol
+- Sign-in powered by [Nostr](https://nostr.com) keys
 - UI components from [shadcn/ui](https://ui.shadcn.com/)
 
 ## Support
 
 If you find Cypher Log useful, consider supporting development:
 
-- Zap the developer on Nostr
 - Star this repository
 - Share with others who might benefit
 

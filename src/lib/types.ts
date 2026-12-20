@@ -220,24 +220,6 @@ export const DEFAULT_COMPANY_TYPES = [
 
 export type DefaultCompanyType = typeof DEFAULT_COMPANY_TYPES[number];
 
-// Subscription Types
-export const DEFAULT_SUBSCRIPTION_TYPES = [
-  'Streaming',
-  'Software',
-  'Health/Wellness',
-  'Shopping',
-  'Vehicle',
-  'Food',
-  'Gaming',
-  'News/Media',
-  'Music',
-  'Home',
-  'Finance',
-  'Pet Care',
-] as const;
-
-export type DefaultSubscriptionType = typeof DEFAULT_SUBSCRIPTION_TYPES[number];
-
 // Warranty Types
 export const DEFAULT_WARRANTY_TYPES = [
   'Automotive',
@@ -268,46 +250,6 @@ export const DEFAULT_PET_TYPES = [
 ] as const;
 
 export type DefaultPetType = typeof DEFAULT_PET_TYPES[number];
-
-// Billing Frequencies for subscriptions
-export const BILLING_FREQUENCIES = [
-  { value: 'weekly', label: 'Weekly' },
-  { value: 'monthly', label: 'Monthly' },
-  { value: 'quarterly', label: 'Quarterly' },
-  { value: 'semi-annually', label: 'Semi-Annually' },
-  { value: 'annually', label: 'Annually' },
-  { value: 'one-time', label: 'One-Time' },
-] as const;
-
-export type BillingFrequency = typeof BILLING_FREQUENCIES[number]['value'];
-
-export interface Subscription {
-  id: string;
-  subscriptionType: string;
-  name: string; // Description/name of the subscription
-  cost: string; // Price as string to handle currency formatting
-  currency?: string; // Currency code (e.g., 'USD', 'EUR', 'BTC') - defaults to user's entry currency
-  billingFrequency: BillingFrequency;
-  /** When the subscription began (initial purchase/start date). MM/DD/YYYY. */
-  startDate?: string;
-  /** Day-of-month due anchor derived from startDate when available. */
-  dueDay?: string;
-  companyId?: string; // Optional - link to a company/service provider
-  companyName?: string; // Manual entry if not linking to a company
-  // Link to assets
-  linkedAssetType?: LinkedAssetType; // Type of linked asset (appliance, vehicle, home_feature)
-  linkedAssetId?: string; // ID of linked appliance or vehicle
-  linkedAssetName?: string; // Name for home features or display purposes
-  notes?: string;
-  /** Last logical update timestamp (seconds since epoch). */
-  updatedAt?: number;
-  /** Subscription schema version for cross-client migration. */
-  schemaVersion?: string;
-  isArchived?: boolean; // Whether this subscription is archived
-  // Metadata
-  pubkey: string;
-  createdAt: number;
-}
 
 export interface Invoice {
   url: string;
@@ -427,7 +369,7 @@ export interface Pet {
   createdAt: number;
 }
 
-// Linked item types (shared between Warranty and Subscription)
+// Linked item types (used by warranties)
 export type LinkedAssetType = 'appliance' | 'vehicle' | 'home_feature';
 
 // Warranty linked item types (extends LinkedAssetType with 'custom')

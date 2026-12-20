@@ -8,7 +8,7 @@ This guide covers version control and release best practices for Cypher Log.
 
 | Branch | Purpose | Deploys To |
 |--------|---------|------------|
-| `main` | Production-ready code | Live site |
+| `main` | Release-ready code | GitHub releases (`.s9pk`, APK) |
 | `feature/*` | New features in development | Preview URLs (optional) |
 | `fix/*` | Bug fixes | Preview URLs (optional) |
 
@@ -23,92 +23,47 @@ docs/update-readme              # Documentation only
 
 ## Version Numbering (Semantic Versioning)
 
-Use **MAJOR.MINOR.PATCH** format:
+Use **MAJOR.MINOR.PATCH**. One number covers the whole release, kept in step in these places:
 
-| Version | When to Increment | Example |
-|---------|-------------------|---------|
-| MAJOR (1.x.x) | Breaking changes, major rewrites | 1.0.0 → 2.0.0 |
-| MINOR (x.1.x) | New features, backwards compatible | 1.0.0 → 1.1.0 |
-| PATCH (x.x.1) | Bug fixes, small improvements | 1.0.0 → 1.0.1 |
-
-### Your First Release
-
-Since this is your first release, start with **v1.0.0**
-
-```bash
-# Update version in package.json
-# "version": "1.0.0"
-
-# Create a git tag
-git tag -a v1.0.0 -m "Initial public release"
-
-# Push the tag
-git push origin v1.0.0
-```
+| Where | What to change |
+|-------|----------------|
+| `package.json` | `"version"` |
+| `server/Cargo.toml` | `version` |
+| `packages/start9/startos/versions/current.ts` | `version: 'X.Y.Z:N'` (bump `N` for a package-only change) |
+| `android/app/build.gradle` | `versionName`, and `versionCode` + 1 |
 
 ## Release Checklist
 
-### Before Release
+- [ ] `npm run test` passes
+- [ ] `cargo test` and `cargo clippy --all-targets -- -D warnings` pass in `server/`
+- [ ] `npm run check` passes in `packages/start9/`
+- [ ] `server/Cargo.toml` pins a homebrew-server `rev` that is on that repo's `main`
+- [ ] README.md, FAQ, Privacy and Terms pages match what the app does
 
-- [ ] All tests pass (`npm run test`)
-- [ ] Build succeeds (`npm run build`)
-- [ ] README.md is up to date
-- [ ] NIP.md documents all custom event kinds
-- [ ] No console.log statements left in code
-- [ ] No hardcoded test data
-- [ ] Privacy features working correctly
-- [ ] Tested on mobile browsers
-- [ ] Tested with different Nostr signers (Alby, nos2x, etc.)
+## Publishing a release
 
-### Release Process
+Releases are built on GitHub by `.github/workflows/release.yml`: Actions → **Release** → Run workflow,
+on `main`. It checks that the four version numbers agree and that the tag is new, then builds:
 
-1. **Ensure main is stable**
-   ```bash
-   git checkout main
-   git pull origin main
-   npm run test
-   ```
+- the signed Android APK (secrets `CYPHERLOG_RELEASE_KEYSTORE_BASE64`, `CYPHERLOG_RELEASE_STORE_PASSWORD`,
+  `CYPHERLOG_RELEASE_KEY_ALIAS`, `CYPHERLOG_RELEASE_KEY_PASSWORD`);
+- `cypherlog_x86_64.s9pk` and `cypherlog_aarch64.s9pk`, on native x86 and arm runners, signed with
+  the StartOS developer key in `CYPHERLOG_STARTOS_DEV_KEY`. StartOS only installs an update signed
+  by the key the installed package was signed with, so this must be the same key used for local
+  builds (`~/.startos/developer.key.pem`).
 
-2. **Update version number**
-   - Edit `package.json` version field
-   - Commit the change
+Only when all three builds succeed does it tag `v<version>` and publish the release with a
+`SHA256SUMS` file.
 
-3. **Create a release tag**
-   ```bash
-   git tag -a v1.0.0 -m "Version 1.0.0 - Initial release"
-   git push origin v1.0.0
-   ```
+To build by hand instead:
 
-4. **Create GitHub Release**
-   - Go to GitHub → Releases → "Create a new release"
-   - Select your tag
-   - Write release notes
-   - Publish
-
-### Release Notes Template
-
-```markdown
-## What's New in v1.0.0
-
-### Features
-- Track home appliances with maintenance schedules
-- Vehicle management with mileage-based maintenance
-- Subscription and warranty tracking
-- Pet records with vet visit history
-- Project management with budgeting
-- NIP-44 encryption for all data categories by default
-
-### Technical
-- Built on Nostr protocol
-- Local-first with IndexedDB caching
-- Multi-relay support
-
-### Known Issues
-- (List any known issues)
-
-### Contributors
-- @homebrew-gh
+```bash
+cd packages/start9 && npm ci && make x86-import   # → cypherlog_x86_64.s9pk (arm-import on an arm machine)
+npm run cap:sync && cd android && ./gradlew assembleRelease   # unsigned without the CYPHERLOG_RELEASE_* env
 ```
+
+Merge homebrew-server changes into its `main` first, with a merge commit (not a squash), so the
+`rev` CypherLog pins stays reachable from `main`.
 
 ## Working with Feature Branches
 

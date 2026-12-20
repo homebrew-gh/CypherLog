@@ -1,56 +1,27 @@
-import { useMemo } from 'react';
 import { useUserPreferences } from '@/contexts/UserPreferencesContext';
 import { DEFAULT_ROOMS } from '@/lib/types';
+import { usePlaces } from './server/usePlaces';
 
+/** The primary property's rooms by name (records on the server; see usePlaces). */
 export function useCustomRooms() {
-  const { 
-    preferences, 
-    addCustomRoom, 
-    removeCustomRoom,
-    hideDefaultRoom,
-    restoreDefaultRoom,
-  } = useUserPreferences();
-
-  // Ensure arrays are always defined with fallbacks
-  const customRooms = preferences.customRooms || [];
+  const { preferences, hideDefaultRoom, restoreDefaultRoom } = useUserPreferences();
   const hiddenDefaultRooms = preferences.hiddenDefaultRooms || [];
-
-  // Get visible default rooms (excluding hidden ones)
-  const visibleDefaultRooms = useMemo(() => {
-    return DEFAULT_ROOMS.filter(room => !hiddenDefaultRooms.includes(room));
-  }, [hiddenDefaultRooms]);
-
-  // Combine and sort all visible rooms alphabetically
-  const allRooms = useMemo(() => {
-    return [...visibleDefaultRooms, ...customRooms].sort((a, b) =>
-      a.toLowerCase().localeCompare(b.toLowerCase())
-    );
-  }, [visibleDefaultRooms, customRooms]);
-
-  // Check if a room is a default room
-  const isDefaultRoom = (room: string): boolean => {
-    return DEFAULT_ROOMS.includes(room as typeof DEFAULT_ROOMS[number]);
-  };
-
-  // Remove a room (handles both custom and default rooms)
-  const removeRoom = (room: string) => {
-    if (isDefaultRoom(room)) {
-      hideDefaultRoom(room);
-    } else {
-      removeCustomRoom(room);
-    }
-  };
+  const p = usePlaces('room', DEFAULT_ROOMS, hiddenDefaultRooms, hideDefaultRoom, restoreDefaultRoom);
 
   return {
-    customRooms,
-    hiddenDefaultRooms,
-    visibleDefaultRooms,
-    allRooms,
-    addCustomRoom,
-    removeCustomRoom,
-    removeRoom,
-    hideDefaultRoom,
+    customRooms: p.custom,
+    hiddenDefaultRooms: hiddenDefaultRooms.filter((h) => !p.names.some((n) => n.toLowerCase() === h.toLowerCase())),
+    visibleDefaultRooms: p.visibleDefaults,
+    allRooms: p.all,
+    addCustomRoom: p.add,
+    removeCustomRoom: p.remove,
+    removeRoom: p.remove,
+    hideDefaultRoom: p.remove,
     restoreDefaultRoom,
-    isDefaultRoom,
+    isDefaultRoom: p.isDefault,
+    /** Room record id for a name, creating the room if needed. */
+    ensureRoom: p.ensure,
+    /** A room's name from its record id. */
+    roomName: p.nameOf,
   };
 }

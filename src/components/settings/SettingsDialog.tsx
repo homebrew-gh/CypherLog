@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ListChecks, Palette } from 'lucide-react';
+import { Bell, ListChecks, Palette } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -10,8 +10,10 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AppearanceSettingsPanel } from '@/components/settings/AppearanceSettingsPanel';
 import { ListsSettingsPanel } from '@/components/settings/ListsSettingsPanel';
+import { AndroidRemindersPanel } from '@/components/settings/AndroidRemindersPanel';
+import { isNativeApp } from '@/lib/api/server';
 
-export type SettingsSection = 'appearance' | 'lists';
+export type SettingsSection = 'appearance' | 'lists' | 'reminders';
 
 interface SettingsDialogProps {
   open: boolean;
@@ -24,13 +26,16 @@ export function SettingsDialog({
   onOpenChange,
   initialSection = 'appearance',
 }: SettingsDialogProps) {
-  const [section, setSection] = useState<SettingsSection>(initialSection);
+  const showReminders = isNativeApp();
+  const safeInitial: SettingsSection =
+    initialSection === 'reminders' && !showReminders ? 'appearance' : initialSection;
+  const [section, setSection] = useState<SettingsSection>(safeInitial);
 
   useEffect(() => {
     if (open) {
-      setSection(initialSection);
+      setSection(initialSection === 'reminders' && !showReminders ? 'appearance' : initialSection);
     }
-  }, [open, initialSection]);
+  }, [open, initialSection, showReminders]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -38,7 +43,9 @@ export function SettingsDialog({
         <DialogHeader>
           <DialogTitle>Settings</DialogTitle>
           <DialogDescription>
-            Customize appearance, units, and the categories used across your home records.
+            {showReminders
+              ? 'Customize appearance, units, categories, and Android daily reminders.'
+              : 'Customize appearance, units, and the categories used across your home records.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -48,7 +55,7 @@ export function SettingsDialog({
             onValueChange={(v) => setSection(v as SettingsSection)}
             className="space-y-4 pt-2"
           >
-            <TabsList className="grid w-full grid-cols-2">
+            <TabsList className={`grid w-full ${showReminders ? 'grid-cols-3' : 'grid-cols-2'}`}>
               <TabsTrigger value="appearance" className="gap-1.5">
                 <Palette className="h-4 w-4 shrink-0" />
                 <span>Appearance &amp; Units</span>
@@ -57,6 +64,12 @@ export function SettingsDialog({
                 <ListChecks className="h-4 w-4 shrink-0" />
                 <span>Categories &amp; Lists</span>
               </TabsTrigger>
+              {showReminders && (
+                <TabsTrigger value="reminders" className="gap-1.5">
+                  <Bell className="h-4 w-4 shrink-0" />
+                  <span>Reminders</span>
+                </TabsTrigger>
+              )}
             </TabsList>
 
             <TabsContent value="appearance" className="mt-0">
@@ -65,6 +78,11 @@ export function SettingsDialog({
             <TabsContent value="lists" className="mt-0">
               <ListsSettingsPanel />
             </TabsContent>
+            {showReminders && (
+              <TabsContent value="reminders" className="mt-0">
+                <AndroidRemindersPanel />
+              </TabsContent>
+            )}
           </Tabs>
         )}
       </DialogContent>

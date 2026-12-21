@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
   public void onCreate(Bundle savedInstanceState) {
     registerPlugin(AmberSignerPlugin.class);
     registerPlugin(ReceiptPickerPlugin.class);
+    registerPlugin(DailyRemindersPlugin.class);
     super.onCreate(savedInstanceState);
   }
 }

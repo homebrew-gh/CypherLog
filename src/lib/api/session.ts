@@ -8,7 +8,7 @@
  */
 import type { NostrEvent } from '@nostrify/nostrify';
 
-import { api, apiUrl } from './client';
+import { api, apiUrl, sha256Hex, toBase64Utf8 } from './client';
 import { isNativeApp, setSessionToken } from './server';
 
 /** What can sign a Nostr event: the logged-in user's signer. */
@@ -87,8 +87,8 @@ export async function acceptInvitation(input: {
   username: string;
   displayName: string;
   password?: string;
-}): Promise<void> {
-  const answer = await api.post<{ token?: string }>('/api/v1/invitations/accept', {
+}): Promise<{ household?: string }> {
+  const answer = await api.post<{ token?: string; household?: string }>('/api/v1/invitations/accept', {
     signup_ticket: input.signupTicket,
     token: input.token,
     username: input.username,
@@ -98,6 +98,36 @@ export async function acceptInvitation(input: {
     bearer: isNativeApp(),
   });
   keep(answer);
+  return { household: answer.household };
+}
+
+/** Accept an invitation link while already signed in to an existing account. */
+export async function acceptInvitationSignedIn(token: string): Promise<{ household: string }> {
+  const answer = await api.post<{ status: string; household: string }>('/api/v1/invitations/accept', { token });
+  return { household: answer.household };
+}
+
+/** Sign a NIP-98 step-up verification header for a sensitive request. */
+export async function buildStepUpHeader(
+  signer: EventSigner,
+  method: 'PATCH' | 'DELETE' | 'POST',
+  path: string,
+  bodyObj: Record<string, unknown>,
+): Promise<Record<string, string>> {
+  const { challenge } = await api.post<{ challenge: string }>('/api/v1/auth/nostr/challenge', { purpose: 'step_up' });
+  const payload = await sha256Hex(JSON.stringify(bodyObj));
+  const event = await signer.signEvent({
+    kind: 27235,
+    created_at: Math.floor(Date.now() / 1000),
+    tags: [
+      ['u', apiUrl(path)],
+      ['method', method],
+      ['challenge', challenge],
+      ['payload', payload],
+    ],
+    content: '',
+  });
+  return { 'X-Cypherlog-Step-Up': `Nostr ${toBase64Utf8(JSON.stringify(event))}` };
 }
 
 export async function signOut(): Promise<void> {

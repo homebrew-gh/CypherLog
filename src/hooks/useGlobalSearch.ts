@@ -58,10 +58,14 @@ function searchAppliances(appliances: Appliance[], query: string): SearchResult[
     .filter(a => !a.isArchived && matchesQuery(
       query,
       a.model,
+      a.category,
       a.manufacturer,
+      a.modelNumber,
+      a.serialNumber,
       a.room,
       a.purchaseDate,
-      a.price
+      a.price,
+      a.notes
     ))
     .map(a => ({
       type: 'appliance' as const,

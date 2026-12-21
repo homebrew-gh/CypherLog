@@ -56,6 +56,7 @@ export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   query?: Query;
   body?: unknown;
+  headers?: Record<string, string>;
   /** Raw bytes (file uploads); sent as-is with `contentType`. */
   raw?: Blob;
   contentType?: string;
@@ -110,6 +111,9 @@ export async function apiRequest<T = unknown>(path: string, opts: RequestOptions
     body = JSON.stringify(opts.body);
     headers['Content-Type'] = 'application/json';
   }
+  if (opts.headers) {
+    Object.assign(headers, opts.headers);
+  }
   const method = opts.method ?? (body ? 'POST' : 'GET');
   // Sign-in sets a cookie, so the server wants its own site's Origin on it (BACKEND rule 11, a
   // guard against other websites). The Android app is a first-party client of the server it was
@@ -162,9 +166,28 @@ export const api = {
   get: <T>(path: string, query?: Query, signal?: AbortSignal) => apiRequest<T>(path, { query, signal }),
   post: <T>(path: string, body?: unknown, query?: Query) => apiRequest<T>(path, { method: 'POST', body: body ?? {}, query }),
   put: <T>(path: string, body: unknown) => apiRequest<T>(path, { method: 'PUT', body }),
-  patch: <T>(path: string, body: unknown) => apiRequest<T>(path, { method: 'PATCH', body }),
-  delete: <T = void>(path: string, query?: Query) => apiRequest<T>(path, { method: 'DELETE', query }),
+  patch: <T>(path: string, body: unknown, headers?: Record<string, string>) => apiRequest<T>(path, { method: 'PATCH', body, headers }),
+  delete: <T = void>(path: string, query?: Query, body?: unknown, headers?: Record<string, string>) =>
+    apiRequest<T>(path, { method: 'DELETE', query, body, headers }),
 };
+
+/** Compute lowercase hex SHA-256 digest of a UTF-8 string. */
+export async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+/** Encode a UTF-8 string as standard base64 (safe for non-ASCII characters). */
+export function toBase64Utf8(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
+  }
+  return btoa(binary);
+}
 
 /** True when `url` is a file or other path on this app's server. */
 export function isServerUrl(url: string): boolean {

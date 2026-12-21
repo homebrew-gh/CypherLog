@@ -13,7 +13,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { ServerRecord } from '@/lib/api/records';
 import { createdAt, fromServerDate, str, textOrNull, toServerDate, toServerMoney } from '@/lib/api/convert';
 import { filesForSave, roleUrl } from '@/lib/api/fileRefs';
-import type { Appliance } from '@/lib/types';
+import type { Appliance, ItemCategory } from '@/lib/types';
 
 type ApplianceInput = Omit<Appliance, 'id' | 'pubkey' | 'createdAt'>;
 
@@ -21,10 +21,14 @@ export function toAppliance(r: ServerRecord, roomName: (id: unknown) => string):
   return {
     id: r.id,
     model: String(r.name ?? ''),
+    category: (str(r.category) as ItemCategory | undefined) ?? 'appliance',
     manufacturer: str(r.manufacturer) ?? '',
+    modelNumber: str(r.model_number),
+    serialNumber: str(r.serial_number),
     purchaseDate: fromServerDate(r.purchase_date),
     price: str(r.price_amount),
     room: roomName(r.room_id),
+    notes: str(r.notes),
     receiptUrl: roleUrl(r, 'receipt'),
     manualUrl: roleUrl(r, 'manual'),
     isArchived: !!r.is_archived,
@@ -56,10 +60,14 @@ export function useApplianceActions() {
     const room_id = d.room ? await ensureRoom(d.room) : null;
     return {
       name: d.model.trim(),
+      category: d.category || 'appliance',
       manufacturer: textOrNull(d.manufacturer),
+      model_number: textOrNull(d.modelNumber),
+      serial_number: textOrNull(d.serialNumber),
       purchase_date: toServerDate(d.purchaseDate),
       price_amount: toServerMoney(d.price),
       room_id,
+      notes: textOrNull(d.notes),
       // A room places the item in its property; without one, the primary property.
       ...(room_id ? {} : { property_id: primary }),
     };

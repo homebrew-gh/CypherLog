@@ -8,18 +8,21 @@
  * Code/Data: "appliance" / "appliances"
  */
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Check,
   Eye,
   EyeOff,
   GripVertical,
   Home,
+  Inbox,
   Pencil,
   Sparkles,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { useDrafts } from '@/hooks/server/useDrafts';
 import { useTabPreferences, type TabId } from '@/hooks/useTabPreferences';
 import { PropertyProfileCard } from '@/components/PropertyProfileCard';
 import { MaintenanceDetailDialog } from '@/components/MaintenanceDetailDialog';
@@ -37,6 +40,7 @@ interface HomeTabProps {
 
 export function HomeTab({ onNavigateToTab, onAddTab }: HomeTabProps) {
   const { preferences } = useTabPreferences();
+  const { data: drafts = [] } = useDrafts();
   const hasActiveTabs = preferences.activeTabs.length > 0;
 
   const [viewingMaintenance, setViewingMaintenance] = useState<MaintenanceSchedule | undefined>();
@@ -106,6 +110,21 @@ export function HomeTab({ onNavigateToTab, onAddTab }: HomeTabProps) {
 
       {/* Property Profile */}
       <PropertyProfileCard />
+
+      {/* Pending drafts banner */}
+      {drafts.length > 0 && (
+        <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-primary/30 bg-primary/5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Inbox className="h-4 w-4 text-primary shrink-0" />
+            <p className="text-sm font-medium text-foreground truncate">
+              {drafts.length} pending draft{drafts.length !== 1 ? 's' : ''} waiting for your approval
+            </p>
+          </div>
+          <Button variant="outline" size="sm" asChild className="shrink-0">
+            <Link to="/household?tab=drafts">Review</Link>
+          </Button>
+        </div>
+      )}
 
       {/* Unified Needs Attention queue */}
       {hasActiveTabs && (

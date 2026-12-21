@@ -6,14 +6,18 @@ import {
   ArchiveRestore,
   Building2,
   Calendar,
+  Check,
+  Copy,
   DollarSign,
   Edit,
   Factory,
   FileText,
+  Hash,
   Home,
   Image,
   Package,
   Shield,
+  StickyNote,
   Trash2,
   Wrench,
 } from 'lucide-react';
@@ -50,12 +54,18 @@ import { useWarrantiesByApplianceId } from '@/hooks/useWarranties';
 import { useCompanies } from '@/hooks/useCompanies';
 import { useCurrency } from '@/hooks/useCurrency';
 import { toast } from '@/hooks/useToast';
+import { ITEM_CATEGORIES } from '@/lib/types';
 
 function getStartDateForMaintenance(purchaseDate?: string): string {
   return (
     purchaseDate ||
     new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' })
   );
+}
+
+function getCategoryLabel(category?: string): string {
+  const match = ITEM_CATEGORIES.find((c) => c.value === category);
+  return match?.label ?? 'Appliance';
 }
 
 export function ApplianceDetailContent({ id }: { id: string }) {
@@ -65,6 +75,7 @@ export function ApplianceDetailContent({ id }: { id: string }) {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
+  const [copiedSerial, setCopiedSerial] = useState(false);
   const { isLoading: isAppliancesLoading } = useAppliances();
   const { archiveAppliance, deleteAppliance } = useApplianceActions();
   const appliance = useApplianceById(id);
@@ -80,10 +91,10 @@ export function ApplianceDetailContent({ id }: { id: string }) {
   const uniqueCompanyIds = [...new Set(companyIds)];
 
   useSeoMeta({
-    title: appliance ? `${appliance.model} - Cypher Log` : 'Appliance Details - Cypher Log',
+    title: appliance ? `${appliance.model} - Cypher Log` : 'Item Details - Cypher Log',
     description: appliance
       ? `Details for ${appliance.model}${appliance.manufacturer ? ` by ${appliance.manufacturer}` : ''}`
-      : 'View appliance details',
+      : 'View item details',
   });
 
   if (isAppliancesLoading) {
@@ -102,6 +113,18 @@ export function ApplianceDetailContent({ id }: { id: string }) {
 
   const startDate = getStartDateForMaintenance(appliance.purchaseDate);
   const maintenanceUrl = `/appliance/${encodeURIComponent(appliance.id)}/maintenance`;
+
+  const handleCopySerial = async () => {
+    if (!appliance.serialNumber) return;
+    try {
+      await navigator.clipboard.writeText(appliance.serialNumber);
+      setCopiedSerial(true);
+      toast({ title: 'Copied', description: 'Serial number copied to clipboard.' });
+      setTimeout(() => setCopiedSerial(false), 2000);
+    } catch {
+      toast({ title: 'Copy failed', description: 'Could not copy serial number.', variant: 'destructive' });
+    }
+  };
 
   const handleRestore = async () => {
     setIsRestoring(true);
@@ -152,7 +175,12 @@ export function ApplianceDetailContent({ id }: { id: string }) {
         </div>
       }
       title={appliance.model}
-      badges={appliance.isArchived ? <Badge variant="secondary">Archived</Badge> : undefined}
+      badges={
+        <>
+          <Badge variant="outline">{getCategoryLabel(appliance.category)}</Badge>
+          {appliance.isArchived && <Badge variant="secondary">Archived</Badge>}
+        </>
+      }
       subtitle={appliance.manufacturer || undefined}
       actions={
         <>
@@ -193,6 +221,32 @@ export function ApplianceDetailContent({ id }: { id: string }) {
                 {appliance.manufacturer}
               </DetailField>
             )}
+            {appliance.modelNumber && (
+              <DetailField icon={<Hash className="h-5 w-5" />} label="Model Number">
+                <span className="font-mono text-sm">{appliance.modelNumber}</span>
+              </DetailField>
+            )}
+            {appliance.serialNumber && (
+              <DetailField icon={<Hash className="h-5 w-5" />} label="Serial Number">
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-sm break-all">{appliance.serialNumber}</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 shrink-0"
+                    aria-label="Copy serial number"
+                    onClick={() => void handleCopySerial()}
+                  >
+                    {copiedSerial ? (
+                      <Check className="h-3.5 w-3.5 text-green-600" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                  </Button>
+                </div>
+              </DetailField>
+            )}
             {appliance.room && (
               <DetailField icon={<Home className="h-5 w-5" />} label="Room">
                 {appliance.room}
@@ -211,6 +265,23 @@ export function ApplianceDetailContent({ id }: { id: string }) {
           </CardContent>
         </Card>
       </section>
+
+      {/* Notes Section */}
+      {appliance.notes && (
+        <section>
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <StickyNote className="h-5 w-5 text-primary" />
+                Notes
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm whitespace-pre-wrap text-foreground">{appliance.notes}</p>
+            </CardContent>
+          </Card>
+        </section>
+      )}
 
       {/* Documents Section */}
       {(appliance.receiptUrl || appliance.manualUrl) && (

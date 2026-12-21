@@ -1,13 +1,14 @@
 import { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
-import { Bot, HelpCircle, ListChecks, Menu, Palette, RefreshCw, ShieldAlert, ShieldCheck, Users } from 'lucide-react';
+import { Bell, Bot, HelpCircle, ListChecks, Menu, Palette, RefreshCw, ShieldAlert, ShieldCheck, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuLabel } from '@/components/ui/dropdown-menu';
 import { OfflineBanner } from '@/components/server/OfflineBanner';
 import { ServerGate } from '@/components/server/ServerGate';
 import { ServerAccountMenu } from '@/components/server/ServerAccountMenu';
 import { useServerSession } from '@/contexts/ServerSessionContext';
+import { isNativeApp } from '@/lib/api/server';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Logo } from '@/components/Logo';
 import { SettingsDialog, type SettingsSection } from '@/components/settings/SettingsDialog';
@@ -153,6 +154,12 @@ const Index = () => {
                       <ListChecks className="h-4 w-4 mr-2" />
                       Categories &amp; Lists
                     </DropdownMenuItem>
+                    {isNativeApp() && (
+                      <DropdownMenuItem onClick={() => openSettings('reminders')}>
+                        <Bell className="h-4 w-4 mr-2" />
+                        Daily Reminders
+                      </DropdownMenuItem>
+                    )}
                     <DropdownMenuSeparator />
                     <DropdownMenuLabel>Quick Reference</DropdownMenuLabel>
                     <DropdownMenuItem asChild>

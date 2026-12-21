@@ -16,6 +16,7 @@ import { useVetVisits } from './useVetVisits';
 import { useProjects } from './useProjects';
 import { useAllProjectTasks } from './useProjectTasks';
 import type { MaintenanceCompletion, MaintenanceSchedule, ProjectTask, Vehicle } from '@/lib/types';
+import type { DailyReminderCategory, DailyReminderItem } from '@/lib/capacitor/dailyRemindersPlugin';
 
 export type AttentionCategory =
   | 'home-maintenance'
@@ -27,6 +28,12 @@ export type AttentionCategory =
   | 'project-target';
 
 export type AttentionSeverity = 'overdue' | 'due-soon' | 'upcoming';
+
+export interface AttentionHorizonOptions {
+  maintenanceHorizonDays?: number;
+  expiryHorizonDays?: number;
+  projectHorizonDays?: number;
+}
 
 export interface AttentionItem {
   id: string;
@@ -61,12 +68,62 @@ function formatRelativeDays(daysUntil: number, verb: 'Due' | 'Expires' | 'Follow
   return `${verb} in ${daysUntil}d`;
 }
 
-export function useAttentionItems(): {
+/** Formats a local Date as YYYY-MM-DD without UTC conversion. */
+export function formatLocalYmd(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function mapReminderCategory(category: AttentionCategory): DailyReminderCategory {
+  switch (category) {
+    case 'home-maintenance':
+    case 'vehicle-maintenance':
+      return 'maintenance';
+    case 'warranty':
+      return 'warranties';
+    case 'vehicle-expiry':
+      return 'vehicles';
+    case 'pet-followup':
+      return 'pets';
+    case 'project-task':
+    case 'project-target':
+      return 'projects';
+  }
+}
+
+export function toDailyReminderItem(item: AttentionItem): DailyReminderItem {
+  const verb: DailyReminderItem['verb'] =
+    item.category === 'warranty' || item.category === 'vehicle-expiry'
+      ? 'Expires'
+      : item.category === 'pet-followup'
+        ? 'Follow-up'
+        : 'Due';
+
+  const isUsageOnly = item.dueDate === null;
+  return {
+    id: item.id,
+    category: mapReminderCategory(item.category),
+    title: item.title,
+    subtitle: item.subtitle,
+    dueDate: item.dueDate ? formatLocalYmd(item.dueDate) : null,
+    verb,
+    usageLabel: isUsageOnly ? item.statusLabel : null,
+    usageSeverity: isUsageOnly ? (item.severity === 'overdue' ? 'overdue' : 'due-soon') : null,
+  };
+}
+
+export function useAttentionItems(options?: AttentionHorizonOptions): {
   items: AttentionItem[];
   overdueCount: number;
   dueSoonCount: number;
   isLoading: boolean;
 } {
+  const maintenanceHorizonDays = options?.maintenanceHorizonDays ?? 30;
+  const expiryHorizonDays = options?.expiryHorizonDays ?? 60;
+  const projectHorizonDays = options?.projectHorizonDays ?? 30;
+
   const { data: appliances = [], isLoading: loadingAppliances } = useAppliances();
   const { data: vehicles = [], isLoading: loadingVehicles } = useVehicles();
   const { data: warranties = [], isLoading: loadingWarranties } = useWarranties();
@@ -120,7 +177,7 @@ export function useAttentionItems(): {
           vehicle,
         });
 
-        const withinDateWindow = status.daysUntil !== null && status.daysUntil <= 30;
+        const withinDateWindow = status.daysUntil !== null && status.daysUntil <= maintenanceHorizonDays;
         if (!status.overdue && !status.dueSoon && !withinDateWindow) continue;
 
         const severity: AttentionSeverity = status.overdue
@@ -169,7 +226,7 @@ export function useAttentionItems(): {
           completions,
         });
 
-        const withinDateWindow = status.daysUntil !== null && status.daysUntil <= 30;
+        const withinDateWindow = status.daysUntil !== null && status.daysUntil <= maintenanceHorizonDays;
         if (!status.overdue && !status.dueSoon && !withinDateWindow) continue;
 
         const severity: AttentionSeverity = status.overdue
@@ -203,7 +260,7 @@ export function useAttentionItems(): {
       const endDate = parseWarrantyEndDate(warranty);
       if (!endDate) continue;
       const daysUntil = daysFromToday(endDate);
-      if (daysUntil < -30 || daysUntil > 60) continue;
+      if (daysUntil < -30 || daysUntil > expiryHorizonDays) continue;
 
       const severity: AttentionSeverity = daysUntil < 0
         ? 'overdue'
@@ -231,7 +288,7 @@ export function useAttentionItems(): {
       const regDate = parseFlexDate(vehicle.registrationExpiry);
       if (regDate) {
         const daysUntil = daysFromToday(regDate);
-        if (daysUntil >= -60 && daysUntil <= 60) {
+        if (daysUntil >= -60 && daysUntil <= expiryHorizonDays) {
           const severity: AttentionSeverity = daysUntil < 0
             ? 'overdue'
             : daysUntil <= 14
@@ -255,7 +312,7 @@ export function useAttentionItems(): {
       const warDate = parseFlexDate(vehicle.warrantyExpiry);
       if (warDate) {
         const daysUntil = daysFromToday(warDate);
-        if (daysUntil >= -30 && daysUntil <= 60) {
+        if (daysUntil >= -30 && daysUntil <= expiryHorizonDays) {
           const severity: AttentionSeverity = daysUntil < 0
             ? 'overdue'
             : daysUntil <= 14
@@ -286,7 +343,7 @@ export function useAttentionItems(): {
       const followUpDate = parseFlexDate(visit.followUpDate);
       if (!followUpDate) continue;
       const daysUntil = daysFromToday(followUpDate);
-      if (daysUntil < -30 || daysUntil > 60) continue;
+      if (daysUntil < -30 || daysUntil > expiryHorizonDays) continue;
 
       const visitTime = parseFlexDate(visit.visitDate)?.getTime() ?? 0;
       const followUpTime = followUpDate.getTime();
@@ -322,7 +379,7 @@ export function useAttentionItems(): {
       const dueDate = parseFlexDate(task.dueDate);
       if (!dueDate) continue;
       const daysUntil = daysFromToday(dueDate);
-      if (daysUntil > 30) continue;
+      if (daysUntil > projectHorizonDays) continue;
 
       const severity: AttentionSeverity = daysUntil < 0
         ? 'overdue'
@@ -350,7 +407,7 @@ export function useAttentionItems(): {
       const targetDate = parseFlexDate(project.targetCompletionDate);
       if (!targetDate) continue;
       const daysUntil = daysFromToday(targetDate);
-      if (daysUntil > 30) continue;
+      if (daysUntil > projectHorizonDays) continue;
 
       const severity: AttentionSeverity = daysUntil < 0
         ? 'overdue'
@@ -394,7 +451,20 @@ export function useAttentionItems(): {
     const dueSoon = list.filter((i) => i.severity === 'due-soon').length;
 
     return { items: list, overdueCount: overdue, dueSoonCount: dueSoon };
-  }, [appliances, vehicles, warranties, maintenance, completions, pets, vetVisits, projects, tasks]);
+  }, [
+    appliances,
+    vehicles,
+    warranties,
+    maintenance,
+    completions,
+    pets,
+    vetVisits,
+    projects,
+    tasks,
+    maintenanceHorizonDays,
+    expiryHorizonDays,
+    projectHorizonDays,
+  ]);
 
   return { items, overdueCount, dueSoonCount, isLoading };
 }

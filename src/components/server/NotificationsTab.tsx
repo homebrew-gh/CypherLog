@@ -5,6 +5,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Info,
   KeyRound,
   Loader2,
   Mail,
@@ -14,6 +15,7 @@ import {
   Webhook,
 } from 'lucide-react';
 import { nip19 } from 'nostr-tools';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -50,6 +52,7 @@ import {
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { toast } from '@/hooks/useToast';
 import { ApiError } from '@/lib/api/client';
+import { isNativeApp } from '@/lib/api/server';
 import type { NotificationChannel, NotificationChannelKind } from '@/lib/api/notifications';
 
 const KIND_LABELS: Record<NotificationChannelKind, string> = {
@@ -315,6 +318,15 @@ export function NotificationsTab() {
 
   return (
     <div className="space-y-6">
+      {isNativeApp() && (
+        <Alert>
+          <Info className="h-4 w-4" />
+          <AlertDescription className="text-xs">
+            These channels are server-side alerts (Nostr DM, Email, Shoutrrr, Webhook). To configure native on-device Android reminders, open{' '}
+            <span className="font-medium">Menu → Daily Reminders</span>.
+          </AlertDescription>
+        </Alert>
+      )}
       {/* Server Nostr Sender Card */}
       {sender?.npub && (
         <Card>

@@ -27,6 +27,8 @@ import {
   type Conflict,
 } from '@/lib/api/offline';
 import { createRecord, deleteRecord, getRecord, updateRecord, type ServerRecord } from '@/lib/api/records';
+import { isNativeApp } from '@/lib/api/server';
+import { AndroidReminderSync } from '@/hooks/useAndroidReminderSync';
 import { logger } from '@/lib/logger';
 
 const FEED_EVERY_MS = 20_000;
@@ -140,8 +142,15 @@ export function ServerSync() {
 
   const readSlugConflicts = useCallback(() => (slug ? readConflicts(slug) : []), [slug]);
   const list = useOfflineStore(readSlugConflicts);
-  if (!active || !slug || list.length === 0) return null;
-  return <ConflictDialog slug={slug} conflict={list[0]} remaining={list.length} />;
+  const showAndroidReminderSync = isNativeApp() && active;
+  const showConflictDialog = active && !!slug && list.length > 0;
+  if (!showAndroidReminderSync && !showConflictDialog) return null;
+  return (
+    <>
+      {showAndroidReminderSync && <AndroidReminderSync />}
+      {showConflictDialog && <ConflictDialog slug={slug} conflict={list[0]} remaining={list.length} />}
+    </>
+  );
 }
 
 // ---- conflict dialog --------------------------------------------------------------------------

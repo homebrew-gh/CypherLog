@@ -25,6 +25,7 @@ import {
   type Household,
   type Profile,
 } from '@/lib/api/session';
+import { DailyReminders } from '@/lib/capacitor/dailyRemindersPlugin';
 
 export type SessionStatus = 'no-server' | 'loading' | 'signed-out' | 'signed-in' | 'unreachable';
 
@@ -121,6 +122,7 @@ export function ServerSessionProvider({ children }: { children: ReactNode }) {
     }
     setSessionToken(null);
     saveSnapshot('session', undefined);
+    if (isNativeApp()) void DailyReminders.clearSession().catch(() => {});
     qc.clear();
   }, [qc]);
 
@@ -130,6 +132,7 @@ export function ServerSessionProvider({ children }: { children: ReactNode }) {
       setStoredHousehold(null);
       setStoredServerUrl(url);
       setStoredServer(url);
+      if (isNativeApp()) void DailyReminders.clearSession().catch(() => {});
       qc.clear();
     },
     [qc],

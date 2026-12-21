@@ -314,8 +314,8 @@ export function CompanyDialog({ isOpen, onClose, company, initialData, defaultSe
       
       if (error instanceof NoPrivateServerError) {
         toast({
-          title: 'No private server configured',
-          description: 'Please configure a private media server in Settings > Server Settings > Media before uploading invoices.',
+          title: 'Uploads unavailable',
+          description: 'File uploads are only available to household owners and contributors.',
           variant: 'destructive',
         });
       } else {
@@ -751,15 +751,15 @@ export function CompanyDialog({ isOpen, onClose, company, initialData, defaultSe
                   </TooltipTrigger>
                   <TooltipContent>
                     {!canUploadFiles 
-                      ? 'Configure a private media server in Settings to enable uploads'
-                      : 'Upload invoice PDF or image (stored on private server only)'
+                      ? 'File uploads are only available to household owners and contributors'
+                      : 'Upload invoice PDF or image'
                     }
                   </TooltipContent>
                 </Tooltip>
               </div>
               {!canUploadFiles && (
-                <p className="text-xs text-amber-600 dark:text-amber-400">
-                  Invoices are sensitive documents. Configure a private media server to upload.
+                <p className="text-xs text-muted-foreground">
+                  File uploads are only available to household owners and contributors.
                 </p>
               )}
             </div>

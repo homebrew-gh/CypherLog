@@ -139,16 +139,17 @@ export function PetDetailPage() {
     description: pet ? `View details and vet visit history for ${pet.name}` : 'View pet details',
   });
 
-  // Separate upcoming follow-ups
+  // Separate upcoming follow-ups (include follow-ups scheduled for today)
   const { upcomingFollowUps, pastVisits } = useMemo(() => {
-    const now = new Date();
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
     const upcoming: VetVisit[] = [];
     const _past: VetVisit[] = [];
     
     for (const visit of vetVisits) {
       if (visit.followUpDate) {
         const followUpDate = parseDate(visit.followUpDate);
-        if (followUpDate && followUpDate >= now) {
+        if (followUpDate && followUpDate >= today) {
           upcoming.push(visit);
         }
       }
@@ -763,15 +764,13 @@ export function PetDetailPage() {
                               <FileText className="h-4 w-4 text-muted-foreground" />
                               <div className="flex flex-wrap gap-2">
                                 {visit.documentsUrls.map((url, index) => (
-                                  <a
+                                  <BlossomDocumentLink
                                     key={index}
                                     href={url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
+                                    name={`Doc ${index + 1}`}
+                                    icon={null}
                                     className="text-sm text-primary hover:underline"
-                                  >
-                                    Doc {index + 1}
-                                  </a>
+                                  />
                                 ))}
                               </div>
                             </div>

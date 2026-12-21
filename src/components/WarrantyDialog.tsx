@@ -116,6 +116,7 @@ export function WarrantyDialog({ isOpen, onClose, warranty }: WarrantyDialogProp
     purchaseDate: '',
     purchasePrice: '',
     warrantyStartDate: '',
+    warrantyEndDate: '',
     warrantyLengthValue: '' as string,
     warrantyLengthUnit: 'years' as WarrantyLengthUnit,
     isLifetime: false,
@@ -151,6 +152,7 @@ export function WarrantyDialog({ isOpen, onClose, warranty }: WarrantyDialogProp
           purchaseDate: warranty.purchaseDate || '',
           purchasePrice: warranty.purchasePrice || '',
           warrantyStartDate: warranty.warrantyStartDate || '',
+          warrantyEndDate: warranty.warrantyEndDate || '',
           warrantyLengthValue: warranty.warrantyLengthValue?.toString() || '',
           warrantyLengthUnit: warranty.warrantyLengthUnit || 'years',
           isLifetime: warranty.isLifetime || false,
@@ -184,6 +186,7 @@ export function WarrantyDialog({ isOpen, onClose, warranty }: WarrantyDialogProp
           purchaseDate: '',
           purchasePrice: '',
           warrantyStartDate: '',
+          warrantyEndDate: '',
           warrantyLengthValue: '',
           warrantyLengthUnit: 'years',
           isLifetime: false,
@@ -412,8 +415,8 @@ export function WarrantyDialog({ isOpen, onClose, warranty }: WarrantyDialogProp
       
       if (error instanceof NoPrivateServerError) {
         toast({
-          title: 'No private server configured',
-          description: 'Please configure a private media server in Settings > Server Settings > Media before uploading sensitive files.',
+          title: 'Uploads unavailable',
+          description: 'File uploads are only available to household owners and contributors.',
           variant: 'destructive',
         });
       } else {
@@ -523,10 +526,12 @@ export function WarrantyDialog({ isOpen, onClose, warranty }: WarrantyDialogProp
       const lengthValue = formData.warrantyLengthValue ? parseInt(formData.warrantyLengthValue, 10) : undefined;
       const lengthUnit = formData.warrantyLengthUnit;
       
-      // Calculate end date from purchase date + warranty length (unless lifetime)
+      // Calculate end date from purchase date + warranty length (unless lifetime);
+      // otherwise preserve any explicitly stored or entered end date.
       const calculatedEndDate = formData.isLifetime
         ? undefined
-        : calculateWarrantyEndDate(formData.purchaseDate, lengthValue, lengthUnit);
+        : calculateWarrantyEndDate(formData.purchaseDate, lengthValue, lengthUnit) ||
+          (formData.warrantyEndDate.trim() || undefined);
       
       const submitData = {
         name: warrantyName,
@@ -556,6 +561,7 @@ export function WarrantyDialog({ isOpen, onClose, warranty }: WarrantyDialogProp
         documents: formData.documents.length > 0 ? formData.documents : undefined,
         receiptUrl: formData.receiptUrl.trim() || undefined,
         notes: formData.notes.trim() || undefined,
+        ...(isEditing && warranty?.isArchived !== undefined ? { isArchived: warranty.isArchived } : {}),
       };
 
       if (isEditing && warranty) {
@@ -954,6 +960,14 @@ export function WarrantyDialog({ isOpen, onClose, warranty }: WarrantyDialogProp
                 Lifetime Warranty
               </Label>
             </div>
+            {!formData.isLifetime && !formData.warrantyLengthValue && (
+              <DateInput
+                id="warrantyEndDate"
+                label="Warranty End Date (optional)"
+                value={formData.warrantyEndDate}
+                onChange={(value) => setFormData(prev => ({ ...prev, warrantyEndDate: value }))}
+              />
+            )}
             {/* Calculated End Date Preview */}
             {!formData.isLifetime && formData.purchaseDate && formData.warrantyLengthValue && (
               <div className="text-sm text-muted-foreground bg-muted/50 p-2 rounded-md">
@@ -1230,7 +1244,7 @@ export function WarrantyDialog({ isOpen, onClose, warranty }: WarrantyDialogProp
                     </TooltipTrigger>
                     <TooltipContent>
                       {!canUploadFiles 
-                        ? 'Configure a private media server in Settings to enable uploads'
+                        ? 'File uploads are only available to household owners and contributors'
                         : 'Upload receipt image or PDF'
                       }
                     </TooltipContent>
@@ -1309,7 +1323,7 @@ export function WarrantyDialog({ isOpen, onClose, warranty }: WarrantyDialogProp
                     </TooltipTrigger>
                     <TooltipContent>
                       {!canUploadFiles 
-                        ? 'Configure a private media server in Settings to enable uploads'
+                        ? 'File uploads are only available to household owners and contributors'
                         : 'Upload warranty document'
                       }
                     </TooltipContent>

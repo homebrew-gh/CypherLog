@@ -13,6 +13,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { DateInput } from '@/components/ui/date-input';
 import { BlossomImage } from '@/components/BlossomMedia';
+import { FileViewer } from '@/components/FileViewer';
 import { usePetActions } from '@/hooks/usePets';
 import { usePetTypes } from '@/hooks/usePetTypes';
 import { useCompanies } from '@/hooks/useCompanies';
@@ -43,6 +44,7 @@ export function PetDialog({ isOpen, onClose, pet }: PetDialogProps) {
   const [showMedical, setShowMedical] = useState(false);
   const [showVet, setShowVet] = useState(false);
   const [companyDialogOpen, setCompanyDialogOpen] = useState(false);
+  const [viewingDocUrl, setViewingDocUrl] = useState<string | null>(null);
 
   const { data: companies = [] } = useCompanies();
   const vetCompanies = companies.filter(c => c.serviceType === 'Vet');
@@ -167,8 +169,8 @@ export function PetDialog({ isOpen, onClose, pet }: PetDialogProps) {
       
       if (error instanceof NoPrivateServerError) {
         toast({
-          title: 'No private server configured',
-          description: 'Please configure a private media server in Settings > Server Settings > Media before uploading sensitive files.',
+          title: 'Uploads unavailable',
+          description: 'File uploads are only available to household owners and contributors.',
           variant: 'destructive',
         });
       } else {
@@ -442,7 +444,7 @@ export function PetDialog({ isOpen, onClose, pet }: PetDialogProps) {
                   </TooltipTrigger>
                   <TooltipContent>
                     {!canUploadFiles 
-                      ? 'Configure a private media server in Settings > Server Settings > Media to enable uploads'
+                      ? 'File uploads are only available to household owners and contributors'
                       : 'Upload a photo of your pet'
                     }
                   </TooltipContent>
@@ -451,12 +453,11 @@ export function PetDialog({ isOpen, onClose, pet }: PetDialogProps) {
             )}
           </div>
 
-          {/* Warning when no private server is configured */}
           {!canUploadFiles && (
-            <Alert className="border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-900/30">
-              <AlertCircle className="h-4 w-4 text-amber-600" />
-              <AlertDescription className="text-sm text-amber-800 dark:text-amber-200">
-                <strong>File uploads disabled.</strong> To upload photos and documents, configure a private media server in Settings &gt; Server Settings &gt; Media.
+            <Alert>
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription className="text-sm">
+                File uploads are only available to household owners and contributors.
               </AlertDescription>
             </Alert>
           )}
@@ -752,7 +753,7 @@ export function PetDialog({ isOpen, onClose, pet }: PetDialogProps) {
               </TooltipTrigger>
               <TooltipContent>
                 {!canUploadFiles 
-                  ? 'Configure a private media server in Settings > Server Settings > Media to enable uploads'
+                  ? 'File uploads are only available to household owners and contributors'
                   : 'Upload vet records, vaccination certificates, or other documents'
                 }
               </TooltipContent>
@@ -773,11 +774,9 @@ export function PetDialog({ isOpen, onClose, pet }: PetDialogProps) {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem asChild>
-                          <a href={url} target="_blank" rel="noopener noreferrer">
-                            <FileText className="h-4 w-4 mr-2" />
-                            View document
-                          </a>
+                        <DropdownMenuItem onClick={() => setViewingDocUrl(url)}>
+                          <FileText className="h-4 w-4 mr-2" />
+                          View document
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onClick={() => handleRemoveDocument(index, false)}>
@@ -826,6 +825,15 @@ export function PetDialog({ isOpen, onClose, pet }: PetDialogProps) {
           </div>
         </div>
       </DialogContent>
+
+      {viewingDocUrl && (
+        <FileViewer
+          url={viewingDocUrl}
+          isOpen={!!viewingDocUrl}
+          onClose={() => setViewingDocUrl(null)}
+          title="Pet Document"
+        />
+      )}
     </Dialog>
   );
 }

@@ -8,7 +8,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
 import { useAppliances } from '@/hooks/useAppliances';
 import { useVehicles } from '@/hooks/useVehicles';
-import { useMaintenance, calculateNextDueDate, formatDueDate, isOverdue, isDueSoon } from '@/hooks/useMaintenance';
+import { useMaintenance, formatDueDate, resolveMaintenanceDueStatus } from '@/hooks/useMaintenance';
 import { useMaintenanceCompletions } from '@/hooks/useMaintenanceCompletions';
 import type { MaintenanceSchedule, Appliance, Vehicle, MaintenanceCompletion } from '@/lib/types';
 
@@ -55,12 +55,13 @@ function getMaintenanceDueInfo(
   const lastCompletionDate = maintenanceCompletions.length > 0 ? maintenanceCompletions[0].completedDate : undefined;
   
   // For home feature-only maintenance without a purchase date, use last completion or today
-  const _isHomeFeatureOnly = maintenance.homeFeature && !maintenance.applianceId && !maintenance.vehicleId;
   const effectivePurchaseDate = purchaseDate || (lastCompletionDate ? '' : new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }));
   
-  const dueDate = calculateNextDueDate(effectivePurchaseDate, maintenance.frequency, maintenance.frequencyUnit, lastCompletionDate);
-  const overdue = effectivePurchaseDate ? isOverdue(effectivePurchaseDate, maintenance.frequency, maintenance.frequencyUnit, lastCompletionDate) : false;
-  const dueSoon = effectivePurchaseDate ? isDueSoon(effectivePurchaseDate, maintenance.frequency, maintenance.frequencyUnit, lastCompletionDate) : false;
+  const { nextDue: dueDate, overdue, dueSoon } = resolveMaintenanceDueStatus(
+    maintenance,
+    effectivePurchaseDate,
+    lastCompletionDate
+  );
   
   return { dueDate, displayName, isOverdue: overdue, isDueSoon: dueSoon };
 }
@@ -100,7 +101,7 @@ function generateICS(item: MaintenanceWithDueDate): string {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Home Log//Maintenance Export//EN',
+    'PRODID:-//Cypher Log//Maintenance Export//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',
@@ -166,12 +167,12 @@ export function CalendarExportDialog({ isOpen, onClose, filter }: CalendarExport
   
   // Build list of maintenance items with due dates, filtered by type if specified
   const maintenanceWithDates = useMemo(() => {
-    // First filter by maintenance type if filter is provided
-    let filteredMaintenance = allMaintenance;
+    const activeMaintenance = allMaintenance.filter(m => !m.isArchived);
+    let filteredMaintenance = activeMaintenance;
     if (filter === 'home') {
-      filteredMaintenance = allMaintenance.filter(m => (m.applianceId || m.homeFeature) && !m.vehicleId);
+      filteredMaintenance = activeMaintenance.filter(m => (m.applianceId || m.homeFeature) && !m.vehicleId);
     } else if (filter === 'vehicle') {
-      filteredMaintenance = allMaintenance.filter(m => m.vehicleId && !m.applianceId);
+      filteredMaintenance = activeMaintenance.filter(m => m.vehicleId && !m.applianceId);
     }
     
     return filteredMaintenance

@@ -1,41 +1,19 @@
 import { useState, useEffect, useCallback } from 'react';
-import { WifiOff, RefreshCw, X, Download } from 'lucide-react';
+import { RefreshCw, X, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
 import { logger } from '@/lib/logger';
 
 /**
  * PWAManager - Handles PWA-specific features
  * 
  * Features:
- * - Offline status indicator
  * - App update notification
  * - Install prompt (Add to Home Screen)
  */
 export function PWAManager() {
-  const [isOffline, setIsOffline] = useState(!navigator.onLine);
   const [showUpdateBanner, setShowUpdateBanner] = useState(false);
   const [showInstallPrompt, setShowInstallPrompt] = useState(false);
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-
-  // Handle online/offline status
-  useEffect(() => {
-    const handleOnline = () => setIsOffline(false);
-    const handleOffline = () => setIsOffline(true);
-
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-
-    // Expose handler for index.html script
-    (window as WindowWithPWA).handleOnlineStatus = (online: boolean) => {
-      setIsOffline(!online);
-    };
-
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
-  }, []);
 
   // Handle update notification from service worker
   useEffect(() => {
@@ -111,18 +89,6 @@ export function PWAManager() {
 
   return (
     <>
-      {/* Offline Indicator */}
-      <div
-        className={cn(
-          'fixed top-0 left-0 right-0 z-[100] flex items-center justify-center gap-2 py-2 px-4 text-sm font-medium transition-transform duration-300',
-          'bg-amber-500 text-white',
-          isOffline ? 'translate-y-0' : '-translate-y-full'
-        )}
-      >
-        <WifiOff className="h-4 w-4" />
-        <span>You're offline. Some features may be limited.</span>
-      </div>
-
       {/* Update Banner */}
       {showUpdateBanner && (
         <div className="fixed bottom-4 left-4 right-4 z-[100] mx-auto max-w-md animate-in slide-in-from-bottom-4">
@@ -130,7 +96,7 @@ export function PWAManager() {
             <RefreshCw className="h-5 w-5 shrink-0" />
             <div className="flex-1">
               <p className="font-medium">Update Available</p>
-              <p className="text-sm text-sky-100">A new version of Home Log is ready.</p>
+              <p className="text-sm text-sky-100">A new version of Cypher Log is ready.</p>
             </div>
             <Button
               size="sm"
@@ -158,7 +124,7 @@ export function PWAManager() {
               <Download className="h-5 w-5" />
             </div>
             <div className="flex-1">
-              <p className="font-medium">Install Home Log</p>
+              <p className="font-medium">Install Cypher Log</p>
               <p className="text-sm text-slate-300">Add to your home screen for quick access.</p>
             </div>
             <Button
@@ -188,6 +154,5 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 interface WindowWithPWA extends Window {
-  handleOnlineStatus?: (online: boolean) => void;
   showUpdateNotification?: () => void;
 }

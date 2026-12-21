@@ -194,8 +194,8 @@ export function VehicleDialog({ isOpen, onClose, vehicle }: VehicleDialogProps) 
       
       if (error instanceof NoPrivateServerError) {
         toast({
-          title: 'No private server configured',
-          description: 'Please configure a private media server in Settings > Server Settings > Media before uploading sensitive files.',
+          title: 'Uploads unavailable',
+          description: 'File uploads are only available to household owners and contributors.',
           variant: 'destructive',
         });
       } else {
@@ -701,7 +701,7 @@ export function VehicleDialog({ isOpen, onClose, vehicle }: VehicleDialogProps) 
                     </TooltipTrigger>
                     <TooltipContent>
                       {!canUploadFiles 
-                        ? 'Configure a private media server in Settings to enable uploads'
+                        ? 'File uploads are only available to household owners and contributors'
                         : 'Upload warranty document'
                       }
                     </TooltipContent>
@@ -804,7 +804,7 @@ export function VehicleDialog({ isOpen, onClose, vehicle }: VehicleDialogProps) 
                 </TooltipTrigger>
                 <TooltipContent>
                   {!canUploadFiles 
-                    ? 'Configure a private media server in Settings to enable uploads'
+                    ? 'File uploads are only available to household owners and contributors'
                     : 'Upload receipt image or PDF'
                   }
                 </TooltipContent>
@@ -883,7 +883,7 @@ export function VehicleDialog({ isOpen, onClose, vehicle }: VehicleDialogProps) 
                 </TooltipTrigger>
                 <TooltipContent>
                   {!canUploadFiles 
-                    ? 'Configure a private media server in Settings to enable uploads'
+                    ? 'File uploads are only available to household owners and contributors'
                     : 'Upload additional PDF documents'
                   }
                 </TooltipContent>

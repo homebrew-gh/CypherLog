@@ -78,6 +78,7 @@ export interface UserPreferences {
   appliancesViewMode: 'list' | 'card';
   vehiclesViewMode: 'list' | 'card';
   companiesViewMode: 'list' | 'card';
+  warrantiesViewMode: 'list' | 'card';
   // Color theme preference
   colorTheme: ColorTheme;
   // Currency preferences
@@ -138,6 +139,7 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   appliancesViewMode: 'card',
   vehiclesViewMode: 'card',
   companiesViewMode: 'card',
+  warrantiesViewMode: 'card',
   colorTheme: 'purple',
   entryCurrency: 'USD',
   displayCurrency: 'USD',
@@ -182,6 +184,7 @@ interface UserPreferencesContextType {
   setAppliancesViewMode: (mode: 'list' | 'card') => void;
   setVehiclesViewMode: (mode: 'list' | 'card') => void;
   setCompaniesViewMode: (mode: 'list' | 'card') => void;
+  setWarrantiesViewMode: (mode: 'list' | 'card') => void;
   // Room actions
   addCustomRoom: (room: string) => void;
   removeCustomRoom: (room: string) => void;
@@ -247,14 +250,14 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
   const _queryClient = useQueryClient();
   const { config } = useAppContext();
   
-  // Local storage for immediate persistence
+  // Local storage for immediate persistence, scoped per household
+  const storageKey = slug ? `cypherlog-user-preferences:${slug}` : 'cypherlog-user-preferences';
   const [localPreferences, setLocalPreferences] = useLocalStorage<UserPreferences>(
-    'cypherlog-user-preferences',
+    storageKey,
     DEFAULT_PREFERENCES
   );
 
   // Track the active tab separately as transient UI state
-  // This prevents Nostr publishes on every tab switch
   // Always default to 'home' on initial load for consistent UX
   const [activeTab, setActiveTabState] = useState<TabId>('home');
 
@@ -263,7 +266,6 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
   const [hasSyncedFromRemote, setHasSyncedFromRemote] = useState(false);
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const isPublishingRef = useRef(false);
-  const lastTabChangeRef = useRef<number>(0);
 
   // Fetch preferences from the server (background sync); local storage is the primary
   // source for instant loading.
@@ -293,8 +295,13 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
   const lastSyncedPubkeyRef = useRef<string | null>(null);
   const lastSyncedRelayTimestamp = useRef<number>(0);
 
-  // Reset sync state when user or relays change
+  // Reset sync state and cancel pending saves when household changes
   useEffect(() => {
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current);
+      saveTimeoutRef.current = null;
+    }
+
     if (!user?.pubkey) {
       // User logged out, reset sync state
       setHasSyncedFromRemote(false);
@@ -303,7 +310,6 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    // Check if we need to reset sync state (new user or different relays)
     const userChanged = lastSyncedPubkeyRef.current !== user.pubkey;
     const relaysChanged = lastSyncedRelayTimestamp.current !== config.relayMetadata.updatedAt && lastSyncedRelayTimestamp.current !== 0;
     
@@ -315,60 +321,21 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
     lastSyncedRelayTimestamp.current = config.relayMetadata.updatedAt;
   }, [user?.pubkey, config.relayMetadata.updatedAt]);
 
-  // Merge two string arrays without duplicates (order: local first, then remote additions)
-  const mergeStringArrays = useCallback((local: string[] | undefined, remote: string[] | undefined): string[] => {
-    const a = local ?? [];
-    const b = remote ?? [];
-    const seen = new Set(a.map((s) => s.toLowerCase()));
-    const out = [...a];
-    for (const s of b) {
-      if (!seen.has(s.toLowerCase())) {
-        seen.add(s.toLowerCase());
-        out.push(s);
-      }
-    }
-    return out;
-  }, []);
-
-  // Apply remote preferences when fetched (but don't change activeTab - always start on home)
-  // Full replace only when local has no tabs (new browser/PWA context). Otherwise merge type/room
-  // lists from remote so custom rooms and types added on another device (e.g. browser) appear here.
+  // Apply remote preferences when fetched for this household (preserving transient activeTab and exchangeRates)
   useEffect(() => {
-    if (isFetched && !hasSyncedFromRemote && user?.pubkey) {
+    if (isFetched && !hasSyncedFromRemote && slug) {
       if (remotePreferences) {
-        const hasLocalTabs = localPreferences.activeTabs && localPreferences.activeTabs.length > 0;
-        const hasRemoteTabs = remotePreferences.activeTabs && remotePreferences.activeTabs.length > 0;
-
-        if (!hasLocalTabs && hasRemoteTabs) {
-          // No local tabs but remote has tabs - this is a new browser/device, sync from remote
-          logger.log('[UserPreferences] Syncing preferences from Nostr relay (new browser/device)');
-          logger.log('[UserPreferences] Active tabs from relay:', remotePreferences.activeTabs);
-          setLocalPreferences(remotePreferences);
-        } else if (hasLocalTabs) {
-          // Local has tabs (e.g. PWA with its own storage). Don't overwrite tabs or other prefs,
-          // but merge type/room lists from remote so custom rooms and types from Nostr appear here.
-          setLocalPreferences((prev) => ({
-            ...prev,
-            customRooms: mergeStringArrays(prev.customRooms, remotePreferences.customRooms),
-            hiddenDefaultRooms: mergeStringArrays(prev.hiddenDefaultRooms, remotePreferences.hiddenDefaultRooms),
-            customVehicleTypes: mergeStringArrays(prev.customVehicleTypes, remotePreferences.customVehicleTypes),
-            hiddenDefaultVehicleTypes: mergeStringArrays(prev.hiddenDefaultVehicleTypes, remotePreferences.hiddenDefaultVehicleTypes),
-            customCompanyTypes: mergeStringArrays(prev.customCompanyTypes, remotePreferences.customCompanyTypes),
-            hiddenDefaultCompanyTypes: mergeStringArrays(prev.hiddenDefaultCompanyTypes, remotePreferences.hiddenDefaultCompanyTypes),
-
-            customHomeFeatures: mergeStringArrays(prev.customHomeFeatures, remotePreferences.customHomeFeatures),
-            hiddenDefaultHomeFeatures: mergeStringArrays(prev.hiddenDefaultHomeFeatures, remotePreferences.hiddenDefaultHomeFeatures),
-            customWarrantyTypes: mergeStringArrays(prev.customWarrantyTypes, remotePreferences.customWarrantyTypes),
-            hiddenDefaultWarrantyTypes: mergeStringArrays(prev.hiddenDefaultWarrantyTypes, remotePreferences.hiddenDefaultWarrantyTypes),
-            customPetTypes: mergeStringArrays(prev.customPetTypes, remotePreferences.customPetTypes),
-            hiddenDefaultPetTypes: mergeStringArrays(prev.hiddenDefaultPetTypes, remotePreferences.hiddenDefaultPetTypes),
-          }));
-          logger.log('[UserPreferences] Merged type/room lists from Nostr into local preferences');
-        }
+        logger.log('[UserPreferences] Syncing preferences from server for household:', slug);
+        setLocalPreferences((prev) => ({
+          ...DEFAULT_PREFERENCES,
+          ...remotePreferences,
+          activeTab: prev.activeTab,
+          exchangeRates: prev.exchangeRates ?? remotePreferences.exchangeRates,
+        }));
       }
       setHasSyncedFromRemote(true);
     }
-  }, [isFetched, hasSyncedFromRemote, remotePreferences, setLocalPreferences, user?.pubkey, localPreferences.activeTabs, mergeStringArrays]);
+  }, [isFetched, hasSyncedFromRemote, remotePreferences, setLocalPreferences, slug]);
 
   // Save preferences to the server (debounced)
   const saveToNostr = useCallback(
@@ -456,16 +423,7 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
   }, [updatePreferences, activeTab]);
 
   const setActiveTab = useCallback((tabId: TabId) => {
-    // Throttle tab changes to prevent rapid switching from causing issues
-    // 300ms gives enough time for the previous tab's queries to settle
-    const now = Date.now();
-    if (now - lastTabChangeRef.current < 300) {
-      return; // Ignore if less than 300ms since last change
-    }
-    lastTabChangeRef.current = now;
-    
-    // Only update local React state - don't persist to localStorage or Nostr
-    // This is transient UI state that doesn't need any persistence
+    // Only update local React state - transient UI state that doesn't need persistence
     setActiveTabState(tabId);
   }, []);
 
@@ -536,6 +494,13 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
     updatePreferences((prev) => ({
       ...prev,
       companiesViewMode: mode,
+    }));
+  }, [updatePreferences]);
+
+  const setWarrantiesViewMode = useCallback((mode: 'list' | 'card') => {
+    updatePreferences((prev) => ({
+      ...prev,
+      warrantiesViewMode: mode,
     }));
   }, [updatePreferences]);
 
@@ -946,6 +911,7 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
     appliancesViewMode: localPreferences.appliancesViewMode || 'card',
     vehiclesViewMode: localPreferences.vehiclesViewMode || 'card',
     companiesViewMode: localPreferences.companiesViewMode || 'card',
+    warrantiesViewMode: localPreferences.warrantiesViewMode || 'card',
     colorTheme: localPreferences.colorTheme || 'purple',
     entryCurrency: localPreferences.entryCurrency || 'USD',
     displayCurrency: localPreferences.displayCurrency || 'USD',
@@ -1008,6 +974,7 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
         setAppliancesViewMode,
         setVehiclesViewMode,
         setCompaniesViewMode,
+        setWarrantiesViewMode,
         addCustomRoom,
         removeCustomRoom,
         hideDefaultRoom,

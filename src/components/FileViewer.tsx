@@ -171,17 +171,17 @@ export function FileViewer({
   
   const handleDownload = useCallback(() => {
     const link = document.createElement('a');
-    link.href = currentUrl;
+    link.href = renderUrl || currentUrl;
     link.download = getFileName(url);
     link.target = '_blank';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-  }, [currentUrl, url]);
+  }, [renderUrl, currentUrl, url]);
   
   const handleOpenExternal = useCallback(() => {
-    window.open(currentUrl, '_blank', 'noopener,noreferrer');
-  }, [currentUrl]);
+    window.open(renderUrl || currentUrl, '_blank', 'noopener,noreferrer');
+  }, [renderUrl, currentUrl]);
   
   const handlePrevious = useCallback(() => {
     if (gallery && onGalleryNavigate && galleryIndex > 0) {

@@ -35,8 +35,8 @@ import { cn } from '@/lib/utils';
 import { useAppliances } from '@/hooks/useAppliances';
 import { useVehicles } from '@/hooks/useVehicles';
 import { useCompanies } from '@/hooks/useCompanies';
-import { useWarranties, useExpiringWarranties, isWarrantyExpired, isWarrantyExpiringSoon, formatWarrantyTimeRemaining, parseWarrantyEndDate } from '@/hooks/useWarranties';
-import { useMaintenance, useApplianceMaintenance, useVehicleMaintenance, calculateNextDueDate, formatDueDate, isOverdue, isDueSoon } from '@/hooks/useMaintenance';
+import { useWarranties, isWarrantyExpired, isWarrantyExpiringSoon, formatWarrantyTimeRemaining, parseWarrantyEndDate } from '@/hooks/useWarranties';
+import { useMaintenance, useApplianceMaintenance, useVehicleMaintenance, formatDueDate, resolveMaintenanceDueStatus } from '@/hooks/useMaintenance';
 import { useMaintenanceCompletions } from '@/hooks/useMaintenanceCompletions';
 import { useTabPreferences, type TabId } from '@/hooks/useTabPreferences';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
@@ -106,7 +106,6 @@ export function HomeTab({ onNavigateToTab, onAddTab }: HomeTabProps) {
   const { data: warranties = [], isLoading: isLoadingWarranties } = useWarranties();
   const { data: pets = [], isLoading: isLoadingPets } = usePets();
   const { data: projects = [], isLoading: isLoadingProjects } = useProjects();
-  const _expiringWarranties = useExpiringWarranties(365); // Get warranties expiring within a year
   const { data: maintenance = [], isLoading: isLoadingMaintenance } = useMaintenance();
   const { data: completions = [] } = useMaintenanceCompletions();
   const applianceMaintenance = useApplianceMaintenance();
@@ -126,30 +125,36 @@ export function HomeTab({ onNavigateToTab, onAddTab }: HomeTabProps) {
   const showPetsLoading = isLoadingPets || (isDataSyncing && pets.length === 0 && !syncCategories.pets?.synced);
   const showProjectsLoading = isLoadingProjects || (isDataSyncing && projects.length === 0 && !syncCategories.projects?.synced);
   
-  // Get next 3 warranties about to expire sorted by expiration date
-  const nextExpiringWarranties = useMemo(() => {
-    // Get all warranties with end dates, sorted by expiration
-    const warrantiesWithDates = warranties
+  // Active (non-archived) warranties
+  const activeWarranties = useMemo(() => warranties.filter(w => !w.isArchived), [warranties]);
+
+  // All active warranties with end dates that have not expired, sorted by expiration
+  const activeDatedWarranties = useMemo(() => {
+    return activeWarranties
       .map(warranty => ({
         warranty,
         endDate: parseWarrantyEndDate(warranty),
         expired: isWarrantyExpired(warranty),
         expiringSoon: isWarrantyExpiringSoon(warranty),
       }))
-      .filter(w => w.endDate !== null && !w.expired) // Exclude expired and those without dates
+      .filter(w => w.endDate !== null && !w.expired)
       .sort((a, b) => {
         if (!a.endDate) return 1;
         if (!b.endDate) return -1;
         return a.endDate.getTime() - b.endDate.getTime();
       });
-    
-    return warrantiesWithDates.slice(0, 3);
-  }, [warranties]);
+  }, [activeWarranties]);
+
+  // Get next 3 warranties about to expire
+  const nextExpiringWarranties = useMemo(
+    () => activeDatedWarranties.slice(0, 3),
+    [activeDatedWarranties]
+  );
   
-  // Get count of expired warranties
+  // Get count of expired active warranties
   const expiredWarrantiesCount = useMemo(() => {
-    return warranties.filter(w => isWarrantyExpired(w)).length;
-  }, [warranties]);
+    return activeWarranties.filter(w => isWarrantyExpired(w)).length;
+  }, [activeWarranties]);
   
   // Helper to get warranty icon based on linked type
   const getWarrantyTypeIcon = (warranty: Warranty) => {
@@ -268,9 +273,11 @@ export function HomeTab({ onNavigateToTab, onAddTab }: HomeTabProps) {
     referenceDate: string | undefined
   ): { maint: MaintenanceSchedule; dueDate: Date | null; isOverdue: boolean; isDueSoon: boolean } => {
     const lastCompletion = getLastCompletionDate(maint.id);
-    const dueDate = calculateNextDueDate(referenceDate || '', maint.frequency, maint.frequencyUnit, lastCompletion);
-    const overdue = referenceDate ? isOverdue(referenceDate, maint.frequency, maint.frequencyUnit, lastCompletion) : false;
-    const dueSoon = referenceDate ? isDueSoon(referenceDate, maint.frequency, maint.frequencyUnit, lastCompletion) : false;
+    const { nextDue: dueDate, overdue, dueSoon } = resolveMaintenanceDueStatus(
+      maint,
+      referenceDate,
+      lastCompletion
+    );
     return { maint, dueDate, isOverdue: overdue, isDueSoon: dueSoon };
   };
 
@@ -279,13 +286,15 @@ export function HomeTab({ onNavigateToTab, onAddTab }: HomeTabProps) {
     const sixMonthsFromNow = new Date();
     sixMonthsFromNow.setMonth(sixMonthsFromNow.getMonth() + 6);
     
-    const tasks = applianceMaintenance.map(maint => {
-      const appliance = appliances.find(a => a.id === maint.applianceId);
-      return {
-        ...getMaintenanceWithDueDate(maint, appliance?.purchaseDate),
-        appliance,
-      };
-    });
+    const tasks = applianceMaintenance
+      .filter(maint => !maint.isArchived)
+      .map(maint => {
+        const appliance = appliances.find(a => a.id === maint.applianceId);
+        return {
+          ...getMaintenanceWithDueDate(maint, appliance?.purchaseDate),
+          appliance,
+        };
+      });
     
     // Filter to only include tasks due within 6 months (or overdue), then sort
     return tasks
@@ -308,13 +317,15 @@ export function HomeTab({ onNavigateToTab, onAddTab }: HomeTabProps) {
     const sixMonthsFromNow = new Date();
     sixMonthsFromNow.setMonth(sixMonthsFromNow.getMonth() + 6);
     
-    const tasks = vehicleMaintenance.map(maint => {
-      const vehicle = vehicles.find(v => v.id === maint.vehicleId);
-      return {
-        ...getMaintenanceWithDueDate(maint, vehicle?.purchaseDate),
-        vehicle,
-      };
-    });
+    const tasks = vehicleMaintenance
+      .filter(maint => !maint.isArchived)
+      .map(maint => {
+        const vehicle = vehicles.find(v => v.id === maint.vehicleId);
+        return {
+          ...getMaintenanceWithDueDate(maint, vehicle?.purchaseDate),
+          vehicle,
+        };
+      });
     
     // Filter to only include tasks due within 6 months (or overdue), then sort
     return tasks
@@ -332,21 +343,6 @@ export function HomeTab({ onNavigateToTab, onAddTab }: HomeTabProps) {
       .slice(0, 5);
   }, [vehicleMaintenance, vehicles, completions]);
 
-  // Get overdue and upcoming maintenance counts
-  const _maintenanceWithStatus = maintenance.map(maint => {
-    const appliance = appliances.find(a => a.id === maint.applianceId);
-    const vehicle = vehicles.find(v => v.id === maint.vehicleId);
-    const purchaseDate = appliance?.purchaseDate || vehicle?.purchaseDate || '';
-    const lastCompletion = getLastCompletionDate(maint.id);
-    return {
-      ...maint,
-      appliance,
-      vehicle,
-      isOverdue: purchaseDate ? isOverdue(purchaseDate, maint.frequency, maint.frequencyUnit, lastCompletion) : false,
-      isDueSoon: purchaseDate ? isDueSoon(purchaseDate, maint.frequency, maint.frequencyUnit, lastCompletion) : false,
-    };
-  });
-
 // Get unique company types from companies
   const usedCompanyTypes = useMemo(() => {
     const types = new Set<string>();
@@ -362,10 +358,10 @@ export function HomeTab({ onNavigateToTab, onAddTab }: HomeTabProps) {
     });
   }, [companies]);
 
-  // Get unique warranty types from warranties
+  // Get unique warranty types from active warranties
   const usedWarrantyTypes = useMemo(() => {
     const types = new Set<string>();
-    warranties.forEach(warranty => {
+    activeWarranties.forEach(warranty => {
       if (warranty.warrantyType) {
         types.add(warranty.warrantyType);
       }
@@ -375,7 +371,7 @@ export function HomeTab({ onNavigateToTab, onAddTab }: HomeTabProps) {
       if (b === 'Uncategorized' || b === 'Other') return -1;
       return a.localeCompare(b);
     });
-  }, [warranties]);
+  }, [activeWarranties]);
 
   // Get unique pet types from pets (filter out archived)
   const activePets = useMemo(() => pets.filter(p => !p.isArchived), [pets]);
@@ -1238,15 +1234,32 @@ export function HomeTab({ onNavigateToTab, onAddTab }: HomeTabProps) {
                         variant: 'destructive' as const,
                       } : undefined}
                     >
-                      {warranties.length === 0 ? (
+                      {activeWarranties.length === 0 ? (
                         <p className="text-muted-foreground text-sm">No warranties tracked yet</p>
                       ) : (
                         <div className="space-y-3">
                           {/* Warranty status section */}
                           {nextExpiringWarranties.length === 0 ? (
-                            <div className="flex items-center gap-2 p-2 rounded-lg bg-green-50 dark:bg-green-900/30">
-                              <CheckCircle2 className="h-4 w-4 text-green-600 dark:text-green-400" />
-                              <span className="text-sm text-green-700 dark:text-green-300">All warranties are far from expiring</span>
+                            <div className={cn(
+                              "flex items-center gap-2 p-2 rounded-lg",
+                              expiredWarrantiesCount > 0
+                                ? "bg-amber-50 dark:bg-amber-900/30"
+                                : "bg-muted/50"
+                            )}>
+                              <CheckCircle2 className={cn(
+                                "h-4 w-4",
+                                expiredWarrantiesCount > 0
+                                  ? "text-amber-600 dark:text-amber-400"
+                                  : "text-muted-foreground"
+                              )} />
+                              <span className={cn(
+                                "text-sm",
+                                expiredWarrantiesCount > 0
+                                  ? "text-amber-800 dark:text-amber-200"
+                                  : "text-muted-foreground"
+                              )}>
+                                No active warranties with upcoming expiration
+                              </span>
                             </div>
                           ) : (
                             <div className="space-y-2">
@@ -1294,9 +1307,9 @@ export function HomeTab({ onNavigateToTab, onAddTab }: HomeTabProps) {
                                   </div>
                                 );
                               })}
-                              {warranties.length > 3 && (
+                              {activeDatedWarranties.length > 3 && (
                                 <p className="text-xs text-muted-foreground text-center">
-                                  +{warranties.length - 3} more warranties
+                                  +{activeDatedWarranties.length - 3} more warranties
                                 </p>
                               )}
                             </div>
@@ -1306,7 +1319,7 @@ export function HomeTab({ onNavigateToTab, onAddTab }: HomeTabProps) {
                           {usedWarrantyTypes.length > 0 && (
                             <div className="flex flex-wrap gap-2">
                               {usedWarrantyTypes.slice(0, 6).map(type => {
-                                const count = warranties.filter(w => w.warrantyType === type).length;
+                                const count = activeWarranties.filter(w => w.warrantyType === type).length;
                                 return (
                                   <button
                                     key={type}

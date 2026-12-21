@@ -20,11 +20,12 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
+import { Skeleton } from '@/components/ui/skeleton';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useServerSession } from '@/contexts/ServerSessionContext';
-import { useVehicleById } from '@/hooks/useVehicles';
-import { useMaintenanceByVehicle, calculateNextDueDate, formatDueDate, isOverdue, isDueSoon } from '@/hooks/useMaintenance';
+import { useVehicles, useVehicleById } from '@/hooks/useVehicles';
+import { useMaintenanceByVehicle, formatDueDate, resolveMaintenanceDueStatus, formatUsageReading, getVehicleUsageUnit } from '@/hooks/useMaintenance';
 import { useMaintenanceCompletions } from '@/hooks/useMaintenanceCompletions';
 import { MaintenanceDialog } from '@/components/MaintenanceDialog';
 import { MaintenanceDetailDialog } from '@/components/MaintenanceDetailDialog';
@@ -54,6 +55,7 @@ export function VehicleMaintenancePage() {
   const { status: sessionStatus } = useServerSession();
   const user = sessionStatus !== 'signed-out' && sessionStatus !== 'no-server';
   
+  const { isLoading: isVehiclesLoading } = useVehicles();
   const vehicle = useVehicleById(vehicleId);
   const maintenance = useMaintenanceByVehicle(vehicleId);
   const { data: allCompletions = [] } = useMaintenanceCompletions();
@@ -78,14 +80,16 @@ export function VehicleMaintenancePage() {
     const scheduled = maintenance.filter(m => !m.isLogOnly && !m.isArchived);
     const logOnly = maintenance.filter(m => m.isLogOnly && !m.isArchived);
     
-    // Calculate due dates for scheduled maintenance
+    // Resolve due dates for scheduled maintenance
     const withDates = scheduled.map(m => {
       const mCompletions = allCompletions.filter(c => c.maintenanceId === m.id);
       const lastCompletion = mCompletions[0];
       const purchaseDate = vehicle?.purchaseDate || '';
-      const nextDue = calculateNextDueDate(purchaseDate, m.frequency, m.frequencyUnit, lastCompletion?.completedDate);
-      const overdue = isOverdue(purchaseDate, m.frequency, m.frequencyUnit, lastCompletion?.completedDate);
-      const dueSoon = isDueSoon(purchaseDate, m.frequency, m.frequencyUnit, lastCompletion?.completedDate);
+      const { nextDue, overdue, dueSoon } = resolveMaintenanceDueStatus(
+        m,
+        purchaseDate,
+        lastCompletion?.completedDate
+      );
       
       return {
         maintenance: m,
@@ -148,6 +152,23 @@ export function VehicleMaintenancePage() {
               <p className="text-muted-foreground">Please log in to view vehicle maintenance.</p>
             </CardContent>
           </Card>
+        </div>
+      </div>
+    );
+  }
+
+  if (isVehiclesLoading) {
+    return (
+      <div className="min-h-screen bg-theme-gradient">
+        <div className="container mx-auto px-4 py-6 space-y-6">
+          <div className="flex items-center gap-4">
+            <Skeleton className="h-10 w-10 rounded-lg" />
+            <div className="space-y-2">
+              <Skeleton className="h-6 w-48" />
+              <Skeleton className="h-4 w-32" />
+            </div>
+          </div>
+          <Skeleton className="h-64 w-full rounded-xl" />
         </div>
       </div>
     );
@@ -286,7 +307,7 @@ export function VehicleMaintenancePage() {
                                   <p className="text-xs text-green-600 dark:text-green-400 mt-1 flex items-center gap-1">
                                     <CheckCircle2 className="h-3 w-3" />
                                     Last: {lastCompletion.completedDate}
-                                    {lastCompletion.mileageAtCompletion && ` at ${Number(lastCompletion.mileageAtCompletion).toLocaleString()} mi`}
+                                    {lastCompletion.mileageAtCompletion && ` at ${formatUsageReading(lastCompletion.mileageAtCompletion, getVehicleUsageUnit(vehicle, m), true)}`}
                                   </p>
                                 )}
                               </div>
@@ -333,7 +354,7 @@ export function VehicleMaintenancePage() {
                                     <p className="text-xs text-blue-600 dark:text-blue-400 mt-1 flex items-center gap-1">
                                       <CheckCircle2 className="h-3 w-3" />
                                       Last: {lastCompletion.completedDate}
-                                      {lastCompletion.mileageAtCompletion && ` at ${Number(lastCompletion.mileageAtCompletion).toLocaleString()} mi`}
+                                      {lastCompletion.mileageAtCompletion && ` at ${formatUsageReading(lastCompletion.mileageAtCompletion, getVehicleUsageUnit(vehicle, m), true)}`}
                                     </p>
                                   )}
                                 </div>
@@ -398,7 +419,7 @@ export function VehicleMaintenancePage() {
                               {completion.mileageAtCompletion && (
                                 <span className="flex items-center gap-1">
                                   <Gauge className="h-3 w-3" />
-                                  {Number(completion.mileageAtCompletion).toLocaleString()} mi
+                                  {formatUsageReading(completion.mileageAtCompletion, getVehicleUsageUnit(vehicle, maint), true)}
                                 </span>
                               )}
                               {completion.parts && completion.parts.length > 0 && (

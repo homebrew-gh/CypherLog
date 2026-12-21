@@ -1,16 +1,14 @@
-import React, { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useEffect, useMemo, useRef, useState } from 'react';
 import { NostrEvent, NostrFilter, NPool, NRelay1 } from '@nostrify/nostrify';
 import { NostrContext } from '@nostrify/react';
 import type { NUser } from '@nostrify/react/login';
-import { useQueryClient } from '@tanstack/react-query';
 import { useAppContext } from '@/hooks/useAppContext';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
-import { useEncryptionSettings } from '@/contexts/EncryptionContext';
 import { isOwnedRelayReadKind } from '@/lib/privateRelayKinds';
 import { logger } from '@/lib/logger';
 import { DEFAULT_PUBLIC_READ_RELAY_URLS } from '@/lib/defaultAppRelays';
 
-/** Setter for private relay URLs; synced from UserPreferencesProvider when preferences load */
+/** Setter for private relay URLs; kept as a compatibility context for legacy callers */
 export const SetPrivateRelayUrlsContext = createContext<((urls: string[]) => void) | null>(null);
 
 /** NIP-42 auth kind for relay authentication */
@@ -46,20 +44,13 @@ interface NostrProviderProps {
   children: React.ReactNode;
 }
 
-const NostrProvider: React.FC<NostrProviderProps> = (props) => {
-  const { children } = props;
+const NostrProvider: React.FC<NostrProviderProps> = ({ children }) => {
   const { config } = useAppContext();
-  const { cachingRelay } = useEncryptionSettings();
-
-  const queryClient = useQueryClient();
   const [privateRelayUrls, setPrivateRelayUrls] = useState<string[]>([]);
 
-  // Ref for NIP-42 auth: updated by SignerRefUpdater (child of provider), read by auth callback
   const signerRef = useRef<NUser['signer'] | null>(null);
-  // Current user pubkey: used by reqRouter to route "owned data" reads to private relay (fast plaintext load)
   const currentUserPubkeyRef = useRef<string | null>(null);
 
-  // Full relay list with private relays first (preferred for reads)
   const mergedRelays = useMemo(() => {
     const privateSet = new Set(privateRelayUrls);
     const relays = config.relayMetadata.relays;
@@ -72,15 +63,14 @@ const NostrProvider: React.FC<NostrProviderProps> = (props) => {
     });
   }, [config.relayMetadata.relays, privateRelayUrls]);
 
-  // Refs so the pool always has the latest data
   const relayMetadataRef = useRef({ relays: mergedRelays });
-  const cachingRelayRef = useRef(cachingRelay);
   const privateRelayUrlsRef = useRef<string[]>([]);
 
   relayMetadataRef.current = { relays: mergedRelays };
   privateRelayUrlsRef.current = privateRelayUrls;
 
-  const createPool = useCallback(() => {
+  // Keep a single pool alive for NIP-46 bunker sign-in without unmounting the app on tab hide.
+  const poolInstance = useMemo(() => {
     logger.log('[NostrProvider] Initializing NPool');
     return new NPool({
       open(url: string) {
@@ -125,12 +115,8 @@ const NostrProvider: React.FC<NostrProviderProps> = (props) => {
         if (includePrivateForReads) {
           for (const url of privateReadRelays) routes.set(url, filters);
         }
-        let orderedPublic =
+        const orderedPublic =
           publicReadRelays.length > 0 ? [...publicReadRelays] : [...DEFAULT_PUBLIC_READ_RELAY_URLS];
-        const currentCachingRelay = cachingRelayRef.current;
-        if (currentCachingRelay && orderedPublic.includes(currentCachingRelay)) {
-          orderedPublic = [currentCachingRelay, ...orderedPublic.filter((url) => url !== currentCachingRelay)];
-        }
         for (const url of orderedPublic) {
           routes.set(url, filters);
         }
@@ -144,71 +130,11 @@ const NostrProvider: React.FC<NostrProviderProps> = (props) => {
     });
   }, []);
 
-  // Pool instance: null when page is hidden (connections closed), NPool when visible.
-  // Start with null; first effect will create pool when visible (avoids calling createPool before refs are set).
-  const [poolInstance, setPoolInstance] = useState<NPool | null>(null);
-
-  // Invalidate Nostr queries when merged relay list changes
   useEffect(() => {
-    queryClient.invalidateQueries({ queryKey: ['nostr'] });
-    queryClient.invalidateQueries({ queryKey: ['author'] });
-  }, [mergedRelays, queryClient]);
-
-  // Update caching relay ref when it changes
-  useEffect(() => {
-    cachingRelayRef.current = cachingRelay;
-    queryClient.invalidateQueries({ queryKey: ['nostr'] });
-    queryClient.invalidateQueries({ queryKey: ['author'] });
-  }, [cachingRelay, queryClient]);
-
-  // Create pool on mount when visible; when tab is hidden, close and set null; when visible again, create new pool.
-  // Reduces relay churn and rate limit pressure when CypherLog PWA is backgrounded on mobile.
-  useEffect(() => {
-    const handleVisibility = () => {
-      if (document.visibilityState === 'hidden') {
-        setPoolInstance((prev) => {
-          if (prev) {
-            logger.log('[NostrProvider] Page hidden, closing relay connections');
-            void prev.close();
-            return null;
-          }
-          return prev;
-        });
-      } else {
-        setPoolInstance((prev) => {
-          if (!prev) {
-            logger.log('[NostrProvider] Page visible, reconnecting relays');
-            queryClient.invalidateQueries({ queryKey: ['nostr'] });
-            queryClient.invalidateQueries({ queryKey: ['author'] });
-            return createPool();
-          }
-          return prev;
-        });
-      }
+    return () => {
+      void poolInstance.close();
     };
-
-    if (document.visibilityState === 'visible') {
-      setPoolInstance((prev) => {
-        if (prev) return prev;
-        queryClient.invalidateQueries({ queryKey: ['nostr'] });
-        queryClient.invalidateQueries({ queryKey: ['author'] });
-        return createPool();
-      });
-    }
-
-    document.addEventListener('visibilitychange', handleVisibility);
-    return () => document.removeEventListener('visibilitychange', handleVisibility);
-  }, [createPool, queryClient]);
-
-  if (poolInstance === null) {
-    return (
-      <SetPrivateRelayUrlsContext.Provider value={setPrivateRelayUrls}>
-        <div className="flex min-h-screen items-center justify-center bg-theme-gradient tool-pattern-bg" role="status" aria-live="polite">
-          <p className="text-muted-foreground text-sm">Reconnecting to relays…</p>
-        </div>
-      </SetPrivateRelayUrlsContext.Provider>
-    );
-  }
+  }, [poolInstance]);
 
   return (
     <SetPrivateRelayUrlsContext.Provider value={setPrivateRelayUrls}>

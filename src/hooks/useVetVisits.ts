@@ -79,12 +79,19 @@ export function useVetVisitActions() {
   const w = useRecordWriter('vet_visit');
   const qc = useQueryClient();
 
-  const createVetVisit = async (petId: string, data: VisitInput) => {
-    const r = await w.create({ pet_id: petId, ...fields(data) }, {
-      files: filesForSave(undefined, docs(data)),
-      links: withLinks(undefined, 'vet', 'company', [data.companyId]),
-    });
-    // The server moves the pet's last visit date.
+  const createVetVisit = async (petId: string, data: VisitInput, opts?: { updatePetWeight?: boolean }) => {
+    const r = await w.create(
+      {
+        pet_id: petId,
+        ...fields(data),
+        ...(opts?.updatePetWeight ? { update_pet_weight: true } : {}),
+      },
+      {
+        files: filesForSave(undefined, docs(data)),
+        links: withLinks(undefined, 'vet', 'company', [data.companyId]),
+      }
+    );
+    // The server moves the pet's last visit date (and weight when update_pet_weight is true).
     await qc.invalidateQueries({ queryKey: ['records', w.slug, 'pet'] });
     return r.id;
   };

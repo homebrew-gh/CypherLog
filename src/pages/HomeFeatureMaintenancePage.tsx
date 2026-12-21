@@ -19,7 +19,7 @@ import { Separator } from '@/components/ui/separator';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useServerSession } from '@/contexts/ServerSessionContext';
-import { useHomeFeatureMaintenance, calculateNextDueDate, formatDueDate, isOverdue, isDueSoon } from '@/hooks/useMaintenance';
+import { useHomeFeatureMaintenance, formatDueDate, resolveMaintenanceDueStatus } from '@/hooks/useMaintenance';
 import { useMaintenanceCompletions } from '@/hooks/useMaintenanceCompletions';
 import { MaintenanceDialog } from '@/components/MaintenanceDialog';
 import { MaintenanceDetailDialog } from '@/components/MaintenanceDetailDialog';
@@ -66,7 +66,7 @@ export function HomeFeatureMaintenancePage() {
     const scheduled = maintenance.filter(m => !m.isLogOnly && !m.isArchived);
     const logOnly = maintenance.filter(m => m.isLogOnly && !m.isArchived);
     
-    // Calculate due dates for scheduled maintenance
+    // Resolve due dates for scheduled maintenance
     // For home features without a purchase date, use today as the baseline or last completion
     const withDates = scheduled.map(m => {
       const mCompletions = allCompletions.filter(c => c.maintenanceId === m.id);
@@ -77,9 +77,11 @@ export function HomeFeatureMaintenancePage() {
         ? '' // Will use last completion date
         : new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
       
-      const nextDue = calculateNextDueDate(effectiveDate, m.frequency, m.frequencyUnit, lastCompletion?.completedDate);
-      const overdue = isOverdue(effectiveDate, m.frequency, m.frequencyUnit, lastCompletion?.completedDate);
-      const dueSoon = isDueSoon(effectiveDate, m.frequency, m.frequencyUnit, lastCompletion?.completedDate);
+      const { nextDue, overdue, dueSoon } = resolveMaintenanceDueStatus(
+        m,
+        effectiveDate,
+        lastCompletion?.completedDate
+      );
       
       return {
         maintenance: m,
@@ -446,6 +448,7 @@ export function HomeFeatureMaintenancePage() {
           setEditingMaintenance(undefined);
         }}
         maintenance={editingMaintenance}
+        preselectedHomeFeature={featureName}
         mode="appliance"
       />
 

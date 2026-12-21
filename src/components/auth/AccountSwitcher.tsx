@@ -17,9 +17,10 @@ import { EditProfileDialog } from './EditProfileDialog';
 
 interface AccountSwitcherProps {
   onAddAccountClick: () => void;
+  hideProfileEdit?: boolean;
 }
 
-export function AccountSwitcher({ onAddAccountClick }: AccountSwitcherProps) {
+export function AccountSwitcher({ onAddAccountClick, hideProfileEdit = false }: AccountSwitcherProps) {
   const { currentUser, otherUsers, setLogin, removeLogin } = useLoggedInAccounts();
   const [editProfileOpen, setEditProfileOpen] = useState(false);
 
@@ -62,13 +63,15 @@ export function AccountSwitcher({ onAddAccountClick }: AccountSwitcherProps) {
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onClick={() => setEditProfileOpen(true)}
-          className='flex items-center gap-2 cursor-pointer p-2 rounded-md'
-        >
-          <Pencil className='w-4 h-4' />
-          <span>Edit Profile</span>
-        </DropdownMenuItem>
+        {!hideProfileEdit && (
+          <DropdownMenuItem
+            onClick={() => setEditProfileOpen(true)}
+            className='flex items-center gap-2 cursor-pointer p-2 rounded-md'
+          >
+            <Pencil className='w-4 h-4' />
+            <span>Edit Profile</span>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem
           onClick={onAddAccountClick}
           className='flex items-center gap-2 cursor-pointer p-2 rounded-md'
@@ -85,10 +88,12 @@ export function AccountSwitcher({ onAddAccountClick }: AccountSwitcherProps) {
         </DropdownMenuItem>
       </DropdownMenuContent>
 
-      <EditProfileDialog
-        isOpen={editProfileOpen}
-        onClose={() => setEditProfileOpen(false)}
-      />
+      {!hideProfileEdit && (
+        <EditProfileDialog
+          isOpen={editProfileOpen}
+          onClose={() => setEditProfileOpen(false)}
+        />
+      )}
     </DropdownMenu>
   );
 }

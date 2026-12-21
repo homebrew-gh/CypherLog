@@ -108,6 +108,7 @@ export interface MaintenanceSchedule {
   mileageInterval?: number; // e.g., every 5000 miles or 100 hours
   intervalType?: IntervalType; // 'miles' or 'hours' - defaults to 'miles' for backwards compatibility
   isLogOnly?: boolean; // If true, this is log-only tracking without a recurring schedule
+  nextDueDate?: string; // Server-computed YYYY-MM-DD next due date when available
   isArchived?: boolean; // Whether this maintenance is archived
   pubkey: string;
   createdAt: number;

@@ -87,24 +87,6 @@ export function DonateSection() {
   const [qrCodeUrl, setQrCodeUrl] = useState<string>('');
   const [copied, setCopied] = useState(false);
 
-  // Fetch BTC price on mount and every 5 minutes
-  useEffect(() => {
-    // Fetch immediately
-    fetchBtcPrice().then(price => {
-      setBtcPrice(price);
-    });
-
-    // Set up interval to fetch every 5 minutes
-    const interval = setInterval(() => {
-      fetchBtcPrice().then(price => {
-        setBtcPrice(price);
-      });
-    }, 5 * 60 * 1000); // 5 minutes in milliseconds
-
-    // Cleanup interval on unmount
-    return () => clearInterval(interval);
-  }, []);
-
   // Update sats amount when USD or BTC price changes
   useEffect(() => {
     const usd = parseFloat(usdAmount) || 0;
@@ -134,7 +116,8 @@ export function DonateSection() {
   }, [invoice]);
 
   const handleDonate = async () => {
-    if (satsAmount < 1) {
+    const usd = parseFloat(usdAmount) || 0;
+    if (usd <= 0) {
       toast({
         title: 'Invalid amount',
         description: 'Please enter a valid donation amount.',
@@ -147,7 +130,20 @@ export function DonateSection() {
     setDialogOpen(true);
 
     try {
-      const inv = await fetchLightningInvoice(LIGHTNING_ADDRESS, satsAmount);
+      const freshPrice = await fetchBtcPrice();
+      setBtcPrice(freshPrice);
+      const freshSats = usdToSats(usd, freshPrice);
+      setSatsAmount(freshSats);
+      if (freshSats < 1) {
+        toast({
+          title: 'Invalid amount',
+          description: 'Please enter a valid donation amount.',
+          variant: 'destructive',
+        });
+        setDialogOpen(false);
+        return;
+      }
+      const inv = await fetchLightningInvoice(LIGHTNING_ADDRESS, freshSats);
       if (inv) {
         setInvoice(inv);
       } else {

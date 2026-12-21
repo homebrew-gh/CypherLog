@@ -38,6 +38,8 @@ import {
   Plus,
   ClipboardList,
   Trash2,
+  Archive,
+  ArchiveRestore,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -45,20 +47,23 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { BlossomDocumentLink } from '@/components/BlossomMedia';
 import { useServerSession } from '@/contexts/ServerSessionContext';
-import { useAppliances, useApplianceById } from '@/hooks/useAppliances';
-import { useVehicles, useVehicleById } from '@/hooks/useVehicles';
-import { useMaintenance, useMaintenanceByAppliance, useMaintenanceByVehicle, useMaintenanceByCompanyId, calculateNextDueDate, formatDueDate, isOverdue, isDueSoon } from '@/hooks/useMaintenance';
+import { useAppliances, useApplianceById, useApplianceActions } from '@/hooks/useAppliances';
+import { useVehicles, useVehicleById, useVehicleActions } from '@/hooks/useVehicles';
+import { useMaintenance, useMaintenanceByAppliance, useMaintenanceByVehicle, useMaintenanceByCompanyId, formatDueDate, resolveMaintenanceDueStatus, formatUsageReading, getVehicleUsageUnit } from '@/hooks/useMaintenance';
 import { useMaintenanceCompletions } from '@/hooks/useMaintenanceCompletions';
 import { useWarranties, useWarrantiesByApplianceId, useWarrantiesByVehicleId, useWarrantiesByCompanyId, formatWarrantyTimeRemaining, isWarrantyExpired, isWarrantyExpiringSoon } from '@/hooks/useWarranties';
-import { useCompanyById, useCompanies } from '@/hooks/useCompanies';
+import { useCompanyById, useCompanies, useCompanyActions } from '@/hooks/useCompanies';
 import { useCompanyWorkLogsByCompanyId, useCompanyWorkLogActions } from '@/hooks/useCompanyWorkLogs';
 import { useVetVisitsByCompanyId } from '@/hooks/useVetVisits';
 import { usePets } from '@/hooks/usePets';
 import { useCurrency } from '@/hooks/useCurrency';
+import { toast } from '@/hooks/useToast';
 import { FUEL_TYPES, type MaintenanceSchedule, type Warranty, type Company, type CompanyWorkLog, type VetVisit } from '@/lib/types';
 import { CompanyWorkLogDialog } from '@/components/CompanyWorkLogDialog';
+import { CompanyDialog } from '@/components/CompanyDialog';
 import { ApplianceDialog } from '@/components/ApplianceDialog';
 import { VehicleDialog } from '@/components/VehicleDialog';
+import { ArchiveConfirmDialog } from '@/components/ArchiveConfirmDialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import NotFound from './NotFound';
 
@@ -92,10 +97,12 @@ function MaintenanceSection({
   maintenance, 
   startDate,
   companies,
+  usageUnit,
 }: { 
   maintenance: MaintenanceSchedule[];
   startDate: string;
   companies: Company[];
+  usageUnit?: 'miles' | 'hours';
 }) {
   const { data: completions = [] } = useMaintenanceCompletions();
 
@@ -104,14 +111,12 @@ function MaintenanceSection({
       {maintenance.map((schedule) => {
         const scheduleCompletions = completions.filter(c => c.maintenanceId === schedule.id);
         const lastCompletion = scheduleCompletions[0];
-        const nextDue = calculateNextDueDate(
+        const { nextDue, overdue, dueSoon } = resolveMaintenanceDueStatus(
+          schedule,
           startDate,
-          schedule.frequency,
-          schedule.frequencyUnit,
           lastCompletion?.completedDate
         );
-        const overdue = isOverdue(startDate, schedule.frequency, schedule.frequencyUnit, lastCompletion?.completedDate);
-        const dueSoon = isDueSoon(startDate, schedule.frequency, schedule.frequencyUnit, lastCompletion?.completedDate);
+        const unit = schedule.intervalType || usageUnit || 'miles';
         
         const company = schedule.companyId ? companies.find(c => c.id === schedule.companyId) : undefined;
 
@@ -139,12 +144,18 @@ function MaintenanceSection({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-muted-foreground">
                     <div className="flex items-center gap-2">
                       <Clock className="h-4 w-4" />
-                      <span>Every {schedule.frequency} {schedule.frequencyUnit}</span>
+                      <span>
+                        {schedule.isLogOnly || !schedule.frequency || !schedule.frequencyUnit
+                          ? 'Log only'
+                          : `Every ${schedule.frequency} ${schedule.frequencyUnit}`}
+                      </span>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Calendar className="h-4 w-4" />
-                      <span>Next due: {formatDueDate(nextDue)}</span>
-                    </div>
+                    {!schedule.isLogOnly && (
+                      <div className="flex items-center gap-2">
+                        <Calendar className="h-4 w-4" />
+                        <span>Next due: {formatDueDate(nextDue)}</span>
+                      </div>
+                    )}
                     {schedule.partNumber && (
                       <div className="flex items-center gap-2">
                         <Hash className="h-4 w-4" />
@@ -171,7 +182,7 @@ function MaintenanceSection({
                         <CheckCircle2 className="h-4 w-4" />
                         <span>Last completed: {lastCompletion.completedDate}</span>
                         {lastCompletion.mileageAtCompletion && (
-                          <span className="text-muted-foreground">at {lastCompletion.mileageAtCompletion} miles</span>
+                          <span className="text-muted-foreground">at {formatUsageReading(lastCompletion.mileageAtCompletion, unit)}</span>
                         )}
                       </div>
                       {lastCompletion.notes && (
@@ -367,7 +378,12 @@ function CompanySection({ companyIds, companies }: { companyIds: string[]; compa
 function ApplianceDetailContent({ id }: { id: string }) {
   const navigate = useNavigate();
   const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [archiveDialogOpen, setArchiveDialogOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [isRestoring, setIsRestoring] = useState(false);
   const { isLoading: isAppliancesLoading } = useAppliances();
+  const { archiveAppliance, deleteAppliance } = useApplianceActions();
   const appliance = useApplianceById(id);
   const maintenance = useMaintenanceByAppliance(id);
   const warranties = useWarrantiesByApplianceId(id);
@@ -396,43 +412,134 @@ function ApplianceDetailContent({ id }: { id: string }) {
 
   const startDate = getStartDateForMaintenance(appliance.purchaseDate);
 
+  const handleRestore = async () => {
+    setIsRestoring(true);
+    try {
+      await archiveAppliance(appliance.id, false);
+      toast({
+        title: 'Appliance restored',
+        description: `"${appliance.model}" has been restored.`,
+      });
+    } catch {
+      toast({
+        title: 'Error',
+        description: 'Failed to restore appliance. Please try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsRestoring(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    setIsDeleting(true);
+    try {
+      await deleteAppliance(appliance.id);
+      toast({
+        title: 'Appliance deleted',
+        description: `"${appliance.model}" has been deleted.`,
+      });
+      navigate('/?tab=appliances');
+    } catch {
+      toast({
+        title: 'Error',
+        description: 'Failed to delete appliance. Please try again.',
+        variant: 'destructive',
+      });
+      setIsDeleting(false);
+      setDeleteDialogOpen(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-theme-gradient tool-pattern-bg">
       {/* Header */}
       <header className="sticky top-0 z-50 bg-card/80 backdrop-blur-md border-b border-border">
         <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 flex-wrap">
             <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
               <ArrowLeft className="h-5 w-5" />
             </Button>
-            <div className="flex-1">
+            <div className="flex-1 min-w-0">
               <div className="flex items-center gap-3">
                 <div className="p-2 rounded-lg bg-primary/10">
                   <Package className="h-6 w-6 text-primary" />
                 </div>
-                <div>
-                  <h1 className="text-xl font-bold">{appliance.model}</h1>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h1 className="text-xl font-bold truncate">{appliance.model}</h1>
+                    {appliance.isArchived && (
+                      <Badge variant="secondary">Archived</Badge>
+                    )}
+                  </div>
                   {appliance.manufacturer && (
                     <p className="text-sm text-muted-foreground">{appliance.manufacturer}</p>
                   )}
                 </div>
               </div>
             </div>
-            <Button variant="outline" onClick={() => setEditDialogOpen(true)}>
-              <Edit className="h-4 w-4 mr-2" />
-              Edit
-            </Button>
+            <div className="flex items-center gap-2 flex-wrap">
+              <Button variant="outline" size="sm" onClick={() => setEditDialogOpen(true)}>
+                <Edit className="h-4 w-4 sm:mr-2" />
+                <span className="hidden sm:inline">Edit</span>
+              </Button>
+              {appliance.isArchived ? (
+                <Button variant="outline" size="sm" onClick={handleRestore} disabled={isRestoring}>
+                  <ArchiveRestore className="h-4 w-4 sm:mr-2" />
+                  <span className="hidden sm:inline">{isRestoring ? 'Restoring...' : 'Restore'}</span>
+                </Button>
+              ) : (
+                <Button variant="outline" size="sm" onClick={() => setArchiveDialogOpen(true)}>
+                  <Archive className="h-4 w-4 sm:mr-2" />
+                  <span className="hidden sm:inline">Archive</span>
+                </Button>
+              )}
+              <Button variant="destructive" size="sm" onClick={() => setDeleteDialogOpen(true)}>
+                <Trash2 className="h-4 w-4 sm:mr-2" />
+                <span className="hidden sm:inline">Delete</span>
+              </Button>
+            </div>
           </div>
         </div>
       </header>
 
-      {appliance && (
-        <ApplianceDialog
-          isOpen={editDialogOpen}
-          onClose={() => setEditDialogOpen(false)}
-          appliance={appliance}
-        />
-      )}
+      <ApplianceDialog
+        isOpen={editDialogOpen}
+        onClose={() => setEditDialogOpen(false)}
+        appliance={appliance}
+      />
+
+      <ArchiveConfirmDialog
+        isOpen={archiveDialogOpen}
+        onClose={() => setArchiveDialogOpen(false)}
+        assetType="appliance"
+        asset={appliance}
+        onConfirm={async () => {
+          await archiveAppliance(appliance.id, true);
+          navigate('/?tab=appliances');
+        }}
+      />
+
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Appliance?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete "{appliance.model}". This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              disabled={isDeleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {isDeleting ? 'Deleting...' : 'Delete'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Main Content */}
       <main className="container mx-auto px-4 py-8 space-y-8">
@@ -586,7 +693,12 @@ function ApplianceDetailContent({ id }: { id: string }) {
 function VehicleDetailContent({ id }: { id: string }) {
   const navigate = useNavigate();
   const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [archiveDialogOpen, setArchiveDialogOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [isRestoring, setIsRestoring] = useState(false);
   const { isLoading: isVehiclesLoading } = useVehicles();
+  const { archiveVehicle, deleteVehicle } = useVehicleActions();
   const vehicle = useVehicleById(id);
   const maintenance = useMaintenanceByVehicle(id);
   const warranties = useWarrantiesByVehicleId(id);
@@ -615,24 +727,66 @@ function VehicleDetailContent({ id }: { id: string }) {
   const VehicleIcon = getVehicleIcon(vehicle.vehicleType);
   const startDate = getStartDateForMaintenance(vehicle.purchaseDate);
 
+  const handleRestore = async () => {
+    setIsRestoring(true);
+    try {
+      await archiveVehicle(vehicle.id, false);
+      toast({
+        title: 'Vehicle restored',
+        description: `"${vehicle.name}" has been restored.`,
+      });
+    } catch {
+      toast({
+        title: 'Error',
+        description: 'Failed to restore vehicle. Please try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsRestoring(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    setIsDeleting(true);
+    try {
+      await deleteVehicle(vehicle.id);
+      toast({
+        title: 'Vehicle deleted',
+        description: `"${vehicle.name}" has been deleted.`,
+      });
+      navigate('/?tab=vehicles');
+    } catch {
+      toast({
+        title: 'Error',
+        description: 'Failed to delete vehicle. Please try again.',
+        variant: 'destructive',
+      });
+      setIsDeleting(false);
+      setDeleteDialogOpen(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-theme-gradient tool-pattern-bg">
       {/* Header */}
       <header className="sticky top-0 z-50 bg-card/80 backdrop-blur-md border-b border-border">
         <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 flex-wrap">
             <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
               <ArrowLeft className="h-5 w-5" />
             </Button>
-            <div className="flex-1">
+            <div className="flex-1 min-w-0">
               <div className="flex items-center gap-3">
                 <div className="p-2 rounded-lg bg-primary/10">
                   <VehicleIcon className="h-6 w-6 text-primary" />
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h1 className="text-xl font-bold">{vehicle.name}</h1>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h1 className="text-xl font-bold truncate">{vehicle.name}</h1>
                     <Badge variant="secondary">{vehicle.vehicleType}</Badge>
+                    {vehicle.isArchived && (
+                      <Badge variant="outline">Archived</Badge>
+                    )}
                   </div>
                   {(vehicle.make || vehicle.model || vehicle.year) && (
                     <p className="text-sm text-muted-foreground">
@@ -642,21 +796,68 @@ function VehicleDetailContent({ id }: { id: string }) {
                 </div>
               </div>
             </div>
-            <Button variant="outline" onClick={() => setEditDialogOpen(true)}>
-              <Edit className="h-4 w-4 mr-2" />
-              Edit
-            </Button>
+            <div className="flex items-center gap-2 flex-wrap">
+              <Button variant="outline" size="sm" onClick={() => setEditDialogOpen(true)}>
+                <Edit className="h-4 w-4 sm:mr-2" />
+                <span className="hidden sm:inline">Edit</span>
+              </Button>
+              {vehicle.isArchived ? (
+                <Button variant="outline" size="sm" onClick={handleRestore} disabled={isRestoring}>
+                  <ArchiveRestore className="h-4 w-4 sm:mr-2" />
+                  <span className="hidden sm:inline">{isRestoring ? 'Restoring...' : 'Restore'}</span>
+                </Button>
+              ) : (
+                <Button variant="outline" size="sm" onClick={() => setArchiveDialogOpen(true)}>
+                  <Archive className="h-4 w-4 sm:mr-2" />
+                  <span className="hidden sm:inline">Archive</span>
+                </Button>
+              )}
+              <Button variant="destructive" size="sm" onClick={() => setDeleteDialogOpen(true)}>
+                <Trash2 className="h-4 w-4 sm:mr-2" />
+                <span className="hidden sm:inline">Delete</span>
+              </Button>
+            </div>
           </div>
         </div>
       </header>
 
-      {vehicle && (
-        <VehicleDialog
-          isOpen={editDialogOpen}
-          onClose={() => setEditDialogOpen(false)}
-          vehicle={vehicle}
-        />
-      )}
+      <VehicleDialog
+        isOpen={editDialogOpen}
+        onClose={() => setEditDialogOpen(false)}
+        vehicle={vehicle}
+      />
+
+      <ArchiveConfirmDialog
+        isOpen={archiveDialogOpen}
+        onClose={() => setArchiveDialogOpen(false)}
+        assetType="vehicle"
+        asset={vehicle}
+        onConfirm={async () => {
+          await archiveVehicle(vehicle.id, true);
+          navigate('/?tab=vehicles');
+        }}
+      />
+
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Vehicle?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete "{vehicle.name}". This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              disabled={isDeleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {isDeleting ? 'Deleting...' : 'Delete'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Main Content */}
       <main className="container mx-auto px-4 py-8 space-y-8">
@@ -883,7 +1084,12 @@ function VehicleDetailContent({ id }: { id: string }) {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <MaintenanceSection maintenance={maintenance} startDate={startDate} companies={companies} />
+                <MaintenanceSection
+                  maintenance={maintenance}
+                  startDate={startDate}
+                  companies={companies}
+                  usageUnit={getVehicleUsageUnit(vehicle)}
+                />
               </CardContent>
             </Card>
           </section>
@@ -1131,6 +1337,7 @@ function getWorkHistoryItems(
 function CompanyDetailContent({ id }: { id: string }) {
   const navigate = useNavigate();
   const { data: companies = [], isLoading: isCompaniesLoading } = useCompanies();
+  const { deleteCompany } = useCompanyActions();
   const company = useCompanyById(id);
   const maintenance = useMaintenanceByCompanyId(id);
   const warranties = useWarrantiesByCompanyId(id);
@@ -1145,6 +1352,9 @@ function CompanyDetailContent({ id }: { id: string }) {
   const petIdToName = new Map(allPets.map((p) => [p.id, p.name]));
   const workHistoryItems = getWorkHistoryItems(workLogs, vetVisitsForCompany, petIdToName);
 
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [workLogDialogOpen, setWorkLogDialogOpen] = useState(false);
   const [editingWorkLog, setEditingWorkLog] = useState<CompanyWorkLog | null>(null);
   const [deletingWorkLogId, setDeletingWorkLogId] = useState<string | null>(null);
@@ -1173,23 +1383,43 @@ function CompanyDetailContent({ id }: { id: string }) {
 
   const startDate = new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
 
+  const handleDeleteCompany = async () => {
+    setIsDeleting(true);
+    try {
+      await deleteCompany(company.id);
+      toast({
+        title: 'Company deleted',
+        description: `"${company.name}" has been deleted.`,
+      });
+      navigate('/?tab=companies');
+    } catch {
+      toast({
+        title: 'Error',
+        description: 'Failed to delete company. Please try again.',
+        variant: 'destructive',
+      });
+      setIsDeleting(false);
+      setDeleteDialogOpen(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-theme-gradient tool-pattern-bg">
       {/* Header */}
       <header className="sticky top-0 z-50 bg-card/80 backdrop-blur-md border-b border-border">
         <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 flex-wrap">
             <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
               <ArrowLeft className="h-5 w-5" />
             </Button>
-            <div className="flex-1">
+            <div className="flex-1 min-w-0">
               <div className="flex items-center gap-3">
                 <div className="p-2 rounded-lg bg-primary/10">
                   <Users className="h-6 w-6 text-primary" />
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h1 className="text-xl font-bold">{company.name}</h1>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h1 className="text-xl font-bold truncate">{company.name}</h1>
                     {company.rating && (
                       <div className="flex items-center gap-0.5">
                         {[1, 2, 3, 4, 5].map((star) => (
@@ -1211,7 +1441,7 @@ function CompanyDetailContent({ id }: { id: string }) {
                 </div>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <Button
                 size="sm"
                 onClick={() => {
@@ -1219,19 +1449,48 @@ function CompanyDetailContent({ id }: { id: string }) {
                   setWorkLogDialogOpen(true);
                 }}
               >
-                <Plus className="h-4 w-4 mr-2" />
+                <Plus className="h-4 w-4 sm:mr-2" />
                 <span className="hidden sm:inline">Log Work</span>
               </Button>
-              <Button variant="outline" asChild>
-                <Link to="/?tab=companies">
-                  <Edit className="h-4 w-4 mr-2" />
-                  Edit
-                </Link>
+              <Button variant="outline" size="sm" onClick={() => setEditDialogOpen(true)}>
+                <Edit className="h-4 w-4 sm:mr-2" />
+                <span className="hidden sm:inline">Edit</span>
+              </Button>
+              <Button variant="destructive" size="sm" onClick={() => setDeleteDialogOpen(true)}>
+                <Trash2 className="h-4 w-4 sm:mr-2" />
+                <span className="hidden sm:inline">Delete</span>
               </Button>
             </div>
           </div>
         </div>
       </header>
+
+      <CompanyDialog
+        isOpen={editDialogOpen}
+        onClose={() => setEditDialogOpen(false)}
+        company={company}
+      />
+
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Company?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete "{company.name}". This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteCompany}
+              disabled={isDeleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {isDeleting ? 'Deleting...' : 'Delete'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Main Content */}
       <main className="container mx-auto px-4 py-8 space-y-8">

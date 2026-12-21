@@ -916,3 +916,47 @@ body.offline {
     -webkit-touch-callout: none;
   }
 }
+
+/* Print styles: crisp black-on-white output regardless of active color/dark theme */
+@media print {
+  :root,
+  .dark,
+  [class*="theme-"] {
+    --background: 0 0% 100%;
+    --foreground: 0 0% 0%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 0%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 0%;
+    --primary: 0 0% 10%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 0 0% 96%;
+    --secondary-foreground: 0 0% 10%;
+    --muted: 0 0% 96%;
+    --muted-foreground: 0 0% 35%;
+    --accent: 0 0% 96%;
+    --accent-foreground: 0 0% 10%;
+    --border: 0 0% 75%;
+    --input: 0 0% 75%;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .bg-theme-gradient,
+  .bg-theme-gradient-card,
+  .tool-pattern-bg {
+    background: #ffffff !important;
+    background-image: none !important;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

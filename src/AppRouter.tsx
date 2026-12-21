@@ -13,6 +13,7 @@ import { HomeFeatureMaintenancePage } from "./pages/HomeFeatureMaintenancePage";
 import { ProjectPage } from "./pages/ProjectPage";
 import { PetDetailPage } from "./pages/PetDetailPage";
 import { HouseholdSettingsPage } from "./pages/HouseholdSettingsPage";
+import { QuickReferencePage } from "./pages/QuickReferencePage";
 import NotFound from "./pages/NotFound";
 import { AcceptInvitePage, ResetPasswordPage } from "./components/server/ServerGate";
 
@@ -33,6 +34,7 @@ export function AppRouter() {
         <Route path="/project/:projectId" element={<ProjectPage />} />
         <Route path="/pet/:petId" element={<PetDetailPage />} />
         <Route path="/household" element={<HouseholdSettingsPage />} />
+        <Route path="/quick-reference" element={<QuickReferencePage />} />
         <Route path="/invite" element={<AcceptInvitePage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

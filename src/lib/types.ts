@@ -377,6 +377,7 @@ export interface WarrantyDocument {
 export interface Property {
   id: string; // d-tag; use "default" for single-property mode
   name: string; // Display name, e.g. "123 Main St" or "Primary Home"
+  address?: string;
   yearBuilt?: number;
   squareFootage?: string;
   roofType?: string;
@@ -388,6 +389,15 @@ export interface Property {
   bathrooms?: number;
   waterSource?: 'well' | 'municipal' | 'other';
   sewerType?: 'septic' | 'municipal' | 'other';
+  // Home essentials & sitter info (stored in server extensions_json)
+  waterShutoff?: string;
+  gasShutoff?: string;
+  breakerPanel?: string;
+  wifiNetwork?: string;
+  wifiPassword?: string;
+  trashSchedule?: string;
+  entryNotes?: string;
+  emergencyContacts?: string;
   notes?: string;
   pubkey: string;
   createdAt: number;

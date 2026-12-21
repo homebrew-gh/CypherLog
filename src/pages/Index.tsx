@@ -21,10 +21,17 @@ import { CurrencySettingsDialog } from '@/components/CurrencySettingsDialog';
 import { WeightSettingsDialog } from '@/components/WeightSettingsDialog';
 import { TabNavigation } from '@/components/TabNavigation';
 import { AddTabDialog } from '@/components/AddTabDialog';
-import { GlobalSearchDialog } from '@/components/GlobalSearchDialog';
+import { GlobalSearchDialog, type QuickAddAction } from '@/components/GlobalSearchDialog';
 import { SearchButton } from '@/components/SearchButton';
 import { MaintenanceDetailDialog } from '@/components/MaintenanceDetailDialog';
 import { MaintenanceDialog } from '@/components/MaintenanceDialog';
+import { ApplianceDialog } from '@/components/ApplianceDialog';
+import { VehicleDialog } from '@/components/VehicleDialog';
+import { LogHomeMaintenanceDialog } from '@/components/LogHomeMaintenanceDialog';
+import { CompanyDialog } from '@/components/CompanyDialog';
+import { WarrantyDialog } from '@/components/WarrantyDialog';
+import { PetDialog } from '@/components/PetDialog';
+import { ProjectDialog } from '@/components/ProjectDialog';
 import type { MaintenanceSchedule } from '@/lib/types';
 import {
   HomeTab,
@@ -82,6 +89,7 @@ const Index = () => {
   
   // Global search state
   const [searchOpen, setSearchOpen] = useState(false);
+  const [quickAddAction, setQuickAddAction] = useState<QuickAddAction | null>(null);
   const [viewingMaintenance, setViewingMaintenance] = useState<MaintenanceSchedule | undefined>();
   const [editingMaintenance, setEditingMaintenance] = useState<MaintenanceSchedule | undefined>();
   
@@ -319,11 +327,40 @@ const Index = () => {
       />
 
       {/* Global Search */}
-      <GlobalSearchDialog
-        open={searchOpen}
-        onOpenChange={setSearchOpen}
-        onSelectMaintenance={setViewingMaintenance}
-      />
+      {ready && (
+        <GlobalSearchDialog
+          open={searchOpen}
+          onOpenChange={setSearchOpen}
+          onSelectMaintenance={setViewingMaintenance}
+          onQuickAdd={setQuickAddAction}
+        />
+      )}
+
+      {/* Quick-add dialogs triggered from command palette */}
+      {quickAddAction === 'appliance' && (
+        <ApplianceDialog isOpen onClose={() => setQuickAddAction(null)} />
+      )}
+      {quickAddAction === 'vehicle' && (
+        <VehicleDialog isOpen onClose={() => setQuickAddAction(null)} />
+      )}
+      {quickAddAction === 'maintenance' && (
+        <MaintenanceDialog isOpen onClose={() => setQuickAddAction(null)} mode="appliance" />
+      )}
+      {quickAddAction === 'log-home-maintenance' && (
+        <LogHomeMaintenanceDialog isOpen onClose={() => setQuickAddAction(null)} />
+      )}
+      {quickAddAction === 'company' && (
+        <CompanyDialog isOpen onClose={() => setQuickAddAction(null)} />
+      )}
+      {quickAddAction === 'warranty' && (
+        <WarrantyDialog isOpen onClose={() => setQuickAddAction(null)} />
+      )}
+      {quickAddAction === 'pet' && (
+        <PetDialog isOpen onClose={() => setQuickAddAction(null)} />
+      )}
+      {quickAddAction === 'project' && (
+        <ProjectDialog isOpen onClose={() => setQuickAddAction(null)} />
+      )}
 
       {/* Detail dialogs opened from search */}
       {viewingMaintenance && (

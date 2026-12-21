@@ -10,9 +10,11 @@ import type { Property } from '@/lib/types';
 type PropertyData = Omit<Property, 'id' | 'pubkey' | 'createdAt'>;
 
 export function toProperty(r: ServerRecord): Property {
+  const ext = (r.extensions && typeof r.extensions === 'object' ? r.extensions : {}) as Record<string, unknown>;
   return {
     id: r.id,
     name: String(r.name ?? ''),
+    address: str(r.address),
     yearBuilt: num(r.year_built),
     squareFootage: str(r.square_footage),
     roofType: str(r.roof_type),
@@ -24,6 +26,14 @@ export function toProperty(r: ServerRecord): Property {
     bathrooms: num(r.bathrooms),
     waterSource: str(r.water_source) as Property['waterSource'],
     sewerType: str(r.sewer_type) as Property['sewerType'],
+    waterShutoff: str(r.water_shutoff ?? ext.water_shutoff),
+    gasShutoff: str(r.gas_shutoff ?? ext.gas_shutoff),
+    breakerPanel: str(r.breaker_panel ?? ext.breaker_panel),
+    wifiNetwork: str(r.wifi_network ?? ext.wifi_network),
+    wifiPassword: str(r.wifi_password ?? ext.wifi_password),
+    trashSchedule: str(r.trash_schedule ?? ext.trash_schedule),
+    entryNotes: str(r.entry_notes ?? ext.entry_notes),
+    emergencyContacts: str(r.emergency_contacts ?? ext.emergency_contacts),
     notes: str(r.notes),
     pubkey: r.owner_user_id,
     createdAt: createdAt(r.created_utc),
@@ -33,6 +43,7 @@ export function toProperty(r: ServerRecord): Property {
 function fields(d: PropertyData): Record<string, unknown> {
   return {
     name: d.name.trim(),
+    address: textOrNull(d.address),
     year_built: d.yearBuilt ?? null,
     square_footage: textOrNull(d.squareFootage),
     roof_type: textOrNull(d.roofType),
@@ -44,6 +55,14 @@ function fields(d: PropertyData): Record<string, unknown> {
     bathrooms: d.bathrooms ?? null,
     water_source: d.waterSource ?? null,
     sewer_type: d.sewerType ?? null,
+    water_shutoff: textOrNull(d.waterShutoff),
+    gas_shutoff: textOrNull(d.gasShutoff),
+    breaker_panel: textOrNull(d.breakerPanel),
+    wifi_network: textOrNull(d.wifiNetwork),
+    wifi_password: textOrNull(d.wifiPassword),
+    trash_schedule: textOrNull(d.trashSchedule),
+    entry_notes: textOrNull(d.entryNotes),
+    emergency_contacts: textOrNull(d.emergencyContacts),
     notes: textOrNull(d.notes),
   };
 }

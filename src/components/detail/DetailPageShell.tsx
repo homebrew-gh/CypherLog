@@ -61,8 +61,8 @@ export function DetailPageShell({
   const handleBack = useSafeBack(backTo);
 
   return (
-    <div className="min-h-screen bg-theme-gradient tool-pattern-bg">
-      <header className="sticky top-0 z-50 bg-card/80 backdrop-blur-md border-b border-border">
+    <div className="min-h-screen bg-theme-gradient tool-pattern-bg print:bg-none print:bg-white">
+      <header className="sticky top-0 z-50 bg-card/80 backdrop-blur-md border-b border-border print:hidden">
         <div className={cn('container mx-auto px-4 py-3 sm:py-4', maxWidthClass)}>
           <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
             <Button
@@ -101,7 +101,7 @@ export function DetailPageShell({
         </div>
       </header>
 
-      <main className={cn('container mx-auto px-4 py-6 sm:py-8 space-y-6', maxWidthClass)}>
+      <main className={cn('container mx-auto px-4 py-6 sm:py-8 space-y-6 print:p-0 print:max-w-none', maxWidthClass)}>
         <OfflineBanner />
         {children}
       </main>

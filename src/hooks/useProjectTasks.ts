@@ -36,6 +36,12 @@ export function useProjectTasks(projectId?: string) {
   return { ...q, data };
 }
 
+export function useAllProjectTasks() {
+  const q = useServerRecords('task');
+  const data = useMemo(() => q.data?.map(toTask), [q.data]);
+  return { ...q, data };
+}
+
 const today = () => {
   const d = new Date();
   return `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}/${d.getFullYear()}`;

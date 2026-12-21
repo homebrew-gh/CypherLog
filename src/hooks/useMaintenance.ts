@@ -13,7 +13,7 @@ import { useCustomHomeFeatures } from './useCustomHomeFeatures';
 import type { RecordLink, ServerRecord } from '@/lib/api/records';
 import { createdAt, num, str, toServerMoney } from '@/lib/api/convert';
 import { logger } from '@/lib/logger';
-import type { MaintenanceSchedule, MaintenancePart } from '@/lib/types';
+import type { MaintenanceSchedule, MaintenancePart, MaintenanceCompletion, Vehicle } from '@/lib/types';
 
 type MaintenanceInput = Omit<MaintenanceSchedule, 'id' | 'pubkey' | 'createdAt'>;
 
@@ -381,4 +381,224 @@ export function isDueSoon(
   const today = startOfToday();
   const sevenDaysFromToday = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 7);
   return dueDay <= sevenDaysFromToday && dueDay >= today;
+}
+
+const MS_PER_DAY = 86_400_000;
+
+/** Today's local date formatted as zero-padded MM/DD/YYYY. */
+export function getTodayFormatted(): string {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${month}/${day}/${now.getFullYear()}`;
+}
+
+/** Parse either YYYY-MM-DD or MM/DD/YYYY to a local midnight Date. */
+export function parseFlexDate(dateStr: string | undefined): Date | null {
+  if (!dateStr) return null;
+  const parsed = parseIsoDateString(dateStr) ?? parseDateString(dateStr);
+  if (!parsed) return null;
+  return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+}
+
+/** Whole-day calendar difference from local start-of-today (DST-safe). */
+export function daysFromToday(date: Date): number {
+  const target = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const today = startOfToday();
+  return Math.round((target.getTime() - today.getTime()) / MS_PER_DAY);
+}
+
+/** Strip commas/whitespace from a reading string and return a finite non-negative number. */
+export function parseUsageReading(value: string | number | undefined | null): number | null {
+  if (value === undefined || value === null || value === '') return null;
+  const cleaned = typeof value === 'number' ? value : Number(String(value).replace(/,/g, '').trim());
+  if (!Number.isFinite(cleaned) || cleaned < 0) return null;
+  return cleaned;
+}
+
+/** Return the active usage value, unit, and corresponding Vehicle field for a schedule. */
+export function getVehicleCurrentUsage(
+  vehicle?: Pick<Vehicle, 'vehicleType' | 'mileage' | 'engineHours' | 'hobbsTime'>,
+  maint?: Pick<MaintenanceSchedule, 'intervalType'>
+): { value: number | null; unit: 'miles' | 'hours'; field: 'mileage' | 'engineHours' | 'hobbsTime' } {
+  const unit = getVehicleUsageUnit(vehicle, maint);
+  if (unit === 'hours') {
+    const field: 'engineHours' | 'hobbsTime' =
+      vehicle?.vehicleType === 'Plane' || (!!vehicle?.hobbsTime && !vehicle?.engineHours)
+        ? 'hobbsTime'
+        : 'engineHours';
+    const raw = vehicle?.[field] ?? vehicle?.engineHours ?? vehicle?.hobbsTime;
+    return { value: parseUsageReading(raw), unit, field };
+  }
+  return { value: parseUsageReading(vehicle?.mileage), unit, field: 'mileage' };
+}
+
+/** Find the newest completion for a schedule by completedDate (falling back to createdAt). */
+export function getLatestCompletion(
+  completions: MaintenanceCompletion[],
+  maintenanceId: string
+): MaintenanceCompletion | undefined {
+  let latest: MaintenanceCompletion | undefined;
+  let latestTime = -Infinity;
+  for (const c of completions) {
+    if (c.maintenanceId !== maintenanceId) continue;
+    const t = parseFlexDate(c.completedDate)?.getTime() ?? 0;
+    if (
+      !latest ||
+      t > latestTime ||
+      (t === latestTime && c.createdAt > latest.createdAt)
+    ) {
+      latest = c;
+      latestTime = t;
+    }
+  }
+  return latest;
+}
+
+export interface UsageDueStatus {
+  hasUsageSchedule: boolean;
+  unit: 'miles' | 'hours';
+  interval: number | null;
+  currentReading: number | null;
+  lastReading: number | null;
+  nextDueReading: number | null;
+  remaining: number | null;
+  overdue: boolean;
+  dueSoon: boolean;
+}
+
+/** Evaluate mileage/hours threshold status for a vehicle schedule with a logged baseline reading. */
+export function resolveUsageDueStatus(
+  maint: MaintenanceSchedule,
+  vehicle?: Vehicle,
+  lastCompletion?: MaintenanceCompletion
+): UsageDueStatus {
+  const { value: currentReading, unit } = getVehicleCurrentUsage(vehicle, maint);
+  const interval = maint.mileageInterval && maint.mileageInterval > 0 ? maint.mileageInterval : null;
+  const hasUsageSchedule = !maint.isLogOnly && interval !== null && !!vehicle;
+
+  if (!hasUsageSchedule || interval === null) {
+    return {
+      hasUsageSchedule: false,
+      unit,
+      interval: null,
+      currentReading,
+      lastReading: null,
+      nextDueReading: null,
+      remaining: null,
+      overdue: false,
+      dueSoon: false,
+    };
+  }
+
+  const lastReading = parseUsageReading(lastCompletion?.mileageAtCompletion);
+  // Avoid defaulting missing baseline readings to 0, which falsely flags used vehicles as overdue.
+  if (lastReading === null) {
+    return {
+      hasUsageSchedule: true,
+      unit,
+      interval,
+      currentReading,
+      lastReading: null,
+      nextDueReading: null,
+      remaining: null,
+      overdue: false,
+      dueSoon: false,
+    };
+  }
+
+  const nextDueReading = lastReading + interval;
+  if (currentReading === null) {
+    return {
+      hasUsageSchedule: true,
+      unit,
+      interval,
+      currentReading: null,
+      lastReading,
+      nextDueReading,
+      remaining: null,
+      overdue: false,
+      dueSoon: false,
+    };
+  }
+
+  const remaining = nextDueReading - currentReading;
+  const overdue = remaining <= 0;
+  const threshold = Math.min(
+    interval * 0.5,
+    Math.max(unit === 'hours' ? 10 : 500, Math.round(interval * 0.1))
+  );
+  const dueSoon = !overdue && remaining <= threshold;
+
+  return {
+    hasUsageSchedule: true,
+    unit,
+    interval,
+    currentReading,
+    lastReading,
+    nextDueReading,
+    remaining,
+    overdue,
+    dueSoon,
+  };
+}
+
+export interface CombinedMaintenanceStatus {
+  nextDue: Date | null;
+  daysUntil: number | null;
+  dateOverdue: boolean;
+  dateDueSoon: boolean;
+  usage: UsageDueStatus;
+  overdue: boolean;
+  dueSoon: boolean;
+  lastCompletion: MaintenanceCompletion | undefined;
+}
+
+/** Combine calendar due status and mileage/hours usage due status for a maintenance schedule. */
+export function resolveCombinedMaintenanceStatus(
+  maint: MaintenanceSchedule,
+  opts: {
+    fallbackReferenceDate?: string;
+    completions?: MaintenanceCompletion[];
+    lastCompletion?: MaintenanceCompletion;
+    vehicle?: Vehicle;
+  } = {}
+): CombinedMaintenanceStatus {
+  const lastCompletion = opts.lastCompletion ?? (
+    opts.completions ? getLatestCompletion(opts.completions, maint.id) : undefined
+  );
+  const { nextDue, overdue: dateOverdue, dueSoon: dateDueSoon } = resolveMaintenanceDueStatus(
+    maint,
+    opts.fallbackReferenceDate,
+    lastCompletion?.completedDate
+  );
+  const usage = resolveUsageDueStatus(maint, opts.vehicle, lastCompletion);
+  const overdue = dateOverdue || usage.overdue;
+  const dueSoon = !overdue && (dateDueSoon || usage.dueSoon);
+  const daysUntil = nextDue ? daysFromToday(nextDue) : null;
+
+  return {
+    nextDue,
+    daysUntil,
+    dateOverdue,
+    dateDueSoon,
+    usage,
+    overdue,
+    dueSoon,
+    lastCompletion,
+  };
+}
+
+/** Human-readable summary of mileage/hours remaining until (or past) the next service reading. */
+export function formatUsageRemaining(usage: UsageDueStatus): string | null {
+  if (!usage.hasUsageSchedule || usage.nextDueReading === null) return null;
+  const label = usage.unit === 'hours' ? 'hrs' : 'mi';
+  if (usage.remaining === null) {
+    return `Due at ${usage.nextDueReading.toLocaleString()} ${label}`;
+  }
+  if (usage.overdue) {
+    const past = Math.abs(usage.remaining);
+    return past === 0 ? 'Due now' : `Overdue by ${past.toLocaleString()} ${label}`;
+  }
+  return `Due in ${usage.remaining.toLocaleString()} ${label}`;
 }

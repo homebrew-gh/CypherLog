@@ -18,17 +18,24 @@ import { Card, CardContent } from '@/components/ui/card';
 import { BlossomDocumentLink } from '@/components/BlossomMedia';
 import { MaintenanceDetailDialog } from '@/components/MaintenanceDetailDialog';
 import { MaintenanceDialog } from '@/components/MaintenanceDialog';
-import { formatDueDate, resolveMaintenanceDueStatus, formatUsageReading } from '@/hooks/useMaintenance';
+import { QuickCompleteButton } from '@/components/maintenance/QuickCompleteButton';
+import {
+  formatDueDate,
+  formatUsageReading,
+  formatUsageRemaining,
+  resolveCombinedMaintenanceStatus,
+} from '@/hooks/useMaintenance';
 import { useMaintenanceCompletions } from '@/hooks/useMaintenanceCompletions';
 import { formatWarrantyTimeRemaining, isWarrantyExpired, isWarrantyExpiringSoon } from '@/hooks/useWarranties';
 import { useCurrency } from '@/hooks/useCurrency';
-import type { Company, MaintenanceSchedule, Warranty } from '@/lib/types';
+import type { Company, MaintenanceSchedule, Vehicle, Warranty } from '@/lib/types';
 
 interface MaintenanceSectionProps {
   maintenance: MaintenanceSchedule[];
   startDate: string;
   companies: Company[];
   usageUnit?: 'miles' | 'hours';
+  vehicle?: Vehicle;
 }
 
 export function MaintenanceSection({
@@ -36,6 +43,7 @@ export function MaintenanceSection({
   startDate,
   companies,
   usageUnit,
+  vehicle,
 }: MaintenanceSectionProps) {
   const { data: completions = [] } = useMaintenanceCompletions();
   const [viewingMaintenance, setViewingMaintenance] = useState<MaintenanceSchedule | undefined>();
@@ -45,13 +53,18 @@ export function MaintenanceSection({
     <>
       <div className="space-y-4">
         {maintenance.map((schedule) => {
-          const scheduleCompletions = completions.filter((c) => c.maintenanceId === schedule.id);
-          const lastCompletion = scheduleCompletions[0];
-          const { nextDue, overdue, dueSoon } = resolveMaintenanceDueStatus(
-            schedule,
-            startDate,
-            lastCompletion?.completedDate,
-          );
+          const {
+            nextDue,
+            overdue,
+            dueSoon,
+            usage,
+            lastCompletion,
+          } = resolveCombinedMaintenanceStatus(schedule, {
+            fallbackReferenceDate: startDate,
+            completions,
+            vehicle,
+          });
+          const usageLabel = formatUsageRemaining(usage);
           const unit = schedule.intervalType || usageUnit || 'miles';
           const company = schedule.companyId
             ? companies.find((c) => c.id === schedule.companyId)
@@ -118,12 +131,25 @@ export function MaintenanceSection({
                         </div>
                       )}
                       {schedule.mileageInterval && (
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <Gauge className="h-4 w-4 shrink-0" />
                           <span>
                             Every {schedule.mileageInterval.toLocaleString()}{' '}
                             {schedule.intervalType === 'hours' ? 'hours' : 'miles'}
                           </span>
+                          {usageLabel && (
+                            <span
+                              className={`text-xs font-medium ${
+                                usage.overdue
+                                  ? 'text-red-600 dark:text-red-400'
+                                  : usage.dueSoon
+                                    ? 'text-amber-600 dark:text-amber-400'
+                                    : 'text-muted-foreground'
+                              }`}
+                            >
+                              ({usageLabel})
+                            </span>
+                          )}
                         </div>
                       )}
                       {company && (
@@ -157,7 +183,17 @@ export function MaintenanceSection({
                       </div>
                     )}
                   </div>
-                  <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0 mt-1" />
+                  <div className="flex items-center gap-2 shrink-0 mt-0.5">
+                    {!schedule.isLogOnly && !schedule.isArchived && (
+                      <QuickCompleteButton
+                        maintenance={schedule}
+                        vehicle={vehicle}
+                        lastCompletion={lastCompletion}
+                        compact
+                      />
+                    )}
+                    <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+                  </div>
                 </div>
               </CardContent>
             </Card>

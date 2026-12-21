@@ -1,6 +1,6 @@
 /** The signed-in person's menu: who they are, which household, settings links, and signing out. */
 import { Link } from 'react-router-dom';
-import { Bell, Check, ChevronDown, Home, Inbox, LogOut, Server, Users } from 'lucide-react';
+import { Bell, Bot, Check, ChevronDown, Home, Inbox, LogOut, Server, ShieldCheck, Users } from 'lucide-react';
 import { useNostrLogin } from '@nostrify/react/login';
 
 import { Badge } from '@/components/ui/badge';
@@ -85,6 +85,18 @@ export function ServerAccountMenu() {
                 {drafts.length}
               </Badge>
             )}
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link to="/household?tab=tokens">
+            <Bot className="h-4 w-4 mr-2" />
+            <span className="flex-1">API &amp; AI Tokens</span>
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link to="/household?tab=account">
+            <ShieldCheck className="h-4 w-4 mr-2" />
+            <span className="flex-1">Account &amp; Security</span>
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />

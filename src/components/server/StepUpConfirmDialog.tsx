@@ -27,19 +27,21 @@ interface StepUpConfirmDialogProps {
   description: string;
   confirmLabel: string;
   destructive?: boolean;
-  method: 'PATCH' | 'DELETE';
+  method: 'PATCH' | 'DELETE' | 'POST';
   path: string;
   bodyWithoutPassword: Record<string, unknown>;
+  allowNostrStepUp?: boolean;
+  conflictMessage?: string;
   onConfirm: (proof: StepUpProof) => Promise<void>;
 }
 
-function formatStepUpError(e: unknown): string {
+function formatStepUpError(e: unknown, conflictMessage: string): string {
   if (e instanceof ApiError) {
     if (e.status === 403) {
       return 'Verification failed. Check your password or Nostr signing key and try again.';
     }
     if (e.status === 409) {
-      return 'Cannot remove or demote the last owner of the household.';
+      return conflictMessage;
     }
     if (e.status === 429) {
       return 'Too many attempts. Wait a minute and try again.';
@@ -59,6 +61,8 @@ export function StepUpConfirmDialog({
   method,
   path,
   bodyWithoutPassword,
+  allowNostrStepUp = true,
+  conflictMessage = 'Cannot remove or demote the last owner of the household.',
   onConfirm,
 }: StepUpConfirmDialogProps) {
   const { profile } = useServerSession();
@@ -75,7 +79,7 @@ export function StepUpConfirmDialog({
     }
   }, [open]);
 
-  const hasSigner = !!user?.signer;
+  const hasSigner = !!user?.signer && allowNostrStepUp;
   const hasPassword = !!profile?.has_password;
   const isBusy = busyMode !== null;
 
@@ -88,7 +92,7 @@ export function StepUpConfirmDialog({
       await onConfirm({ headers });
       onOpenChange(false);
     } catch (e) {
-      setError(formatStepUpError(e));
+      setError(formatStepUpError(e, conflictMessage));
     } finally {
       setBusyMode(null);
     }
@@ -103,7 +107,7 @@ export function StepUpConfirmDialog({
       await onConfirm({ currentPassword: password });
       onOpenChange(false);
     } catch (err) {
-      setError(formatStepUpError(err));
+      setError(formatStepUpError(err, conflictMessage));
     } finally {
       setBusyMode(null);
     }
@@ -172,7 +176,7 @@ export function StepUpConfirmDialog({
             </form>
           )}
 
-          {!hasSigner && !hasPassword && (
+          {!hasSigner && !hasPassword && allowNostrStepUp && (
             <div className="space-y-3 rounded-lg border bg-muted/40 p-4 text-center">
               <p className="text-sm text-muted-foreground">
                 Connect your Nostr signing key to verify this sensitive action.
@@ -180,6 +184,13 @@ export function StepUpConfirmDialog({
               <div className="flex justify-center">
                 <LoginArea className="justify-center" />
               </div>
+            </div>
+          )}
+
+          {!hasSigner && !hasPassword && !allowNostrStepUp && (
+            <div className="rounded-lg border bg-muted/40 p-4 text-sm text-muted-foreground">
+              This action must be verified with your password or an already-linked Nostr key. Set a
+              password in the Password section first, then try linking your new key again.
             </div>
           )}
 

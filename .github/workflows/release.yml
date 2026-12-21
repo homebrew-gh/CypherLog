@@ -129,8 +129,8 @@ jobs:
           apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
           "$apksigner" verify --print-certs "$src" | tee "$RUNNER_TEMP/certs.txt"
           mkdir -p out
-          cp "$src" "out/cypherlog-${{ needs.version.outputs.tag }}.apk"
-          awk -F': ' '/certificate SHA-256 digest/{print $2; exit}' "$RUNNER_TEMP/certs.txt" > out/apk-cert-sha256.txt
+          cp "$src" "out/cypherlog.apk"
+          awk -F': ' '/certificate SHA-256 digest/{print $NF; exit}' "$RUNNER_TEMP/certs.txt" > out/apk-cert-sha256.txt
 
       - uses: actions/upload-artifact@v4
         with:
@@ -254,7 +254,7 @@ jobs:
             if [[ -n "$NOTES_INPUT" ]]; then printf '%s\n\n' "$NOTES_INPUT"; fi
             echo "**StartOS:** sideload \`cypherlog_x86_64.s9pk\` (most boxes) or \`cypherlog_aarch64.s9pk\` (arm boxes such as a Raspberry Pi)."
             echo
-            echo "**Android:** install \`cypherlog-$TAG.apk\`. Signing certificate SHA-256: \`$cert\`"
+            echo "**Android:** install \`cypherlog.apk\` (or track this repository in Obtainium). Signing certificate SHA-256: \`$cert\`"
             echo
             echo "Checksums are in \`SHA256SUMS\`."
           } > "$RUNNER_TEMP/notes.md"

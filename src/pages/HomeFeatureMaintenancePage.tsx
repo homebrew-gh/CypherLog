@@ -1,8 +1,7 @@
 import { useState, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
 import {
-  ArrowLeft,
   TreePine,
   Wrench,
   Clock,
@@ -18,40 +17,41 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useServerSession } from '@/contexts/ServerSessionContext';
-import { useHomeFeatureMaintenance, formatDueDate, resolveMaintenanceDueStatus } from '@/hooks/useMaintenance';
+import {
+  DetailLoadingSkeleton,
+  DetailNotFound,
+  DetailPageGate,
+  DetailPageShell,
+} from '@/components/detail/DetailPageShell';
+import { useMaintenance, useHomeFeatureMaintenance, formatDueDate, resolveMaintenanceDueStatus } from '@/hooks/useMaintenance';
 import { useMaintenanceCompletions } from '@/hooks/useMaintenanceCompletions';
 import { MaintenanceDialog } from '@/components/MaintenanceDialog';
 import { MaintenanceDetailDialog } from '@/components/MaintenanceDetailDialog';
 import { LogHomeMaintenanceDialog } from '@/components/LogHomeMaintenanceDialog';
 import { MaintenanceReceiptThumb } from '@/components/MaintenanceReceiptThumb';
 import type { MaintenanceSchedule } from '@/lib/types';
-import NotFound from './NotFound';
 
-export function HomeFeatureMaintenancePage() {
+function HomeFeatureMaintenanceContent() {
   const { feature } = useParams<{ feature: string }>();
-  const navigate = useNavigate();
-  // Signed in to the server (the record screens no longer need a Nostr login).
-  const { status: sessionStatus } = useServerSession();
-  const user = sessionStatus !== 'signed-out' && sessionStatus !== 'no-server';
-  
+
   // Decode the feature name from URL
   const featureName = feature ? decodeURIComponent(feature) : '';
-  
+
+  const { isLoading: isMaintenanceLoading } = useMaintenance();
   const allHomeFeatureMaintenance = useHomeFeatureMaintenance();
   const { data: allCompletions = [] } = useMaintenanceCompletions();
-  
+
   // Filter maintenance for this specific home feature
   const maintenance = useMemo(() => {
     return allHomeFeatureMaintenance.filter(m => m.homeFeature === featureName);
   }, [allHomeFeatureMaintenance, featureName]);
-  
+
   // Dialog states
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingMaintenance, setEditingMaintenance] = useState<MaintenanceSchedule | undefined>();
   const [viewingMaintenance, setViewingMaintenance] = useState<MaintenanceSchedule | undefined>();
   const [logDialogOpen, setLogDialogOpen] = useState(false);
-  
+
   // Active tab
   const [activeTab, setActiveTab] = useState<'scheduled' | 'log-only'>('scheduled');
 
@@ -65,24 +65,24 @@ export function HomeFeatureMaintenancePage() {
   const { scheduledMaintenance, logOnlyMaintenance, allMaintenanceWithDates } = useMemo(() => {
     const scheduled = maintenance.filter(m => !m.isLogOnly && !m.isArchived);
     const logOnly = maintenance.filter(m => m.isLogOnly && !m.isArchived);
-    
+
     // Resolve due dates for scheduled maintenance
     // For home features without a purchase date, use today as the baseline or last completion
     const withDates = scheduled.map(m => {
       const mCompletions = allCompletions.filter(c => c.maintenanceId === m.id);
       const lastCompletion = mCompletions[0];
-      
+
       // For home feature-only maintenance, use today as baseline if no last completion
-      const effectiveDate = lastCompletion?.completedDate 
+      const effectiveDate = lastCompletion?.completedDate
         ? '' // Will use last completion date
         : new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
-      
+
       const { nextDue, overdue, dueSoon } = resolveMaintenanceDueStatus(
         m,
         effectiveDate,
         lastCompletion?.completedDate
       );
-      
+
       return {
         maintenance: m,
         completions: mCompletions,
@@ -100,7 +100,7 @@ export function HomeFeatureMaintenancePage() {
       if (!b.nextDue) return -1;
       return a.nextDue.getTime() - b.nextDue.getTime();
     });
-    
+
     return {
       scheduledMaintenance: scheduled,
       logOnlyMaintenance: logOnly,
@@ -134,62 +134,57 @@ export function HomeFeatureMaintenancePage() {
     setDialogOpen(true);
   };
 
-  // Loading state
-  if (!user) {
-    return (
-      <div className="min-h-screen bg-theme-gradient">
-        <div className="container mx-auto px-4 py-8">
-          <Card className="border-dashed">
-            <CardContent className="py-12 text-center">
-              <p className="text-muted-foreground">Please log in to view home feature maintenance.</p>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    );
+  if (isMaintenanceLoading) {
+    return <DetailLoadingSkeleton />;
   }
 
   if (!featureName) {
-    return <NotFound />;
+    return (
+      <DetailNotFound
+        entityName="Home feature"
+        backTo="/?tab=maintenance"
+        backLabel="Back to Maintenance"
+      />
+    );
   }
 
+  const parentUrl = `/asset/home-feature/${encodeURIComponent(featureName)}`;
+
   return (
-    <div className="min-h-screen bg-theme-gradient">
-      <div className="container mx-auto px-4 py-6">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
-              <ArrowLeft className="h-5 w-5" />
-            </Button>
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-green-500/10">
-                <TreePine className="h-6 w-6 text-green-600" />
-              </div>
-              <div>
-                <h1 className="text-2xl font-bold text-foreground">{featureName}</h1>
-                <p className="text-sm text-muted-foreground">Maintenance History</p>
-              </div>
-            </div>
-          </div>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setLogDialogOpen(true)}
-            >
-              <ClipboardList className="h-4 w-4 mr-2" />
-              <span className="hidden sm:inline">Log Task</span>
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleAddMaintenance}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              <span className="hidden sm:inline">Add Recurring</span>
-            </Button>
-          </div>
+    <DetailPageShell
+      backTo={parentUrl}
+      backLabel="Back to feature"
+      icon={
+        <div className="p-2 rounded-lg bg-primary/10">
+          <TreePine className="h-6 w-6 text-primary" />
         </div>
+      }
+      title={featureName}
+      subtitle="Maintenance History"
+      actions={
+        <>
+          <Button variant="outline" size="sm" asChild>
+            <Link to={parentUrl}>View Feature</Link>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setLogDialogOpen(true)}
+          >
+            <ClipboardList className="h-4 w-4 sm:mr-2" />
+            <span className="hidden sm:inline">Log Task</span>
+          </Button>
+          <Button
+            size="sm"
+            onClick={handleAddMaintenance}
+          >
+            <Plus className="h-4 w-4 sm:mr-2" />
+            <span className="hidden sm:inline">Add Recurring</span>
+          </Button>
+        </>
+      }
+    >
+      <div>
 
         {/* Main Content */}
         <div className="grid lg:grid-cols-3 gap-6">
@@ -466,7 +461,15 @@ export function HomeFeatureMaintenancePage() {
         onClose={() => setLogDialogOpen(false)}
         preselectedHomeFeature={featureName}
       />
-    </div>
+    </DetailPageShell>
+  );
+}
+
+export function HomeFeatureMaintenancePage() {
+  return (
+    <DetailPageGate>
+      <HomeFeatureMaintenanceContent />
+    </DetailPageGate>
   );
 }
 

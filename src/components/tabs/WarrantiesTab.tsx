@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { 
   Plus, 
   ChevronDown, 
@@ -26,7 +27,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { WarrantyDialog } from '@/components/WarrantyDialog';
-import { WarrantyDetailDialog } from '@/components/WarrantyDetailDialog';
 import { useWarranties, isWarrantyExpired, isWarrantyExpiringSoon, formatWarrantyTimeRemaining } from '@/hooks/useWarranties';
 import { useUserPreferences } from '@/contexts/UserPreferencesContext';
 import { useAppliances } from '@/hooks/useAppliances';
@@ -73,8 +73,6 @@ export function WarrantiesTab({ scrollTarget }: WarrantiesTabProps) {
 
   // Dialog states
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingWarranty, setEditingWarranty] = useState<Warranty | undefined>();
-  const [viewingWarranty, setViewingWarranty] = useState<Warranty | undefined>();
 
   // Collapsed types state (for list view)
   const [collapsedTypes, setCollapsedTypes] = useState<Set<string>>(new Set());
@@ -184,11 +182,6 @@ export function WarrantiesTab({ scrollTarget }: WarrantiesTabProps) {
     });
   };
 
-  const handleEditWarranty = (warranty: Warranty) => {
-    setEditingWarranty(warranty);
-    setDialogOpen(true);
-  };
-
   return (
     <section>
       <div className="flex items-center justify-between mb-4">
@@ -253,10 +246,7 @@ export function WarrantiesTab({ scrollTarget }: WarrantiesTabProps) {
                 </ToggleGroup>
               )}
               <Button
-                onClick={() => {
-                  setEditingWarranty(undefined);
-                  setDialogOpen(true);
-                }}
+                onClick={() => setDialogOpen(true)}
                 className="bg-primary hover:bg-primary/90 text-primary-foreground"
               >
                 <Plus className="h-4 w-4 mr-2" />
@@ -327,10 +317,7 @@ export function WarrantiesTab({ scrollTarget }: WarrantiesTabProps) {
                   Store warranty documents, track expiration dates, and never miss a coverage deadline again.
                 </p>
                 <Button
-                  onClick={() => {
-                    setEditingWarranty(undefined);
-                    setDialogOpen(true);
-                  }}
+                  onClick={() => setDialogOpen(true)}
                   variant="outline"
                   className="border-primary/30 hover:bg-primary/10"
                 >
@@ -377,9 +364,9 @@ export function WarrantiesTab({ scrollTarget }: WarrantiesTabProps) {
                         const linkedName = getLinkedItemName(warranty);
                         
                         return (
-                          <button
+                          <Link
                             key={warranty.id}
-                            onClick={() => setViewingWarranty(warranty)}
+                            to={`/asset/warranty/${encodeURIComponent(warranty.id)}`}
                             className="flex items-center gap-2 w-full p-2 rounded-lg text-left hover:bg-primary/5 transition-colors group"
                           >
                             <span className={`text-muted-foreground group-hover:text-primary font-medium ${expired ? 'line-through opacity-60' : ''}`}>
@@ -402,7 +389,7 @@ export function WarrantiesTab({ scrollTarget }: WarrantiesTabProps) {
                                 Expiring Soon
                               </Badge>
                             ) : null}
-                          </button>
+                          </Link>
                         );
                       })}
                     </div>
@@ -440,7 +427,6 @@ export function WarrantiesTab({ scrollTarget }: WarrantiesTabProps) {
                       warranty={warranty}
                       linkedItemName={getLinkedItemName(warranty)}
                       companyName={getCompanyName(warranty)}
-                      onClick={() => setViewingWarranty(warranty)}
                     />
                   ))}
                 </div>
@@ -453,22 +439,8 @@ export function WarrantiesTab({ scrollTarget }: WarrantiesTabProps) {
       {/* Dialogs */}
       <WarrantyDialog
         isOpen={dialogOpen}
-        onClose={() => {
-          setDialogOpen(false);
-          setEditingWarranty(undefined);
-        }}
-        warranty={editingWarranty}
+        onClose={() => setDialogOpen(false)}
       />
-
-      {viewingWarranty && (
-        <WarrantyDetailDialog
-          isOpen={!!viewingWarranty}
-          onClose={() => setViewingWarranty(undefined)}
-          warranty={viewingWarranty}
-          onEdit={() => handleEditWarranty(viewingWarranty)}
-          onDelete={() => setViewingWarranty(undefined)}
-        />
-      )}
     </section>
   );
 }
@@ -477,18 +449,17 @@ interface WarrantyCardProps {
   warranty: Warranty;
   linkedItemName: string | null;
   companyName?: string;
-  onClick: () => void;
 }
 
-function WarrantyCard({ warranty, linkedItemName, companyName, onClick }: WarrantyCardProps) {
+function WarrantyCard({ warranty, linkedItemName, companyName }: WarrantyCardProps) {
   const WarrantyIcon = getWarrantyIcon(warranty);
   const expired = isWarrantyExpired(warranty);
   const expiringSoon = isWarrantyExpiringSoon(warranty);
   const timeRemaining = formatWarrantyTimeRemaining(warranty);
 
   return (
-    <button
-      onClick={onClick}
+    <Link
+      to={`/asset/warranty/${encodeURIComponent(warranty.id)}`}
       className={`group relative flex flex-col p-4 rounded-xl border-2 bg-gradient-to-br from-card to-muted/30 hover:shadow-md transition-all duration-200 text-left ${
         expired 
           ? 'border-destructive/30 opacity-75' 
@@ -595,6 +566,6 @@ function WarrantyCard({ warranty, linkedItemName, companyName, onClick }: Warran
 
       {/* Hover indicator */}
       <div className="absolute inset-0 rounded-xl ring-2 ring-primary ring-opacity-0 group-hover:ring-opacity-20 transition-all pointer-events-none" />
-    </button>
+    </Link>
   );
 }

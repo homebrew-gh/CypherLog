@@ -24,9 +24,7 @@ import {
   CircleDot,
   FileUp,
   UserPlus,
-  FileText,
   Bitcoin,
-  ExternalLink
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -36,7 +34,6 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { CompanyDialog, parseVcf, type VcfData } from '@/components/CompanyDialog';
-import { CompanyDetailDialog } from '@/components/CompanyDetailDialog';
 import { useCompanies } from '@/hooks/useCompanies';
 import { useUserPreferences } from '@/contexts/UserPreferencesContext';
 import { toast } from '@/hooks/useToast';
@@ -75,8 +72,6 @@ export function CompaniesTab({ scrollTarget }: CompaniesTabProps) {
 
   // Dialog states
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingCompany, setEditingCompany] = useState<Company | undefined>();
-  const [viewingCompany, setViewingCompany] = useState<Company | undefined>();
   const [vcfImportData, setVcfImportData] = useState<VcfData | undefined>();
 
   // Collapsed types state (for list view)
@@ -160,14 +155,7 @@ export function CompaniesTab({ scrollTarget }: CompaniesTabProps) {
     });
   };
 
-  const handleEditCompany = (company: Company) => {
-    setEditingCompany(company);
-    setVcfImportData(undefined);
-    setDialogOpen(true);
-  };
-
   const handleAddManually = () => {
-    setEditingCompany(undefined);
     setVcfImportData(undefined);
     setDialogOpen(true);
   };
@@ -189,7 +177,6 @@ export function CompaniesTab({ scrollTarget }: CompaniesTabProps) {
         return;
       }
 
-      setEditingCompany(undefined);
       setVcfImportData(data);
       setDialogOpen(true);
 
@@ -358,9 +345,9 @@ export function CompaniesTab({ scrollTarget }: CompaniesTabProps) {
                   <CollapsibleContent>
                     <div className="pl-8 py-2 space-y-1">
                       {companiesByType.grouped[type].map((company) => (
-                        <button
+                        <Link
                           key={company.id}
-                          onClick={() => setViewingCompany(company)}
+                          to={`/asset/company/${encodeURIComponent(company.id)}`}
                           className="flex items-center gap-2 w-full p-2 rounded-lg text-left hover:bg-primary/5 transition-colors group"
                         >
                           <span className="text-muted-foreground group-hover:text-primary font-medium">
@@ -385,7 +372,7 @@ export function CompaniesTab({ scrollTarget }: CompaniesTabProps) {
                               {company.phone}
                             </span>
                           )}
-                        </button>
+                        </Link>
                       ))}
                     </div>
                   </CollapsibleContent>
@@ -423,7 +410,6 @@ export function CompaniesTab({ scrollTarget }: CompaniesTabProps) {
                       <CompanyCard
                         key={company.id}
                         company={company}
-                        onClick={() => setViewingCompany(company)}
                       />
                     ))}
                   </div>
@@ -439,138 +425,94 @@ export function CompaniesTab({ scrollTarget }: CompaniesTabProps) {
         isOpen={dialogOpen}
         onClose={() => {
           setDialogOpen(false);
-          setEditingCompany(undefined);
           setVcfImportData(undefined);
         }}
-        company={editingCompany}
         initialData={vcfImportData}
       />
-
-      {viewingCompany && (
-        <CompanyDetailDialog
-          isOpen={!!viewingCompany}
-          onClose={() => setViewingCompany(undefined)}
-          company={viewingCompany}
-          onEdit={() => handleEditCompany(viewingCompany)}
-          onDelete={() => setViewingCompany(undefined)}
-        />
-      )}
     </section>
   );
 }
 
 interface CompanyCardProps {
   company: Company;
-  onClick: () => void;
 }
 
-// Generate BTCMap search URL for a company
-function getBtcMapSearchUrl(company: Company): string {
-  // Build search query from company name and location
-  const searchParts = [company.name];
-  if (company.city) searchParts.push(company.city);
-  if (company.state) searchParts.push(company.state);
-  const query = encodeURIComponent(searchParts.join(' '));
-  return `https://btcmap.org/map?search=${query}`;
-}
-
-function CompanyCard({ company, onClick }: CompanyCardProps) {
+function CompanyCard({ company }: CompanyCardProps) {
   const ServiceIcon = getServiceIcon(company.serviceType);
-  
+
   return (
-    <div className="group relative flex flex-col p-4 rounded-xl border-2 border-border bg-gradient-to-br from-card to-muted/30 hover:border-primary/50 hover:shadow-md transition-all duration-200">
-      {/* Clickable area for quick view */}
-      <button
-        onClick={onClick}
-        className="text-left flex-1 flex flex-col"
-      >
-        {/* Icon & Rating */}
-        <div className="flex items-start justify-between mb-3">
-          <div className="p-2 rounded-lg bg-primary/10 group-hover:bg-primary/20 transition-colors">
-            <ServiceIcon className="h-5 w-5 text-primary" />
-          </div>
-          <div className="flex items-center gap-2">
-            {/* Bitcoin Badge */}
-            {company.acceptsBitcoin && (
-              <div className="p-1 rounded-md bg-orange-500/10" title="Accepts Bitcoin">
-                <Bitcoin className="h-4 w-4 text-orange-500" />
-              </div>
-            )}
-            {company.rating && (
-              <div className="flex items-center gap-0.5">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <Star
-                    key={star}
-                    className={`h-3.5 w-3.5 ${
-                      star <= company.rating!
-                        ? 'fill-amber-400 text-amber-400'
-                        : 'text-slate-300 dark:text-slate-600'
-                    }`}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
+    <Link
+      to={`/asset/company/${encodeURIComponent(company.id)}`}
+      className="group relative flex flex-col p-4 rounded-xl border-2 border-border bg-gradient-to-br from-card to-muted/30 hover:border-primary/50 hover:shadow-md transition-all duration-200 text-left"
+    >
+      {/* Icon & Rating */}
+      <div className="flex items-start justify-between mb-3">
+        <div className="p-2 rounded-lg bg-primary/10 group-hover:bg-primary/20 transition-colors">
+          <ServiceIcon className="h-5 w-5 text-primary" />
         </div>
-
-        {/* Name */}
-        <h3 className="font-semibold text-foreground mb-1 line-clamp-2 group-hover:text-primary transition-colors">
-          {company.name}
-        </h3>
-
-        {/* Contact Info */}
-        {company.phone && (
-          <p className="text-sm text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mb-1">
-            <Phone className="h-3.5 w-3.5" />
-            <span className="truncate">{company.phone}</span>
-          </p>
-        )}
-
-        {company.email && (
-          <p className="text-sm text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mb-1">
-            <Mail className="h-3.5 w-3.5" />
-            <span className="truncate">{company.email}</span>
-          </p>
-        )}
-
-        {/* Footer info */}
-        <div className="mt-auto pt-2 border-t border-slate-100 dark:border-slate-700 space-y-1">
-          {/* Bitcoin Accepted with BTCMap link */}
+        <div className="flex items-center gap-2">
+          {/* Bitcoin Badge */}
           {company.acceptsBitcoin && (
-            <a
-              href={getBtcMapSearchUrl(company)}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => e.stopPropagation()}
-              className="text-xs text-orange-600 dark:text-orange-400 flex items-center gap-1 hover:underline"
-            >
+            <div className="p-1 rounded-md bg-orange-500/10" title="Accepts Bitcoin">
+              <Bitcoin className="h-4 w-4 text-orange-500" />
+            </div>
+          )}
+          {company.rating && (
+            <div className="flex items-center gap-0.5">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <Star
+                  key={star}
+                  className={`h-3.5 w-3.5 ${
+                    star <= company.rating!
+                      ? 'fill-amber-400 text-amber-400'
+                      : 'text-slate-300 dark:text-slate-600'
+                  }`}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Name */}
+      <h3 className="font-semibold text-foreground mb-1 line-clamp-2 group-hover:text-primary transition-colors">
+        {company.name}
+      </h3>
+
+      {/* Contact Info */}
+      {company.phone && (
+        <p className="text-sm text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mb-1">
+          <Phone className="h-3.5 w-3.5" />
+          <span className="truncate">{company.phone}</span>
+        </p>
+      )}
+
+      {company.email && (
+        <p className="text-sm text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mb-1">
+          <Mail className="h-3.5 w-3.5" />
+          <span className="truncate">{company.email}</span>
+        </p>
+      )}
+
+      {/* Footer info */}
+      {(company.acceptsBitcoin || (company.invoices && company.invoices.length > 0)) && (
+        <div className="mt-auto pt-2 border-t border-slate-100 dark:border-slate-700 space-y-1">
+          {company.acceptsBitcoin && (
+            <p className="text-xs text-orange-600 dark:text-orange-400 flex items-center gap-1">
               <Bitcoin className="h-3 w-3" />
               <span>Accepts Bitcoin</span>
-              <ExternalLink className="h-2.5 w-2.5 ml-0.5" />
-            </a>
+            </p>
           )}
-
-          {/* Invoice Count */}
           {company.invoices && company.invoices.length > 0 && (
             <p className="text-xs text-slate-400 dark:text-slate-500">
               {company.invoices.length} invoice{company.invoices.length === 1 ? '' : 's'} on file
             </p>
           )}
         </div>
-      </button>
-
-      {/* View Details Link */}
-      <Link
-        to={`/asset/company/${company.id}`}
-        className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-700 flex items-center justify-center gap-2 text-sm text-primary hover:text-primary/80 font-medium transition-colors"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <FileText className="h-4 w-4" />
-        View Full Details
-      </Link>
+      )}
 
       {/* Hover indicator */}
       <div className="absolute inset-0 rounded-xl ring-2 ring-primary ring-opacity-0 group-hover:ring-opacity-20 transition-all pointer-events-none" />
-    </div>
+    </Link>
   );
 }

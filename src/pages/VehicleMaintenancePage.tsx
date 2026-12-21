@@ -1,8 +1,7 @@
 import { useState, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
 import {
-  ArrowLeft,
   Car,
   Plane,
   Ship,
@@ -20,10 +19,14 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import { Skeleton } from '@/components/ui/skeleton';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useServerSession } from '@/contexts/ServerSessionContext';
+import {
+  DetailLoadingSkeleton,
+  DetailNotFound,
+  DetailPageGate,
+  DetailPageShell,
+} from '@/components/detail/DetailPageShell';
 import { useVehicles, useVehicleById } from '@/hooks/useVehicles';
 import { useMaintenanceByVehicle, formatDueDate, resolveMaintenanceDueStatus, formatUsageReading, getVehicleUsageUnit } from '@/hooks/useMaintenance';
 import { useMaintenanceCompletions } from '@/hooks/useMaintenanceCompletions';
@@ -32,7 +35,6 @@ import { MaintenanceDetailDialog } from '@/components/MaintenanceDetailDialog';
 import { LogMaintenanceDialog } from '@/components/LogMaintenanceDialog';
 import { MaintenanceReceiptThumb } from '@/components/MaintenanceReceiptThumb';
 import type { MaintenanceSchedule } from '@/lib/types';
-import NotFound from './NotFound';
 
 // Get icon based on vehicle type
 function getVehicleIcon(type: string) {
@@ -48,24 +50,20 @@ function getVehicleIcon(type: string) {
   }
 }
 
-export function VehicleMaintenancePage() {
+function VehicleMaintenanceContent() {
   const { vehicleId } = useParams<{ vehicleId: string }>();
-  const navigate = useNavigate();
-  // Signed in to the server (the record screens no longer need a Nostr login).
-  const { status: sessionStatus } = useServerSession();
-  const user = sessionStatus !== 'signed-out' && sessionStatus !== 'no-server';
-  
+
   const { isLoading: isVehiclesLoading } = useVehicles();
   const vehicle = useVehicleById(vehicleId);
   const maintenance = useMaintenanceByVehicle(vehicleId);
   const { data: allCompletions = [] } = useMaintenanceCompletions();
-  
+
   // Dialog states
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingMaintenance, setEditingMaintenance] = useState<MaintenanceSchedule | undefined>();
   const [viewingMaintenance, setViewingMaintenance] = useState<MaintenanceSchedule | undefined>();
   const [logDialogOpen, setLogDialogOpen] = useState(false);
-  
+
   // Active tab
   const [activeTab, setActiveTab] = useState<'scheduled' | 'log-only'>('scheduled');
 
@@ -79,7 +77,7 @@ export function VehicleMaintenancePage() {
   const { scheduledMaintenance, logOnlyMaintenance, allMaintenanceWithDates } = useMemo(() => {
     const scheduled = maintenance.filter(m => !m.isLogOnly && !m.isArchived);
     const logOnly = maintenance.filter(m => m.isLogOnly && !m.isArchived);
-    
+
     // Resolve due dates for scheduled maintenance
     const withDates = scheduled.map(m => {
       const mCompletions = allCompletions.filter(c => c.maintenanceId === m.id);
@@ -90,7 +88,7 @@ export function VehicleMaintenancePage() {
         purchaseDate,
         lastCompletion?.completedDate
       );
-      
+
       return {
         maintenance: m,
         completions: mCompletions,
@@ -108,7 +106,7 @@ export function VehicleMaintenancePage() {
       if (!b.nextDue) return -1;
       return a.nextDue.getTime() - b.nextDue.getTime();
     });
-    
+
     return {
       scheduledMaintenance: scheduled,
       logOnlyMaintenance: logOnly,
@@ -142,81 +140,58 @@ export function VehicleMaintenancePage() {
     setDialogOpen(true);
   };
 
-  // Loading state
-  if (!user) {
-    return (
-      <div className="min-h-screen bg-theme-gradient">
-        <div className="container mx-auto px-4 py-8">
-          <Card className="border-dashed">
-            <CardContent className="py-12 text-center">
-              <p className="text-muted-foreground">Please log in to view vehicle maintenance.</p>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    );
-  }
-
   if (isVehiclesLoading) {
-    return (
-      <div className="min-h-screen bg-theme-gradient">
-        <div className="container mx-auto px-4 py-6 space-y-6">
-          <div className="flex items-center gap-4">
-            <Skeleton className="h-10 w-10 rounded-lg" />
-            <div className="space-y-2">
-              <Skeleton className="h-6 w-48" />
-              <Skeleton className="h-4 w-32" />
-            </div>
-          </div>
-          <Skeleton className="h-64 w-full rounded-xl" />
-        </div>
-      </div>
-    );
+    return <DetailLoadingSkeleton />;
   }
 
   if (!vehicleId || !vehicle) {
-    return <NotFound />;
+    return (
+      <DetailNotFound
+        entityName="Vehicle"
+        backTo="/?tab=vehicles"
+        backLabel="Back to Vehicles"
+      />
+    );
   }
 
   const VehicleIcon = getVehicleIcon(vehicle.vehicleType);
+  const parentUrl = `/asset/vehicle/${encodeURIComponent(vehicle.id)}`;
 
   return (
-    <div className="min-h-screen bg-theme-gradient">
-      <div className="container mx-auto px-4 py-6">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
-              <ArrowLeft className="h-5 w-5" />
-            </Button>
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-primary/10">
-                <VehicleIcon className="h-6 w-6 text-primary" />
-              </div>
-              <div>
-                <h1 className="text-2xl font-bold text-foreground">{vehicle.name}</h1>
-                <p className="text-sm text-muted-foreground">Maintenance History</p>
-              </div>
-            </div>
-          </div>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setLogDialogOpen(true)}
-            >
-              <ClipboardList className="h-4 w-4 mr-2" />
-              <span className="hidden sm:inline">Log Task</span>
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleAddMaintenance}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              <span className="hidden sm:inline">Add Recurring</span>
-            </Button>
-          </div>
+    <DetailPageShell
+      backTo={parentUrl}
+      backLabel="Back to vehicle"
+      icon={
+        <div className="p-2 rounded-lg bg-primary/10">
+          <VehicleIcon className="h-6 w-6 text-primary" />
         </div>
+      }
+      title={vehicle.name}
+      subtitle="Maintenance History"
+      actions={
+        <>
+          <Button variant="outline" size="sm" asChild>
+            <Link to={parentUrl}>View Vehicle</Link>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setLogDialogOpen(true)}
+          >
+            <ClipboardList className="h-4 w-4 sm:mr-2" />
+            <span className="hidden sm:inline">Log Task</span>
+          </Button>
+          <Button
+            size="sm"
+            onClick={handleAddMaintenance}
+          >
+            <Plus className="h-4 w-4 sm:mr-2" />
+            <span className="hidden sm:inline">Add Recurring</span>
+          </Button>
+        </>
+      }
+    >
+      <div>
 
         {/* Main Content */}
         <div className="grid lg:grid-cols-3 gap-6">
@@ -507,7 +482,15 @@ export function VehicleMaintenancePage() {
         onClose={() => setLogDialogOpen(false)}
         preselectedVehicleId={vehicleId}
       />
-    </div>
+    </DetailPageShell>
+  );
+}
+
+export function VehicleMaintenancePage() {
+  return (
+    <DetailPageGate>
+      <VehicleMaintenanceContent />
+    </DetailPageGate>
   );
 }
 

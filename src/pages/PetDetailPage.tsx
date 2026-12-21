@@ -1,8 +1,9 @@
 import { useState, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
 import {
-  ArrowLeft,
+  Archive,
+  ArchiveRestore,
   PawPrint,
   Calendar,
   Stethoscope,
@@ -33,21 +34,25 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import { Skeleton } from '@/components/ui/skeleton';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { BlossomImage, BlossomDocumentLink } from '@/components/BlossomMedia';
+import { ArchiveConfirmDialog } from '@/components/ArchiveConfirmDialog';
 import { VetVisitDialog } from '@/components/VetVisitDialog';
 import { PetDialog } from '@/components/PetDialog';
-import { useServerSession } from '@/contexts/ServerSessionContext';
-import { usePetById, usePets } from '@/hooks/usePets';
+import {
+  DetailLoadingSkeleton,
+  DetailNotFound,
+  DetailPageGate,
+  DetailPageShell,
+} from '@/components/detail/DetailPageShell';
+import { usePetActions, usePetById, usePets } from '@/hooks/usePets';
 import { useCompanyById } from '@/hooks/useCompanies';
 import { useVetVisitsByPetId, useVetVisitActions } from '@/hooks/useVetVisits';
 import { useCurrency } from '@/hooks/useCurrency';
 import { useWeight } from '@/hooks/useWeight';
 import { toast } from '@/hooks/useToast';
 import { VET_VISIT_TYPES, type VetVisit } from '@/lib/types';
-import NotFound from './NotFound';
 
 // Get icon based on pet type
 function getPetIcon(type: string) {
@@ -112,14 +117,12 @@ function formatRelativeDate(dateStr: string): string {
   return dateStr;
 }
 
-export function PetDetailPage() {
+function PetDetailContent() {
   const { petId } = useParams<{ petId: string }>();
   const navigate = useNavigate();
-  // Signed in to the server (the record screens no longer need a Nostr login).
-  const { status: sessionStatus } = useServerSession();
-  const user = sessionStatus !== 'signed-out' && sessionStatus !== 'no-server';
   const { isLoading: isPetsLoading } = usePets();
-  
+  const { archivePet, deletePet } = usePetActions();
+
   const pet = usePetById(petId);
   const linkedVet = useCompanyById(pet?.vetCompanyId ?? '');
   const vetVisits = useVetVisitsByPetId(petId);
@@ -132,6 +135,10 @@ export function PetDetailPage() {
   const [editingVetVisit, setEditingVetVisit] = useState<VetVisit | undefined>();
   const [petDialogOpen, setPetDialogOpen] = useState(false);
   const [deletingVetVisit, setDeletingVetVisit] = useState<VetVisit | undefined>();
+  const [archiveDialogOpen, setArchiveDialogOpen] = useState(false);
+  const [deletePetDialogOpen, setDeletePetDialogOpen] = useState(false);
+  const [isDeletingPet, setIsDeletingPet] = useState(false);
+  const [isRestoringPet, setIsRestoringPet] = useState(false);
 
   // SEO
   useSeoMeta({
@@ -144,8 +151,7 @@ export function PetDetailPage() {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const upcoming: VetVisit[] = [];
-    const _past: VetVisit[] = [];
-    
+
     for (const visit of vetVisits) {
       if (visit.followUpDate) {
         const followUpDate = parseDate(visit.followUpDate);
@@ -154,14 +160,14 @@ export function PetDetailPage() {
         }
       }
     }
-    
+
     // Sort upcoming by follow-up date (soonest first)
     upcoming.sort((a, b) => {
       const dateA = parseDate(a.followUpDate!)!;
       const dateB = parseDate(b.followUpDate!)!;
       return dateA.getTime() - dateB.getTime();
     });
-    
+
     return { upcomingFollowUps: upcoming, pastVisits: vetVisits };
   }, [vetVisits]);
 
@@ -177,7 +183,7 @@ export function PetDetailPage() {
 
   const handleDeleteVetVisit = async () => {
     if (!deletingVetVisit) return;
-    
+
     try {
       await deleteVetVisit(deletingVetVisit.id);
       toast({
@@ -195,110 +201,126 @@ export function PetDetailPage() {
     }
   };
 
-  // Loading state
-  if (!user) {
-    return (
-      <div className="min-h-screen bg-theme-gradient">
-        <div className="container mx-auto px-4 py-8">
-          <Card className="border-dashed">
-            <CardContent className="py-12 text-center">
-              <p className="text-muted-foreground">Please log in to view pet details.</p>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    );
-  }
+  const handleRestorePet = async () => {
+    if (!pet) return;
+    setIsRestoringPet(true);
+    try {
+      await archivePet(pet.id, false);
+      toast({
+        title: 'Pet restored',
+        description: `"${pet.name}" has been restored from archive.`,
+      });
+    } catch {
+      toast({
+        title: 'Error',
+        description: 'Failed to restore pet. Please try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsRestoringPet(false);
+    }
+  };
 
-  // Show loading while data is being fetched
+  const handleDeletePet = async () => {
+    if (!pet) return;
+    setIsDeletingPet(true);
+    try {
+      await deletePet(pet.id);
+      toast({
+        title: 'Pet removed',
+        description: `"${pet.name}" has been removed.`,
+      });
+      navigate('/?tab=pets');
+    } catch {
+      toast({
+        title: 'Error',
+        description: 'Failed to delete pet. Please try again.',
+        variant: 'destructive',
+      });
+      setIsDeletingPet(false);
+      setDeletePetDialogOpen(false);
+    }
+  };
+
   if (isPetsLoading) {
-    return (
-      <div className="min-h-screen bg-theme-gradient">
-        <div className="container mx-auto px-4 py-6">
-          <div className="flex items-center gap-4 mb-6">
-            <Skeleton className="h-10 w-10 rounded-full" />
-            <div className="space-y-2">
-              <Skeleton className="h-8 w-48" />
-              <Skeleton className="h-4 w-32" />
-            </div>
-          </div>
-          <div className="grid lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-2">
-              <Skeleton className="h-[400px] rounded-lg" />
-            </div>
-            <div>
-              <Skeleton className="h-[300px] rounded-lg" />
-            </div>
-          </div>
-        </div>
-      </div>
-    );
+    return <DetailLoadingSkeleton />;
   }
 
   if (!petId || !pet) {
-    return <NotFound />;
+    return (
+      <DetailNotFound
+        entityName="Pet"
+        backTo="/?tab=pets"
+        backLabel="Back to Pets"
+      />
+    );
   }
 
   const PetIcon = getPetIcon(pet.petType);
 
   return (
-    <div className="min-h-screen bg-theme-gradient">
-      <div className="container mx-auto px-4 py-6">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
-              <ArrowLeft className="h-5 w-5" />
-            </Button>
-            <div className="flex items-center gap-3">
-              {pet.photoUrl ? (
-                <BlossomImage
-                  src={pet.photoUrl}
-                  alt={pet.name}
-                  className="h-14 w-14 rounded-full object-cover border-2 border-primary/20"
-                />
-              ) : (
-                <div className="p-3 rounded-full bg-primary/10">
-                  <PetIcon className="h-8 w-8 text-primary" />
-                </div>
-              )}
-              <div>
-                <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
-                  {pet.name}
-                  {pet.isNeutered && (
-                    <Heart className="h-5 w-5 text-green-600 fill-green-600" />
-                  )}
-                </h1>
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  <Badge variant="outline">{pet.petType}</Badge>
-                  {(pet.species || pet.breed) && (
-                    <span className="text-sm">
-                      {[pet.species, pet.breed].filter(Boolean).join(' - ')}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
+    <DetailPageShell
+      backTo="/?tab=pets"
+      backLabel="Back to Pets"
+      icon={
+        pet.photoUrl ? (
+          <BlossomImage
+            src={pet.photoUrl}
+            alt={pet.name}
+            className="h-12 w-12 rounded-full object-cover border-2 border-primary/20"
+            enableViewer
+            viewerTitle={`${pet.name} - Photo`}
+          />
+        ) : (
+          <div className="p-2.5 rounded-full bg-primary/10">
+            <PetIcon className="h-6 w-6 text-primary" />
           </div>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setPetDialogOpen(true)}
-            >
-              <Edit className="h-4 w-4 mr-2" />
-              <span className="hidden sm:inline">Edit Pet</span>
+        )
+      }
+      title={pet.name}
+      badges={
+        <>
+          {pet.isNeutered && (
+            <Heart className="h-4 w-4 text-green-600 fill-green-600 shrink-0" aria-label="Spayed/Neutered" />
+          )}
+          <Badge variant="outline">{pet.petType}</Badge>
+          {pet.isArchived && <Badge variant="secondary">Archived</Badge>}
+        </>
+      }
+      subtitle={
+        pet.species || pet.breed
+          ? [pet.species, pet.breed].filter(Boolean).join(' - ')
+          : undefined
+      }
+      actions={
+        <>
+          <Button size="sm" onClick={handleAddVetVisit}>
+            <Plus className="h-4 w-4 sm:mr-2" />
+            <span className="hidden sm:inline">Log Vet Visit</span>
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setPetDialogOpen(true)}>
+            <Edit className="h-4 w-4 sm:mr-2" />
+            <span className="hidden sm:inline">Edit</span>
+          </Button>
+          {pet.isArchived ? (
+            <Button variant="outline" size="sm" onClick={handleRestorePet} disabled={isRestoringPet}>
+              <ArchiveRestore className="h-4 w-4 sm:mr-2" />
+              <span className="hidden sm:inline">{isRestoringPet ? 'Restoring...' : 'Restore'}</span>
             </Button>
-            <Button
-              size="sm"
-              onClick={handleAddVetVisit}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              <span className="hidden sm:inline">Log Vet Visit</span>
+          ) : (
+            <Button variant="outline" size="sm" onClick={() => setArchiveDialogOpen(true)}>
+              <Archive className="h-4 w-4 sm:mr-2" />
+              <span className="hidden sm:inline">Archive</span>
             </Button>
-          </div>
-        </div>
-
+          )}
+          <Button variant="destructive" size="sm" onClick={() => setDeletePetDialogOpen(true)}>
+            <Trash2 className="h-4 w-4 sm:mr-2" />
+            <span className="hidden sm:inline">Delete</span>
+          </Button>
+        </>
+      }
+    >
+      <div>
         {/* Main Content */}
         <div className="grid lg:grid-cols-3 gap-6">
           {/* Left Column - Pet Details */}
@@ -456,7 +478,12 @@ export function PetDetailPage() {
                             <Stethoscope className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
                             <div>
                               <p className="text-xs font-medium text-muted-foreground">Vet Clinic</p>
-                              <p className="text-sm">{linkedVet.name}</p>
+                              <Link
+                                to={`/asset/company/${encodeURIComponent(linkedVet.id)}`}
+                                className="text-sm text-primary hover:underline"
+                              >
+                                {linkedVet.name}
+                              </Link>
                             </div>
                           </div>
                           {linkedVet.phone && (
@@ -803,7 +830,18 @@ export function PetDetailPage() {
         pet={pet}
       />
 
-      {/* Delete Confirmation Dialog */}
+      <ArchiveConfirmDialog
+        isOpen={archiveDialogOpen}
+        onClose={() => setArchiveDialogOpen(false)}
+        assetType="pet"
+        asset={pet}
+        onConfirm={async () => {
+          await archivePet(pet.id, true);
+          navigate('/?tab=pets');
+        }}
+      />
+
+      {/* Delete Vet Visit Confirmation Dialog */}
       <AlertDialog open={!!deletingVetVisit} onOpenChange={() => setDeletingVetVisit(undefined)}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -814,8 +852,8 @@ export function PetDetailPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction 
-              onClick={handleDeleteVetVisit} 
+            <AlertDialogAction
+              onClick={handleDeleteVetVisit}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               Delete
@@ -823,7 +861,37 @@ export function PetDetailPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+
+      {/* Delete Pet Confirmation Dialog */}
+      <AlertDialog open={deletePetDialogOpen} onOpenChange={setDeletePetDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Pet?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently remove "{pet.name}" and all associated vet visits and records. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeletingPet}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeletePet}
+              disabled={isDeletingPet}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {isDeletingPet ? 'Deleting...' : 'Delete'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </DetailPageShell>
+  );
+}
+
+export function PetDetailPage() {
+  return (
+    <DetailPageGate>
+      <PetDetailContent />
+    </DetailPageGate>
   );
 }
 

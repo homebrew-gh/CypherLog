@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
 import { Menu, Settings, Car, Shield, HelpCircle, TreePine, Palette, RefreshCw, Coins, PawPrint, Building2, Scale } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -23,11 +23,9 @@ import { TabNavigation } from '@/components/TabNavigation';
 import { AddTabDialog } from '@/components/AddTabDialog';
 import { GlobalSearchDialog } from '@/components/GlobalSearchDialog';
 import { SearchButton } from '@/components/SearchButton';
-import { WarrantyDetailDialog } from '@/components/WarrantyDetailDialog';
 import { MaintenanceDetailDialog } from '@/components/MaintenanceDetailDialog';
-import { WarrantyDialog } from '@/components/WarrantyDialog';
 import { MaintenanceDialog } from '@/components/MaintenanceDialog';
-import type { Company, Warranty, MaintenanceSchedule } from '@/lib/types';
+import type { MaintenanceSchedule } from '@/lib/types';
 import {
   HomeTab,
   AppliancesTab,
@@ -39,7 +37,6 @@ import {
   PetsTab,
 } from '@/components/tabs';
 import { useTabPreferences, AVAILABLE_TABS, type TabId } from '@/hooks/useTabPreferences';
-import { useApplyColorTheme } from '@/hooks/useColorTheme';
 import { useDataSyncStatus } from '@/hooks/useDataSyncStatus';
 
 const VALID_TAB_IDS = new Set<string>(['home', ...AVAILABLE_TABS.map(t => t.id)]);
@@ -50,16 +47,12 @@ const Index = () => {
     description: 'Manage your home appliances, vehicles, warranties, pets, projects, and maintenance schedules.',
   });
 
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const session = useServerSession();
   // The app's data screens need a server session and a household (ServerGate handles the rest).
   const ready = session.status === 'signed-in' && !!session.household;
   const { preferences, setActiveTab, isLoading: _isPreferencesLoading } = useTabPreferences();
   const { isSynced: isDataSynced } = useDataSyncStatus();
-  
-  // Apply color theme to document root
-  useApplyColorTheme();
 
   // Wire ?tab=<validTabId> query parameter to activate the requested tab and clear it
   useEffect(() => {
@@ -89,9 +82,7 @@ const Index = () => {
   
   // Global search state
   const [searchOpen, setSearchOpen] = useState(false);
-  const [viewingWarranty, setViewingWarranty] = useState<Warranty | undefined>();
   const [viewingMaintenance, setViewingMaintenance] = useState<MaintenanceSchedule | undefined>();
-  const [editingWarranty, setEditingWarranty] = useState<Warranty | undefined>();
   const [editingMaintenance, setEditingMaintenance] = useState<MaintenanceSchedule | undefined>();
   
   // Scroll target state for navigating to specific sections within tabs
@@ -104,10 +95,6 @@ const Index = () => {
     if (target) {
       setTimeout(() => setScrollTarget(undefined), 500);
     }
-  };
-
-  const handleSelectCompany = (company: Company) => {
-    navigate(`/asset/company/${encodeURIComponent(company.id)}`);
   };
 
   const renderTabContent = () => {
@@ -335,34 +322,10 @@ const Index = () => {
       <GlobalSearchDialog
         open={searchOpen}
         onOpenChange={setSearchOpen}
-        onSelectCompany={handleSelectCompany}
-        onSelectWarranty={setViewingWarranty}
         onSelectMaintenance={setViewingMaintenance}
       />
 
       {/* Detail dialogs opened from search */}
-      {viewingWarranty && (
-        <WarrantyDetailDialog
-          isOpen={!!viewingWarranty}
-          onClose={() => setViewingWarranty(undefined)}
-          warranty={viewingWarranty}
-          onEdit={() => {
-            const target = viewingWarranty;
-            setViewingWarranty(undefined);
-            setEditingWarranty(target);
-          }}
-          onDelete={() => setViewingWarranty(undefined)}
-        />
-      )}
-
-      {editingWarranty && (
-        <WarrantyDialog
-          isOpen={!!editingWarranty}
-          onClose={() => setEditingWarranty(undefined)}
-          warranty={editingWarranty}
-        />
-      )}
-
       {viewingMaintenance && (
         <MaintenanceDetailDialog
           isOpen={!!viewingMaintenance}

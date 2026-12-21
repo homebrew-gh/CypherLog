@@ -1,13 +1,13 @@
 import { utils } from '@start9labs/start-sdk'
 import { storeJson } from '../fileModels/store.json'
 import { sdk } from '../sdk'
-import { dataDir, mounts, uiAddresses, uiPort } from '../utils'
+import { dataDir, mounts, normalizePublicUrl, uiAddresses, uiPort } from '../utils'
 
 const { InputSpec, Value } = sdk
 
 /** Run the server CLI in a throwaway container on the package volume (the server must be stopped). */
 async function cli(effects: Parameters<typeof uiAddresses>[0], args: string[], input?: string) {
-  const chosen = (await storeJson.read((s) => s.publicUrl).once()) ?? ''
+  const chosen = normalizePublicUrl(await storeJson.read((s) => s.publicUrl).once())
   const addresses = (await uiAddresses(effects).once()) ?? []
   const publicUrl = chosen || addresses[0] || `http://localhost:${uiPort}`
   return sdk.SubContainer.withTemp(effects, { imageId: 'main' }, mounts(), 'cypherlog-cli', async (sub) => {

@@ -3,6 +3,7 @@ import { Plus, Upload, X, FileText, Image, AlertCircle, Trash2, MoreVertical } f
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -12,7 +13,7 @@ import { useApplianceActions } from '@/hooks/useAppliances';
 import { useCustomRooms } from '@/hooks/useCustomRooms';
 import { useUploadFile, useDeleteFile, useCanUploadFiles } from '@/hooks/useUploadFile';
 import { toast } from '@/hooks/useToast';
-import type { Appliance } from '@/lib/types';
+import { ITEM_CATEGORIES, type Appliance, type ItemCategory } from '@/lib/types';
 import { logger } from '@/lib/logger';
 
 interface ApplianceDialogProps {
@@ -32,12 +33,28 @@ export function ApplianceDialog({ isOpen, onClose, appliance }: ApplianceDialogP
   const [showAddRoom, setShowAddRoom] = useState(false);
   const [newRoom, setNewRoom] = useState('');
 
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<{
+    model: string;
+    category: ItemCategory;
+    manufacturer: string;
+    modelNumber: string;
+    serialNumber: string;
+    purchaseDate: string;
+    price: string;
+    room: string;
+    notes: string;
+    receiptUrl: string;
+    manualUrl: string;
+  }>({
     model: '',
+    category: 'appliance',
     manufacturer: '',
+    modelNumber: '',
+    serialNumber: '',
     purchaseDate: '',
     price: '',
     room: '',
+    notes: '',
     receiptUrl: '',
     manualUrl: '',
   });
@@ -53,20 +70,28 @@ export function ApplianceDialog({ isOpen, onClose, appliance }: ApplianceDialogP
       if (appliance) {
         setFormData({
           model: appliance.model,
+          category: appliance.category ?? 'appliance',
           manufacturer: appliance.manufacturer,
+          modelNumber: appliance.modelNumber || '',
+          serialNumber: appliance.serialNumber || '',
           purchaseDate: appliance.purchaseDate,
           price: appliance.price || '',
           room: appliance.room,
+          notes: appliance.notes || '',
           receiptUrl: appliance.receiptUrl || '',
           manualUrl: appliance.manualUrl || '',
         });
       } else {
         setFormData({
           model: '',
+          category: 'appliance',
           manufacturer: '',
+          modelNumber: '',
+          serialNumber: '',
           purchaseDate: '',
           price: '',
           room: '',
+          notes: '',
           receiptUrl: '',
           manualUrl: '',
         });
@@ -115,14 +140,12 @@ export function ApplianceDialog({ isOpen, onClose, appliance }: ApplianceDialogP
 
   const handleRemoveFile = async (type: 'receipt' | 'manual', deleteFromServer: boolean = false) => {
     const url = type === 'receipt' ? formData.receiptUrl : formData.manualUrl;
-    
-    // Clear the URL from form data first
+
     setFormData(prev => ({
       ...prev,
       [type === 'receipt' ? 'receiptUrl' : 'manualUrl']: '',
     }));
 
-    // Optionally delete from server
     if (deleteFromServer && url) {
       try {
         await deleteFile(url);
@@ -153,8 +176,8 @@ export function ApplianceDialog({ isOpen, onClose, appliance }: ApplianceDialogP
   const handleSubmit = async () => {
     if (!formData.model.trim()) {
       toast({
-        title: 'Model required',
-        description: 'Please enter the appliance model.',
+        title: 'Name required',
+        description: 'Please enter the item name.',
         variant: 'destructive',
       });
       return;
@@ -172,23 +195,26 @@ export function ApplianceDialog({ isOpen, onClose, appliance }: ApplianceDialogP
     setIsSubmitting(true);
     try {
       if (isEditing && appliance) {
-        await updateAppliance(appliance.id, formData);
+        await updateAppliance(appliance.id, {
+          ...formData,
+          isArchived: appliance.isArchived,
+        });
         toast({
-          title: 'Appliance updated',
-          description: 'Your appliance has been updated successfully.',
+          title: 'Item updated',
+          description: 'Your item has been updated successfully.',
         });
       } else {
         await createAppliance(formData);
         toast({
-          title: 'Appliance added',
-          description: 'Your appliance has been added successfully.',
+          title: 'Item added',
+          description: 'Your item has been added successfully.',
         });
       }
       onClose();
     } catch {
       toast({
         title: 'Error',
-        description: `Failed to ${isEditing ? 'update' : 'add'} appliance. Please try again.`,
+        description: `Failed to ${isEditing ? 'update' : 'add'} item. Please try again.`,
         variant: 'destructive',
       });
     } finally {
@@ -200,19 +226,39 @@ export function ApplianceDialog({ isOpen, onClose, appliance }: ApplianceDialogP
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-[95vw] sm:max-w-lg max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{isEditing ? 'Edit Appliance' : 'Add Appliance'}</DialogTitle>
+          <DialogTitle>{isEditing ? 'Edit Item' : 'Add Item'}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4 py-4">
-          {/* Model/Description */}
+          {/* Item Name */}
           <div className="space-y-2">
-            <Label htmlFor="model">Model/Description *</Label>
+            <Label htmlFor="model">Item Name *</Label>
             <Input
               id="model"
               value={formData.model}
               onChange={(e) => setFormData(prev => ({ ...prev, model: e.target.value }))}
-              placeholder="Enter appliance model/type"
+              placeholder="e.g., Refrigerator, Table Saw, Laptop"
             />
+          </div>
+
+          {/* Category */}
+          <div className="space-y-2">
+            <Label htmlFor="item-category">Category</Label>
+            <Select
+              value={formData.category}
+              onValueChange={(value) => setFormData(prev => ({ ...prev, category: value as ItemCategory }))}
+            >
+              <SelectTrigger id="item-category">
+                <SelectValue placeholder="Select a category" />
+              </SelectTrigger>
+              <SelectContent>
+                {ITEM_CATEGORIES.map((cat) => (
+                  <SelectItem key={cat.value} value={cat.value}>
+                    {cat.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {/* Manufacturer */}
@@ -224,6 +270,30 @@ export function ApplianceDialog({ isOpen, onClose, appliance }: ApplianceDialogP
               onChange={(e) => setFormData(prev => ({ ...prev, manufacturer: e.target.value }))}
               placeholder="Enter manufacturer name"
             />
+          </div>
+
+          {/* Model Number & Serial Number */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label htmlFor="modelNumber">Model Number</Label>
+              <Input
+                id="modelNumber"
+                value={formData.modelNumber}
+                onChange={(e) => setFormData(prev => ({ ...prev, modelNumber: e.target.value }))}
+                placeholder="e.g., RF28R7351SR"
+                className="font-mono text-sm"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="serialNumber">Serial Number</Label>
+              <Input
+                id="serialNumber"
+                value={formData.serialNumber}
+                onChange={(e) => setFormData(prev => ({ ...prev, serialNumber: e.target.value }))}
+                placeholder="e.g., SN123456789"
+                className="font-mono text-sm"
+              />
+            </div>
           </div>
 
           {/* Purchase/Install Date */}
@@ -294,6 +364,18 @@ export function ApplianceDialog({ isOpen, onClose, appliance }: ApplianceDialogP
             )}
           </div>
 
+          {/* Notes */}
+          <div className="space-y-2">
+            <Label htmlFor="item-notes">Notes</Label>
+            <Textarea
+              id="item-notes"
+              value={formData.notes}
+              onChange={(e) => setFormData(prev => ({ ...prev, notes: e.target.value }))}
+              placeholder="Warranty details, filter sizes, quirks, where purchased..."
+              rows={3}
+            />
+          </div>
+
           {/* Receipt Upload */}
           <div className="space-y-2">
             <Label>Purchase Receipt</Label>
@@ -332,7 +414,7 @@ export function ApplianceDialog({ isOpen, onClose, appliance }: ApplianceDialogP
                   </span>
                 </TooltipTrigger>
                 <TooltipContent>
-                  {!canUploadFiles 
+                  {!canUploadFiles
                     ? 'File uploads are only available to household owners and contributors'
                     : 'Upload receipt image or PDF'
                   }
@@ -362,10 +444,10 @@ export function ApplianceDialog({ isOpen, onClose, appliance }: ApplianceDialogP
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem onClick={() => handleRemoveFile('receipt', false)}>
                       <X className="h-4 w-4 mr-2" />
-                      Remove from appliance
+                      Remove from item
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem 
+                    <DropdownMenuItem
                       onClick={() => handleRemoveFile('receipt', true)}
                       className="text-destructive focus:text-destructive"
                     >
@@ -416,7 +498,7 @@ export function ApplianceDialog({ isOpen, onClose, appliance }: ApplianceDialogP
                   </span>
                 </TooltipTrigger>
                 <TooltipContent>
-                  {!canUploadFiles 
+                  {!canUploadFiles
                     ? 'File uploads are only available to household owners and contributors'
                     : 'Upload manual PDF or document'
                   }
@@ -446,10 +528,10 @@ export function ApplianceDialog({ isOpen, onClose, appliance }: ApplianceDialogP
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem onClick={() => handleRemoveFile('manual', false)}>
                       <X className="h-4 w-4 mr-2" />
-                      Remove from appliance
+                      Remove from item
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem 
+                    <DropdownMenuItem
                       onClick={() => handleRemoveFile('manual', true)}
                       className="text-destructive focus:text-destructive"
                     >
@@ -463,7 +545,7 @@ export function ApplianceDialog({ isOpen, onClose, appliance }: ApplianceDialogP
           </div>
         </div>
 
-        {/* Action Buttons - Bottom Left */}
+        {/* Action Buttons */}
         <div className="flex justify-start gap-2 pt-4 border-t">
           <Button onClick={handleSubmit} disabled={isSubmitting || isUploading}>
             {isSubmitting ? 'Saving...' : 'Save'}

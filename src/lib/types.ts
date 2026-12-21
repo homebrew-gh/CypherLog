@@ -10,13 +10,28 @@
  * UI Label: "My Stuff"
  * Code/Data: "Appliance" / "appliances"
  */
+export const ITEM_CATEGORIES = [
+  { value: 'appliance', label: 'Appliance' },
+  { value: 'equipment', label: 'Equipment' },
+  { value: 'tool', label: 'Tool' },
+  { value: 'electronics', label: 'Electronics' },
+  { value: 'furniture', label: 'Furniture' },
+  { value: 'other', label: 'Other' },
+] as const;
+
+export type ItemCategory = typeof ITEM_CATEGORIES[number]['value'];
+
 export interface Appliance {
   id: string;
   model: string;
+  category?: ItemCategory;
   manufacturer: string;
+  modelNumber?: string;
+  serialNumber?: string;
   purchaseDate: string; // MM/DD/YYYY format
   price?: string; // Purchase price (e.g., "$599.99")
   room: string;
+  notes?: string;
   receiptUrl?: string;
   manualUrl?: string;
   isArchived?: boolean; // Whether this appliance is archived

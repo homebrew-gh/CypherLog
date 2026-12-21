@@ -1,7 +1,9 @@
-/** The signed-in person's menu: who they are, which household, and signing out. */
-import { Check, ChevronDown, Home, LogOut, Server } from 'lucide-react';
+/** The signed-in person's menu: who they are, which household, settings links, and signing out. */
+import { Link } from 'react-router-dom';
+import { Bell, Check, ChevronDown, Home, Inbox, LogOut, Server, Users } from 'lucide-react';
 import { useNostrLogin } from '@nostrify/react/login';
 
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -12,10 +14,12 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useServerSession } from '@/contexts/ServerSessionContext';
+import { useDrafts } from '@/hooks/server/useDrafts';
 import { isNativeApp } from '@/lib/api/server';
 
 export function ServerAccountMenu() {
   const { profile, households, household, setHousehold, signOut, setServerUrl } = useServerSession();
+  const { data: drafts = [] } = useDrafts();
   const { logins, removeLogin } = useNostrLogin();
   if (!profile) return null;
 
@@ -26,12 +30,21 @@ export function ServerAccountMenu() {
   };
 
   const initial = (profile.display_name || profile.username).slice(0, 1).toUpperCase();
+  const hasDrafts = drafts.length > 0;
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="gap-2 rounded-full pl-1 pr-3 h-9" aria-label="Account menu">
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/15 text-primary text-sm font-semibold">{initial}</span>
+        <Button variant="ghost" className="relative gap-2 rounded-full pl-1 pr-3 h-9" aria-label="Account menu">
+          <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-primary/15 text-primary text-sm font-semibold">
+            {initial}
+            {hasDrafts && (
+              <span
+                className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-background"
+                aria-label={`${drafts.length} pending drafts`}
+              />
+            )}
+          </span>
           <span className="hidden sm:inline max-w-32 truncate text-sm">{household?.title}</span>
           <ChevronDown className="h-3.5 w-3.5 opacity-60" />
         </Button>
@@ -50,6 +63,30 @@ export function ServerAccountMenu() {
             {h.slug === household?.slug && <Check className="h-4 w-4 text-primary" />}
           </DropdownMenuItem>
         ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link to="/household?tab=members">
+            <Users className="h-4 w-4 mr-2" />
+            <span className="flex-1">Household &amp; Members</span>
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link to="/household?tab=notifications">
+            <Bell className="h-4 w-4 mr-2" />
+            <span className="flex-1">Notifications</span>
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link to="/household?tab=drafts">
+            <Inbox className="h-4 w-4 mr-2" />
+            <span className="flex-1">Drafts</span>
+            {hasDrafts && (
+              <Badge variant="secondary" className="ml-2 text-[10px] px-1.5 py-0">
+                {drafts.length}
+              </Badge>
+            )}
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         {isNativeApp() && (
           <DropdownMenuItem onClick={() => setServerUrl(null)}>

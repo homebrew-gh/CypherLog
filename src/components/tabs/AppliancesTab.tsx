@@ -20,7 +20,12 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { ApplianceDialog } from '@/components/ApplianceDialog';
 import { useAppliances } from '@/hooks/useAppliances';
 import { useUserPreferences } from '@/hooks/useTabPreferences';
-import type { Appliance } from '@/lib/types';
+import { cn } from '@/lib/utils';
+import { ITEM_CATEGORIES, type Appliance, type ItemCategory } from '@/lib/types';
+
+function getCategoryLabel(category?: string): string {
+  return ITEM_CATEGORIES.find((c) => c.value === category)?.label ?? 'Appliance';
+}
 
 interface AppliancesTabProps {
   scrollTarget?: string;
@@ -33,6 +38,7 @@ export function AppliancesTab({ scrollTarget }: AppliancesTabProps) {
 
   // View mode: 'active' or 'archived'
   const [showArchived, setShowArchived] = useState(false);
+  const [categoryFilter, setCategoryFilter] = useState<'all' | ItemCategory>('all');
 
   // Dialog state (for Add)
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -45,7 +51,27 @@ export function AppliancesTab({ scrollTarget }: AppliancesTabProps) {
   // Filter appliances based on archive state
   const activeAppliances = useMemo(() => appliances.filter(a => !a.isArchived), [appliances]);
   const archivedAppliances = useMemo(() => appliances.filter(a => a.isArchived), [appliances]);
-  const displayedAppliances = showArchived ? archivedAppliances : activeAppliances;
+  const archiveFiltered = showArchived ? archivedAppliances : activeAppliances;
+
+  const categoryCounts = useMemo(() => {
+    const counts = new Map<ItemCategory, number>();
+    for (const a of archiveFiltered) {
+      const cat = a.category ?? 'appliance';
+      counts.set(cat, (counts.get(cat) ?? 0) + 1);
+    }
+    return counts;
+  }, [archiveFiltered]);
+
+  const showCategoryFilters = categoryCounts.size >= 2;
+  const effectiveCategory: 'all' | ItemCategory =
+    showCategoryFilters && categoryFilter !== 'all' && categoryCounts.has(categoryFilter)
+      ? categoryFilter
+      : 'all';
+
+  const displayedAppliances = useMemo(() => {
+    if (effectiveCategory === 'all') return archiveFiltered;
+    return archiveFiltered.filter((a) => (a.category ?? 'appliance') === effectiveCategory);
+  }, [archiveFiltered, effectiveCategory]);
 
   // Refs for room sections
   const roomRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -202,6 +228,44 @@ export function AppliancesTab({ scrollTarget }: AppliancesTabProps) {
           )}
         </div>
       </div>
+
+      {!isLoading && showCategoryFilters && (
+        <div className="flex flex-wrap gap-1.5 mb-4">
+          <button
+            type="button"
+            onClick={() => setCategoryFilter('all')}
+            className={cn(
+              'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-colors',
+              effectiveCategory === 'all'
+                ? 'bg-primary text-primary-foreground'
+                : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground',
+            )}
+          >
+            <span>All</span>
+            <span className="text-[10px] opacity-80">{archiveFiltered.length}</span>
+          </button>
+          {ITEM_CATEGORIES.filter((cat) => categoryCounts.has(cat.value)).map((cat) => {
+            const count = categoryCounts.get(cat.value) ?? 0;
+            const isSelected = effectiveCategory === cat.value;
+            return (
+              <button
+                key={cat.value}
+                type="button"
+                onClick={() => setCategoryFilter(cat.value)}
+                className={cn(
+                  'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-colors',
+                  isSelected
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground',
+                )}
+              >
+                <span>{cat.label}</span>
+                <span className="text-[10px] opacity-80">{count}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {isLoading ? (
         viewMode === 'list' ? (
@@ -383,11 +447,14 @@ function ApplianceCard({ appliance }: ApplianceCardProps) {
       to={`/asset/appliance/${appliance.id}`}
       className="group relative flex flex-col p-4 rounded-xl border-2 border-border bg-gradient-to-br from-card to-muted/30 hover:border-primary/50 hover:shadow-md transition-all duration-200"
     >
-      {/* Icon */}
-      <div className="flex items-start justify-between mb-3">
+      {/* Icon & Category */}
+      <div className="flex items-start justify-between gap-2 mb-3">
         <div className="p-2 rounded-lg bg-primary/10 group-hover:bg-primary/20 transition-colors">
           <Package className="h-5 w-5 text-primary" />
         </div>
+        <Badge variant="outline" className="text-[11px] font-normal">
+          {getCategoryLabel(appliance.category)}
+        </Badge>
       </div>
 
       {/* Model/Name */}
@@ -395,12 +462,21 @@ function ApplianceCard({ appliance }: ApplianceCardProps) {
         {appliance.model}
       </h3>
 
-      {/* Manufacturer */}
-      {appliance.manufacturer && (
-        <p className="text-sm text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mb-2">
-          <Building2 className="h-3.5 w-3.5" />
-          <span className="truncate">{appliance.manufacturer}</span>
-        </p>
+      {/* Manufacturer & Model Number */}
+      {(appliance.manufacturer || appliance.modelNumber) && (
+        <div className="flex items-center gap-2 flex-wrap mb-2">
+          {appliance.manufacturer && (
+            <p className="text-sm text-slate-500 dark:text-slate-400 flex items-center gap-1.5 min-w-0">
+              <Building2 className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{appliance.manufacturer}</span>
+            </p>
+          )}
+          {appliance.modelNumber && (
+            <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-muted text-muted-foreground truncate max-w-full">
+              {appliance.modelNumber}
+            </span>
+          )}
+        </div>
       )}
 
       {/* Purchase Date */}

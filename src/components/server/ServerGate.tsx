@@ -4,7 +4,8 @@
  * first household.
  */
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { AlertTriangle, KeyRound, Loader2, LockKeyhole, Server, Home } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { AlertTriangle, KeyRound, Loader2, LockKeyhole, Server, Home, UserPlus } from 'lucide-react';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -20,7 +21,14 @@ import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { nip19 } from 'nostr-tools';
 import { ApiError, ServerUnreachableError } from '@/lib/api/client';
 import { isNativeApp, normalizeServerUrl, getStoredServerUrl } from '@/lib/api/server';
-import { acceptInvitation, confirmPasswordReset, createHousehold, signInWithNostr, signInWithPassword } from '@/lib/api/session';
+import {
+  acceptInvitation,
+  acceptInvitationSignedIn,
+  confirmPasswordReset,
+  createHousehold,
+  signInWithNostr,
+  signInWithPassword,
+} from '@/lib/api/session';
 
 function explain(e: unknown): string {
   if (e instanceof ServerUnreachableError) return 'The server could not be reached. Check the address and your connection.';
@@ -352,6 +360,171 @@ export function ResetPasswordPage() {
         <ErrorLine text={error} />
         <Button type="submit" className="w-full" disabled={busy || !password}>
           {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Set password
+        </Button>
+      </form>
+    </Shell>
+  );
+}
+
+/**
+ * `/invite#token=…`: accept a household invitation link while signed in or while creating a new
+ * username/password account.
+ */
+export function AcceptInvitePage() {
+  const session = useServerSession();
+  const navigate = useNavigate();
+  const token = new URLSearchParams(window.location.hash.slice(1)).get('token') ?? '';
+  const [username, setUsername] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [password, setPassword] = useState('');
+  const [again, setAgain] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  if (!token) {
+    return (
+      <Shell icon={<UserPlus className="h-5 w-5 text-primary" />} title="Invitation link incomplete" description="Open the full invitation link you were given, including everything after the #.">
+        <Button className="w-full" onClick={() => navigate('/')}>Go to Cypher Log</Button>
+      </Shell>
+    );
+  }
+
+  if (session.status === 'no-server') {
+    return <ServerAddress />;
+  }
+
+  if (session.status === 'loading') {
+    return <LoadingAnimation size="md" message="Checking invitation..." />;
+  }
+
+  if (session.status === 'unreachable') {
+    return <Unreachable />;
+  }
+
+  if (session.status === 'signed-in') {
+    const handleJoin = async () => {
+      setBusy(true);
+      setError(null);
+      try {
+        const res = await acceptInvitationSignedIn(token);
+        await session.refresh();
+        if (res.household) session.setHousehold(res.household);
+        navigate('/');
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 404) {
+          setError('This invitation has expired, was revoked, or was already used.');
+        } else if (err instanceof ApiError && err.isConflict) {
+          setError('You are already a member of this household.');
+        } else {
+          setError(explain(err));
+        }
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    return (
+      <Shell
+        icon={<UserPlus className="h-5 w-5 text-primary" />}
+        title="Accept Household Invitation"
+        description={`Signed in as ${session.profile?.display_name || session.profile?.username}. Join this household to access its shared records.`}
+      >
+        <ErrorLine text={error} />
+        <Button className="w-full" onClick={() => void handleJoin()} disabled={busy}>
+          {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+          Accept &amp; Join Household
+        </Button>
+        <Button variant="ghost" className="w-full" onClick={() => navigate('/')} disabled={busy}>
+          Cancel
+        </Button>
+      </Shell>
+    );
+  }
+
+  const handleSignup = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!username.trim()) return setError('Choose a username.');
+    if (password.length < 8) return setError('Use a password with at least 8 characters.');
+    if (password !== again) return setError("The two passwords don't match.");
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await acceptInvitation({
+        token,
+        username: username.trim().toLowerCase(),
+        displayName: displayName.trim() || username.trim(),
+        password,
+      });
+      await session.refresh();
+      if (res.household) session.setHousehold(res.household);
+      navigate('/');
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) {
+        setError('This invitation has expired, was revoked, or was already used.');
+      } else if (err instanceof ApiError && err.isConflict) {
+        setError('That username is already taken.');
+      } else {
+        setError(explain(err));
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Shell
+      icon={<UserPlus className="h-5 w-5 text-primary" />}
+      title="Accept Invitation"
+      description="Create your account to join the household."
+    >
+      <form onSubmit={(e) => void handleSignup(e)} className="space-y-3">
+        <div className="space-y-2">
+          <Label htmlFor="invite-username">Username</Label>
+          <Input
+            id="invite-username"
+            autoCapitalize="none"
+            autoComplete="username"
+            placeholder="lowercase letters, digits, - or _"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            disabled={busy}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="invite-display-name">Display name</Label>
+          <Input
+            id="invite-display-name"
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            disabled={busy}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="invite-password">Password</Label>
+          <Input
+            id="invite-password"
+            type="password"
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            disabled={busy}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="invite-password-again">Confirm password</Label>
+          <Input
+            id="invite-password-again"
+            type="password"
+            autoComplete="new-password"
+            value={again}
+            onChange={(e) => setAgain(e.target.value)}
+            disabled={busy}
+          />
+        </div>
+        <ErrorLine text={error} />
+        <Button type="submit" className="w-full" disabled={busy || !username || !password}>
+          {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+          Create Account &amp; Join
         </Button>
       </form>
     </Shell>

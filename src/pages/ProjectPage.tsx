@@ -1,5 +1,5 @@
-import { useState, useRef } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useState, useRef, useEffect } from 'react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { 
   FolderKanban, 
   ArrowLeft, 
@@ -35,6 +35,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { BlossomImage } from '@/components/BlossomMedia';
 import { TaskList, MaterialsList, BudgetTracker, ResearchPlanningCard } from '@/components/project';
+import { useServerSession } from '@/contexts/ServerSessionContext';
 import { useProjectById, useProjects, useProjectActions } from '@/hooks/useProjects';
 import { useProjectEntries, useProjectEntryActions } from '@/hooks/useProjectEntries';
 import { useCompanies, useCompanyById } from '@/hooks/useCompanies';
@@ -239,6 +240,12 @@ function NewEntryDialog({
     });
   };
 
+  useEffect(() => {
+    if (isOpen) {
+      resetForm();
+    }
+  }, [isOpen]);
+
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
@@ -257,8 +264,8 @@ function NewEntryDialog({
         logger.error('File upload error:', error);
         if (error instanceof NoPrivateServerError) {
           toast({
-            title: 'No media server configured',
-            description: 'Please configure a media server in Settings to upload photos.',
+            title: 'Uploads unavailable',
+            description: 'File uploads are only available to household owners and contributors.',
             variant: 'destructive',
           });
         } else {
@@ -436,7 +443,7 @@ function NewEntryDialog({
             
             {!canUploadFiles && (
               <p className="text-xs text-muted-foreground">
-                Configure a media server in Settings to upload photos.
+                File uploads are only available to household owners and contributors.
               </p>
             )}
           </div>
@@ -473,6 +480,7 @@ function EditProjectDialog({
   onClose: () => void;
   project: Project;
 }) {
+  const navigate = useNavigate();
   const { updateProject, archiveProject, deleteProject } = useProjectActions();
   const { data: companies = [] } = useCompanies();
   
@@ -488,6 +496,21 @@ function EditProjectDialog({
     notes: project.notes || '',
     companyIds: project.companyIds || [] as string[],
   });
+
+  useEffect(() => {
+    if (isOpen) {
+      setFormData({
+        name: project.name,
+        description: project.description || '',
+        startDate: project.startDate,
+        targetCompletionDate: project.targetCompletionDate || '',
+        status: project.status || 'planning',
+        budget: project.budget || '',
+        notes: project.notes || '',
+        companyIds: project.companyIds || [],
+      });
+    }
+  }, [isOpen, project]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -561,7 +584,7 @@ function EditProjectDialog({
         description: 'Project has been permanently deleted.',
       });
       // Navigate back since project no longer exists
-      window.location.href = '/?tab=projects';
+      navigate('/?tab=projects');
     } catch {
       toast({
         title: 'Error',
@@ -805,6 +828,8 @@ function LinkedCompanyCard({ companyId }: { companyId: string }) {
 
 export function ProjectPage() {
   const { projectId } = useParams<{ projectId: string }>();
+  const { status: sessionStatus } = useServerSession();
+  const isSignedIn = sessionStatus !== 'signed-out' && sessionStatus !== 'no-server';
   const project = useProjectById(projectId);
   const { isLoading } = useProjects();
   const { data: entries = [], isLoading: isEntriesLoading } = useProjectEntries(projectId);
@@ -828,6 +853,20 @@ export function ProjectPage() {
       });
     }
   };
+
+  if (!isSignedIn) {
+    return (
+      <div className="min-h-screen bg-theme-gradient tool-pattern-bg">
+        <div className="container max-w-4xl mx-auto px-4 py-8">
+          <Card className="border-dashed">
+            <CardContent className="py-12 text-center">
+              <p className="text-muted-foreground">Please log in to view this project.</p>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    );
+  }
 
   if (isLoading) {
     return (

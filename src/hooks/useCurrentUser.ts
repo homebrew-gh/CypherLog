@@ -1,10 +1,10 @@
+import { type NostrEvent, type NostrMetadata } from '@nostrify/nostrify';
 import { type NLoginType, NUser, useNostrLogin } from '@nostrify/react/login';
 import { useNostr } from '@nostrify/react';
 import { useCallback, useMemo, useRef, useEffect } from 'react';
 
 import { clearAmberAndroidSignerCache, obtainAmberAndroidSigner } from '@/lib/amberAndroidSigner';
 import { AMBER_PERMISSION_SCHEMA_VERSION } from '@/lib/amberNip55Permissions';
-import { useAuthor } from './useAuthor.ts';
 import { logger } from '@/lib/logger';
 
 export function useCurrentUser() {
@@ -75,14 +75,11 @@ export function useCurrentUser() {
   }, [logins, loginToUser]);
 
   const user = users[0] as NUser | undefined;
-  const author = useAuthor(user?.pubkey);
 
-  // Memoize the return value to prevent unnecessary re-renders
-  // When author.data changes, this will create a new object reference
-  // but only when the underlying data actually changes
   return useMemo(() => ({
     user,
     users,
-    ...author.data,
-  }), [user, users, author.data]);
+    event: undefined as NostrEvent | undefined,
+    metadata: undefined as NostrMetadata | undefined,
+  }), [user, users]);
 }

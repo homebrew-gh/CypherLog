@@ -52,6 +52,7 @@ export function toMaintenance(r: ServerRecord, featureName: (id: unknown) => str
     mileageInterval: num(r.usage_interval),
     intervalType: usageUnit === 'hours' ? 'hours' : usageUnit ? 'miles' : undefined,
     isLogOnly: !!r.is_log_only,
+    nextDueDate: str(r.next_due_date),
     isArchived: !!r.is_archived,
     pubkey: r.owner_user_id,
     createdAt: createdAt(r.created_utc),
@@ -177,7 +178,26 @@ function parseDateString(dateStr: string): Date | null {
   return date;
 }
 
-// Add frequency to a date
+// Parse ISO YYYY-MM-DD date string to local Date (avoids UTC offset shifts)
+function parseIsoDateString(dateStr: string): Date | null {
+  if (!dateStr) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr.trim());
+  if (!match) return null;
+  const year = parseInt(match[1], 10);
+  const month = parseInt(match[2], 10) - 1;
+  const day = parseInt(match[3], 10);
+  const date = new Date(year, month, day);
+  if (isNaN(date.getTime())) return null;
+  return date;
+}
+
+function startOfToday(): Date {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return today;
+}
+
+// Add frequency to a date with end-of-month clamping (e.g., Jan 31 + 1 month -> Feb 28/29)
 function addFrequencyToDate(date: Date, frequency: number, frequencyUnit: MaintenanceSchedule['frequencyUnit']): Date {
   const newDate = new Date(date);
   switch (frequencyUnit) {
@@ -187,12 +207,24 @@ function addFrequencyToDate(date: Date, frequency: number, frequencyUnit: Mainte
     case 'weeks':
       newDate.setDate(newDate.getDate() + (frequency * 7));
       break;
-    case 'months':
+    case 'months': {
+      const targetDay = newDate.getDate();
+      newDate.setDate(1);
       newDate.setMonth(newDate.getMonth() + frequency);
+      const lastDayOfMonth = new Date(newDate.getFullYear(), newDate.getMonth() + 1, 0).getDate();
+      newDate.setDate(Math.min(targetDay, lastDayOfMonth));
       break;
-    case 'years':
+    }
+    case 'years': {
+      const targetMonth = newDate.getMonth();
+      const targetDay = newDate.getDate();
+      newDate.setDate(1);
       newDate.setFullYear(newDate.getFullYear() + frequency);
+      newDate.setMonth(targetMonth);
+      const lastDayOfMonth = new Date(newDate.getFullYear(), targetMonth + 1, 0).getDate();
+      newDate.setDate(Math.min(targetDay, lastDayOfMonth));
       break;
+    }
   }
   return newDate;
 }
@@ -223,14 +255,14 @@ export function calculateNextDueDate(
   const startDate = parseDateString(purchaseDate);
   if (!startDate) return null;
 
-  const now = new Date();
+  const today = startOfToday();
   let nextDue = new Date(startDate);
 
-  // Keep adding frequency until we get a future date
+  // Keep adding frequency until we get today or a future date
   // Add safety limit to prevent infinite loops
   let iterations = 0;
   const maxIterations = 1000;
-  while (nextDue <= now && iterations < maxIterations) {
+  while (nextDue < today && iterations < maxIterations) {
     nextDue = addFrequencyToDate(nextDue, frequency, frequencyUnit);
     iterations++;
   }
@@ -241,6 +273,74 @@ export function calculateNextDueDate(
   }
 
   return nextDue;
+}
+
+// Resolve a schedule's due date and overdue/due-soon status using server nextDueDate when present,
+// falling back to local calculation and comparing against local start-of-today.
+export function resolveMaintenanceDueStatus(
+  maint: MaintenanceSchedule,
+  fallbackReferenceDate?: string,
+  lastCompletionDate?: string
+): { nextDue: Date | null; overdue: boolean; dueSoon: boolean } {
+  if (maint.isLogOnly) {
+    return { nextDue: null, overdue: false, dueSoon: false };
+  }
+
+  let nextDue: Date | null = null;
+  if (maint.nextDueDate) {
+    nextDue = parseIsoDateString(maint.nextDueDate) ?? parseDateString(maint.nextDueDate);
+  }
+  if (!nextDue && fallbackReferenceDate && maint.frequency && maint.frequencyUnit) {
+    nextDue = calculateNextDueDate(fallbackReferenceDate, maint.frequency, maint.frequencyUnit, lastCompletionDate);
+  }
+
+  if (!nextDue) {
+    return { nextDue: null, overdue: false, dueSoon: false };
+  }
+
+  const dueDay = new Date(nextDue.getFullYear(), nextDue.getMonth(), nextDue.getDate());
+  const today = startOfToday();
+  const sevenDaysFromToday = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 7);
+
+  const overdue = dueDay < today;
+  const dueSoon = !overdue && dueDay <= sevenDaysFromToday;
+  return { nextDue, overdue, dueSoon };
+}
+
+// Infer whether a vehicle/schedule tracks usage in hours or miles.
+export function getVehicleUsageUnit(
+  vehicle?: { vehicleType?: string; engineHours?: string; hobbsTime?: string },
+  maint?: { intervalType?: string }
+): 'miles' | 'hours' {
+  if (maint?.intervalType === 'hours') return 'hours';
+  if (maint?.intervalType === 'miles') return 'miles';
+  if (
+    vehicle?.vehicleType === 'Boat' ||
+    vehicle?.vehicleType === 'Plane' ||
+    vehicle?.vehicleType === 'Farm Machinery' ||
+    vehicle?.engineHours ||
+    vehicle?.hobbsTime
+  ) {
+    return 'hours';
+  }
+  return 'miles';
+}
+
+// Format a usage reading (stripping commas so values like "45,000" never render as "NaN mi").
+export function formatUsageReading(
+  value: string | number | undefined | null,
+  unit: 'miles' | 'hours' = 'miles',
+  short = false
+): string {
+  if (value === undefined || value === null || value === '') return '';
+  const cleaned = typeof value === 'number' ? value : Number(String(value).replace(/,/g, '').trim());
+  const label = short
+    ? (unit === 'hours' ? 'hrs' : 'mi')
+    : (unit === 'hours' ? 'hours' : 'miles');
+  if (Number.isFinite(cleaned)) {
+    return `${cleaned.toLocaleString()} ${label}`;
+  }
+  return `${String(value).trim()} ${label}`;
 }
 
 // Format date for display
@@ -263,7 +363,8 @@ export function isOverdue(
   if (!frequency || !frequencyUnit) return false;
   const nextDue = calculateNextDueDate(purchaseDate, frequency, frequencyUnit, lastCompletionDate);
   if (!nextDue) return false;
-  return nextDue < new Date();
+  const dueDay = new Date(nextDue.getFullYear(), nextDue.getMonth(), nextDue.getDate());
+  return dueDay < startOfToday();
 }
 
 // Check if maintenance is due soon (within 7 days)
@@ -276,7 +377,8 @@ export function isDueSoon(
   if (!frequency || !frequencyUnit) return false;
   const nextDue = calculateNextDueDate(purchaseDate, frequency, frequencyUnit, lastCompletionDate);
   if (!nextDue) return false;
-  const now = new Date();
-  const sevenDaysFromNow = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-  return nextDue <= sevenDaysFromNow && nextDue >= now;
+  const dueDay = new Date(nextDue.getFullYear(), nextDue.getMonth(), nextDue.getDate());
+  const today = startOfToday();
+  const sevenDaysFromToday = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 7);
+  return dueDay <= sevenDaysFromToday && dueDay >= today;
 }

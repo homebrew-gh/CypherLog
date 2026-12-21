@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Archive, Trash2, AlertTriangle, Wrench, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -94,13 +94,16 @@ export function ArchiveConfirmDialog({
   }, [maintenance, warranties, asset.id, assetType, linkedActions]);
 
   // Initialize default actions when dialog opens
-  useState(() => {
+  useEffect(() => {
+    if (!isOpen) return;
     const defaults: Record<string, 'archive' | 'delete' | 'none'> = {};
     linkedItems.forEach(item => {
       defaults[item.tabName.toLowerCase()] = 'archive';
     });
     setLinkedActions(defaults);
-  });
+    // Only reset defaults when the dialog opens or target asset changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, asset.id]);
 
   const handleActionChange = (tabKey: string, action: 'archive' | 'delete' | 'none') => {
     setLinkedActions(prev => ({

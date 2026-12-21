@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
 import { Menu, Settings, Car, Shield, HelpCircle, TreePine, Palette, RefreshCw, Coins, PawPrint, Building2, Scale } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -19,16 +19,14 @@ import { CompanyTypeManagementDialog } from '@/components/CompanyTypeManagementD
 import { DisplaySettingsDialog } from '@/components/DisplaySettingsDialog';
 import { CurrencySettingsDialog } from '@/components/CurrencySettingsDialog';
 import { WeightSettingsDialog } from '@/components/WeightSettingsDialog';
-import { DonateSection } from '@/components/DonateSection';
 import { TabNavigation } from '@/components/TabNavigation';
 import { AddTabDialog } from '@/components/AddTabDialog';
-import { LoadingAnimation } from '@/components/LoadingAnimation';
 import { GlobalSearchDialog } from '@/components/GlobalSearchDialog';
 import { SearchButton } from '@/components/SearchButton';
-import { CompanyDetailDialog } from '@/components/CompanyDetailDialog';
 import { WarrantyDetailDialog } from '@/components/WarrantyDetailDialog';
 import { MaintenanceDetailDialog } from '@/components/MaintenanceDetailDialog';
-import { FeatureTourDialog } from '@/components/FeatureTourDialog';
+import { WarrantyDialog } from '@/components/WarrantyDialog';
+import { MaintenanceDialog } from '@/components/MaintenanceDialog';
 import type { Company, Warranty, MaintenanceSchedule } from '@/lib/types';
 import {
   HomeTab,
@@ -40,16 +38,20 @@ import {
   ProjectsTab,
   PetsTab,
 } from '@/components/tabs';
-import { useTabPreferences, type TabId } from '@/hooks/useTabPreferences';
+import { useTabPreferences, AVAILABLE_TABS, type TabId } from '@/hooks/useTabPreferences';
 import { useApplyColorTheme } from '@/hooks/useColorTheme';
 import { useDataSyncStatus } from '@/hooks/useDataSyncStatus';
+
+const VALID_TAB_IDS = new Set<string>(['home', ...AVAILABLE_TABS.map(t => t.id)]);
 
 const Index = () => {
   useSeoMeta({
     title: 'Cypher Log - Home Ownership Management',
-    description: 'Manage your home appliances and maintenance schedules with Nostr.',
+    description: 'Manage your home appliances, vehicles, warranties, pets, projects, and maintenance schedules.',
   });
 
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const session = useServerSession();
   // The app's data screens need a server session and a household (ServerGate handles the rest).
   const ready = session.status === 'signed-in' && !!session.household;
@@ -59,13 +61,17 @@ const Index = () => {
   // Apply color theme to document root
   useApplyColorTheme();
 
-  // Simple loading state - only wait for profile to load, data loads in background
-  const isInitialLoading = false;
-  
-  // Determine loading message
-  const loadingMessage = "Loading your data...";
-  const loadingSubMessage = "Fetching from Nostr relays";
-  
+  // Wire ?tab=<validTabId> query parameter to activate the requested tab and clear it
+  useEffect(() => {
+    const requestedTab = searchParams.get('tab');
+    if (requestedTab && VALID_TAB_IDS.has(requestedTab)) {
+      setActiveTab(requestedTab as TabId);
+      const next = new URLSearchParams(searchParams);
+      next.delete('tab');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams, setActiveTab]);
+
   // Data sync is happening in background - show indicator but don't block UI
   const isBackgroundSyncing = ready && !isDataSynced;
 
@@ -76,7 +82,6 @@ const Index = () => {
   const [warrantyTypeManagementOpen, setWarrantyTypeManagementOpen] = useState(false);
   const [petTypeManagementOpen, setPetTypeManagementOpen] = useState(false);
   const [companyTypeManagementOpen, setCompanyTypeManagementOpen] = useState(false);
-  const [_encryptionSettingsOpen, _setEncryptionSettingsOpen] = useState(false);
   const [displaySettingsOpen, setDisplaySettingsOpen] = useState(false);
   const [currencySettingsOpen, setCurrencySettingsOpen] = useState(false);
   const [weightSettingsOpen, setWeightSettingsOpen] = useState(false);
@@ -84,12 +89,10 @@ const Index = () => {
   
   // Global search state
   const [searchOpen, setSearchOpen] = useState(false);
-  const [viewingCompany, setViewingCompany] = useState<Company | undefined>();
   const [viewingWarranty, setViewingWarranty] = useState<Warranty | undefined>();
   const [viewingMaintenance, setViewingMaintenance] = useState<MaintenanceSchedule | undefined>();
-  
-  // Feature tour state
-  const [featureTourOpen, setFeatureTourOpen] = useState(false);
+  const [editingWarranty, setEditingWarranty] = useState<Warranty | undefined>();
+  const [editingMaintenance, setEditingMaintenance] = useState<MaintenanceSchedule | undefined>();
   
   // Scroll target state for navigating to specific sections within tabs
   const [scrollTarget, setScrollTarget] = useState<string | undefined>(undefined);
@@ -101,6 +104,10 @@ const Index = () => {
     if (target) {
       setTimeout(() => setScrollTarget(undefined), 500);
     }
+  };
+
+  const handleSelectCompany = (company: Company) => {
+    navigate(`/asset/company/${encodeURIComponent(company.id)}`);
   };
 
   const renderTabContent = () => {
@@ -119,7 +126,7 @@ const Index = () => {
       case 'vehicles':
         return <VehiclesTab scrollTarget={scrollTarget} />;
       case 'warranties':
-        return <WarrantiesTab />;
+        return <WarrantiesTab scrollTarget={scrollTarget} />;
       case 'companies':
         return <CompaniesTab scrollTarget={scrollTarget} />;
       case 'projects':
@@ -144,7 +151,7 @@ const Index = () => {
           <div className="container mx-auto px-4 py-3 flex items-center justify-between">
             {/* Left - Menu & Logo */}
             <div className="flex items-center gap-3">
-              {ready && !isInitialLoading && (
+              {ready && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" size="icon" className="rounded-full">
@@ -213,7 +220,7 @@ const Index = () => {
 
             {/* Right - Search, Theme Toggle (logged-in only), House Key Tip & Login */}
             <div className="flex items-center gap-2">
-              {ready && !isInitialLoading && (
+              {ready && (
                 <SearchButton onClick={() => setSearchOpen(true)} />
               )}
               {ready && <ThemeToggle />}
@@ -223,21 +230,14 @@ const Index = () => {
         </header>
 
         {/* Tab Navigation - Only shown when logged in and initial auth is complete */}
-        {ready && !isInitialLoading && (
+        {ready && (
           <TabNavigation onAddTabClick={() => setAddTabDialogOpen(true)} />
         )}
       </div>
 
       {/* Main Content */}
       <main className="container mx-auto px-4 py-8">
-        {isInitialLoading ? (
-          // Initial loading - shows during profile fetch and initial data sync
-          <LoadingAnimation 
-            size="md"
-            message={loadingMessage}
-            subMessage={loadingSubMessage}
-          />
-        ) : !ready ? (
+        {!ready ? (
           // No server, not signed in, or no household yet
           <ServerGate>{null}</ServerGate>
         ) : (
@@ -257,11 +257,6 @@ const Index = () => {
             {/* Tab Content */}
             {renderTabContent()}
 
-            {/* Donate Section */}
-            <section>
-              <DonateSection />
-            </section>
-
             {/* Footer */}
             <footer className="text-center py-8 text-sm text-muted-foreground space-y-2">
               <p className="flex items-center justify-center gap-3 flex-wrap">
@@ -280,11 +275,6 @@ const Index = () => {
                 <Link to="/license" className="hover:text-primary transition-colors">
                   MIT License
                 </Link>
-              </p>
-              <p>
-                <a href="https://shakespeare.diy" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">
-                  Vibed with Shakespeare
-                </a>
               </p>
             </footer>
           </div>
@@ -345,30 +335,31 @@ const Index = () => {
       <GlobalSearchDialog
         open={searchOpen}
         onOpenChange={setSearchOpen}
-        onSelectCompany={setViewingCompany}
+        onSelectCompany={handleSelectCompany}
         onSelectWarranty={setViewingWarranty}
         onSelectMaintenance={setViewingMaintenance}
       />
 
       {/* Detail dialogs opened from search */}
-      {viewingCompany && (
-        <CompanyDetailDialog
-          isOpen={!!viewingCompany}
-          onClose={() => setViewingCompany(undefined)}
-          company={viewingCompany}
-          onEdit={() => {}} // View-only from search
-          onDelete={() => setViewingCompany(undefined)}
-        />
-      )}
-
-
       {viewingWarranty && (
         <WarrantyDetailDialog
           isOpen={!!viewingWarranty}
           onClose={() => setViewingWarranty(undefined)}
           warranty={viewingWarranty}
-          onEdit={() => {}} // View-only from search
+          onEdit={() => {
+            const target = viewingWarranty;
+            setViewingWarranty(undefined);
+            setEditingWarranty(target);
+          }}
           onDelete={() => setViewingWarranty(undefined)}
+        />
+      )}
+
+      {editingWarranty && (
+        <WarrantyDialog
+          isOpen={!!editingWarranty}
+          onClose={() => setEditingWarranty(undefined)}
+          warranty={editingWarranty}
         />
       )}
 
@@ -377,15 +368,22 @@ const Index = () => {
           isOpen={!!viewingMaintenance}
           onClose={() => setViewingMaintenance(undefined)}
           maintenance={viewingMaintenance}
-          onEdit={() => {}} // View-only from search
+          onEdit={() => {
+            const target = viewingMaintenance;
+            setViewingMaintenance(undefined);
+            setEditingMaintenance(target);
+          }}
         />
       )}
 
-      {/* Feature Tour */}
-      <FeatureTourDialog
-        isOpen={featureTourOpen}
-        onClose={() => setFeatureTourOpen(false)}
-      />
+      {editingMaintenance && (
+        <MaintenanceDialog
+          isOpen={!!editingMaintenance}
+          onClose={() => setEditingMaintenance(undefined)}
+          maintenance={editingMaintenance}
+          mode={editingMaintenance.vehicleId ? 'vehicle' : 'appliance'}
+        />
+      )}
     </div>
   );
 };

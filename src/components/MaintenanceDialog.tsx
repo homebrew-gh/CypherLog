@@ -23,13 +23,14 @@ interface MaintenanceDialogProps {
   maintenance?: MaintenanceSchedule; // If provided, we're editing
   preselectedApplianceId?: string;
   preselectedVehicleId?: string;
+  preselectedHomeFeature?: string;
   mode?: 'appliance' | 'vehicle'; // Which type of maintenance
 }
 
 // Special value for "Add custom feature" option
 const ADD_CUSTOM_FEATURE = '__add_custom__';
 
-export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApplianceId, preselectedVehicleId, mode = 'appliance' }: MaintenanceDialogProps) {
+export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApplianceId, preselectedVehicleId, preselectedHomeFeature, mode = 'appliance' }: MaintenanceDialogProps) {
   const { data: appliances = [] } = useAppliances();
   const { data: vehicles = [] } = useVehicles();
   const { data: companies = [] } = useCompanies();
@@ -63,6 +64,7 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
 
   const isEditing = !!maintenance;
   const isVehicleMode = mode === 'vehicle' || (isEditing && maintenance.vehicleId);
+  const isLogOnly = !!(isEditing && maintenance?.isLogOnly);
 
   // Get the selected appliance or vehicle for displaying purchase date
   const selectedAppliance = appliances.find(a => a.id === formData.applianceId);
@@ -82,7 +84,7 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
   const previewBaseDateStr = formData.lastCompletedDate || purchaseDate || new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
   
   // Calculate preview for scheduled maintenance
-  const previewDueDate = formData.frequency
+  const previewDueDate = !isLogOnly && formData.frequency
     ? calculateNextDueDate(
         previewBaseDateStr,
         parseInt(formData.frequency, 10),
@@ -96,7 +98,7 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
     if (isOpen) {
       setShowCustomFeatureInput(false);
       setCustomFeatureName('');
-      setParts([]);
+      setParts(maintenance?.parts ? [...maintenance.parts] : []);
       setShowAddPart(false);
       setNewPart({ name: '', partNumber: '', cost: '' });
       if (maintenance) {
@@ -117,7 +119,7 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
         setFormData({
           applianceId: preselectedApplianceId || '',
           vehicleId: preselectedVehicleId || '',
-          homeFeature: '',
+          homeFeature: preselectedHomeFeature || '',
           companyId: '',
           description: '',
           partNumber: '',
@@ -129,11 +131,15 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
         });
       }
     }
-  }, [isOpen, maintenance, preselectedApplianceId, preselectedVehicleId]);
+  }, [isOpen, maintenance, preselectedApplianceId, preselectedVehicleId, preselectedHomeFeature]);
 
   const handleHomeFeatureChange = (value: string) => {
     if (value === ADD_CUSTOM_FEATURE) {
       setShowCustomFeatureInput(true);
+      setFormData(prev => ({ ...prev, homeFeature: '' }));
+    } else if (value === '__none__') {
+      setShowCustomFeatureInput(false);
+      setCustomFeatureName('');
       setFormData(prev => ({ ...prev, homeFeature: '' }));
     } else {
       setShowCustomFeatureInput(false);
@@ -223,9 +229,9 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
       return;
     }
 
-    // Frequency is required for recurring maintenance
-    const frequency = parseInt(formData.frequency, 10);
-    if (!frequency || frequency < 1) {
+    // Frequency is required for recurring (non-log-only) maintenance
+    const frequency = formData.frequency ? parseInt(formData.frequency, 10) : undefined;
+    if (!isLogOnly && (!frequency || frequency < 1)) {
       toast({
         title: 'Valid frequency required',
         description: 'Please enter a valid frequency number for scheduled maintenance.',
@@ -245,10 +251,12 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
         companyId: formData.companyId || undefined,
         description: formData.description.trim(),
         parts: parts.length > 0 ? parts : undefined,
-        frequency: frequency,
-        frequencyUnit: formData.frequencyUnit,
+        isLogOnly: isLogOnly ? true : undefined,
+        frequency: isLogOnly ? undefined : frequency,
+        frequencyUnit: isLogOnly ? undefined : formData.frequencyUnit,
         mileageInterval: mileageInterval && mileageInterval > 0 ? mileageInterval : undefined,
         intervalType: mileageInterval && mileageInterval > 0 ? formData.intervalType : undefined,
+        ...(isEditing && maintenance?.isArchived !== undefined ? { isArchived: maintenance.isArchived } : {}),
       };
 
       if (isEditing && maintenance) {
@@ -593,7 +601,7 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
           </div>
 
           {/* Frequency */}
-          {(
+          {!isLogOnly && (
             <div className="space-y-2">
               <Label>Frequency *</Label>
               <div className="flex gap-2">

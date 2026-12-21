@@ -23,9 +23,11 @@ import { AlertTriangle } from 'lucide-react';
 
 export interface LoginAreaProps {
   className?: string;
+  /** Disable client-side key generation / signup on invite-only self-hosted servers. */
+  allowSignup?: boolean;
 }
 
-export function LoginArea({ className }: LoginAreaProps) {
+export function LoginArea({ className, allowSignup = true }: LoginAreaProps) {
   const { currentUser } = useLoggedInAccounts();
   const login = useLoginActions();
   const [loginDialogOpen, setLoginDialogOpen] = useState(false);
@@ -86,6 +88,7 @@ export function LoginArea({ className }: LoginAreaProps) {
     <div className={cn("inline-flex items-center justify-center", className)}>
       {currentUser ? (
         <AccountSwitcher
+          hideProfileEdit={!allowSignup}
           onAddAccountClick={() => {
             setExpandSecondaryLogin(false);
             setLoginDialogOpen(true);
@@ -108,14 +111,16 @@ export function LoginArea({ className }: LoginAreaProps) {
             >
               <span className="truncate">Log in</span>
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setSignupDialogOpen(true)}
-              className="flex shrink-0 items-center gap-2 rounded-full px-4 py-2 font-medium"
-            >
-              Sign up
-            </Button>
+            {allowSignup && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setSignupDialogOpen(true)}
+                className="flex shrink-0 items-center gap-2 rounded-full px-4 py-2 font-medium"
+              >
+                Sign up
+              </Button>
+            )}
           </div>
 
           <Dialog
@@ -140,8 +145,7 @@ export function LoginArea({ className }: LoginAreaProps) {
                   </Alert>
                 )}
                 <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                  In Amber, choose <strong>Manual for new app</strong>, then open <strong>Permissions</strong>. Amber&apos;s
-                  default <strong>Basic</strong> mode does not keep Cypher Log&apos;s custom event-kind permissions.
+                  Cypher Log only asks Amber to sign a one-time NIP-98 sign-in event (kind 27235) to verify your account with your server.
                 </div>
                 <Button
                   type="button"
@@ -189,13 +193,15 @@ export function LoginArea({ className }: LoginAreaProps) {
             >
               <span className="truncate">Log in</span>
             </Button>
-            <Button
-              onClick={() => setSignupDialogOpen(true)}
-              variant="outline"
-              className="flex items-center gap-2 px-4 py-2 rounded-full font-medium transition-all"
-            >
-              <span>Sign up</span>
-            </Button>
+            {allowSignup && (
+              <Button
+                onClick={() => setSignupDialogOpen(true)}
+                variant="outline"
+                className="flex items-center gap-2 px-4 py-2 rounded-full font-medium transition-all"
+              >
+                <span>Sign up</span>
+              </Button>
+            )}
           </div>
         </div>
       )}
@@ -210,10 +216,12 @@ export function LoginArea({ className }: LoginAreaProps) {
         expandSecondaryOnOpen={expandSecondaryLogin}
       />
 
-      <SignupDialog
-        isOpen={signupDialogOpen}
-        onClose={() => setSignupDialogOpen(false)}
-      />
+      {allowSignup && (
+        <SignupDialog
+          isOpen={signupDialogOpen}
+          onClose={() => setSignupDialogOpen(false)}
+        />
+      )}
     </div>
   );
 }

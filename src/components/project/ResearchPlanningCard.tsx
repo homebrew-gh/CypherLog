@@ -42,6 +42,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useProjectResearch, useProjectResearchActions } from '@/hooks/useProjectResearch';
 import { useUploadFile, useCanUploadFiles, NoPrivateServerError } from '@/hooks/useUploadFile';
+import { BlossomDocumentLink } from '@/components/BlossomMedia';
 import { toast } from '@/hooks/useToast';
 import type { ProjectResearchNote, ProjectResearchDocument } from '@/lib/types';
 
@@ -85,14 +86,11 @@ function ResearchNoteItem({
                 <ul className="space-y-1">
                   {note.documents!.map((doc, i) => (
                     <li key={i}>
-                      <a
+                      <BlossomDocumentLink
                         href={doc.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                        name={doc.name || doc.url}
                         className="text-primary hover:underline text-sm"
-                      >
-                        {doc.name || doc.url}
-                      </a>
+                      />
                     </li>
                   ))}
                 </ul>
@@ -201,8 +199,8 @@ export function ResearchPlanningCard({ projectId }: ResearchPlanningCardProps) {
       } catch (err) {
         if (err instanceof NoPrivateServerError) {
           toast({
-            title: 'No media server configured',
-            description: 'Configure a media server in Settings to upload documents.',
+            title: 'Uploads unavailable',
+            description: 'File uploads are only available to household owners and contributors.',
             variant: 'destructive',
           });
         } else {
@@ -391,14 +389,11 @@ export function ResearchPlanningCard({ projectId }: ResearchPlanningCardProps) {
                 <ul className="space-y-1 mb-2">
                   {formData.documents.map((doc, i) => (
                     <li key={i} className="flex items-center justify-between gap-2 text-sm">
-                      <a
+                      <BlossomDocumentLink
                         href={doc.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                        name={doc.name || doc.url}
                         className="text-primary truncate hover:underline"
-                      >
-                        {doc.name || doc.url}
-                      </a>
+                      />
                       <button
                         type="button"
                         onClick={() => removeDocument(i)}
@@ -427,7 +422,7 @@ export function ResearchPlanningCard({ projectId }: ResearchPlanningCardProps) {
                 {isUploading ? 'Uploading...' : <><Upload className="h-4 w-4 mr-2" /> Add document</>}
               </Button>
               {!canUploadFiles && (
-                <p className="text-xs text-muted-foreground">Configure a media server in Settings to upload files.</p>
+                <p className="text-xs text-muted-foreground">File uploads are only available to household owners and contributors.</p>
               )}
             </div>
 

@@ -314,7 +314,13 @@ export function MaterialsList({ projectId }: MaterialsListProps) {
                 {unpurchasedMaterials.length} to buy, {purchasedMaterials.length} purchased
               </CardDescription>
             </div>
-            <Button size="sm" onClick={() => setShowAddDialog(true)}>
+            <Button
+              size="sm"
+              onClick={() => {
+                resetForm();
+                setShowAddDialog(true);
+              }}
+            >
               <Plus className="h-4 w-4 mr-1" />
               Add Item
             </Button>
@@ -335,7 +341,10 @@ export function MaterialsList({ projectId }: MaterialsListProps) {
                 variant="outline" 
                 size="sm" 
                 className="mt-3"
-                onClick={() => setShowAddDialog(true)}
+                onClick={() => {
+                  resetForm();
+                  setShowAddDialog(true);
+                }}
               >
                 <Plus className="h-4 w-4 mr-1" />
                 Add First Item
@@ -364,8 +373,14 @@ export function MaterialsList({ projectId }: MaterialsListProps) {
       </Card>
 
       {/* Add Material Dialog */}
-      <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
-        <DialogContent className="max-w-md">
+      <Dialog
+        open={showAddDialog}
+        onOpenChange={(open) => {
+          if (open) resetForm();
+          setShowAddDialog(open);
+        }}
+      >
+        <DialogContent className="max-w-md max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Add Material or Expense</DialogTitle>
           </DialogHeader>
@@ -472,6 +487,16 @@ export function MaterialsList({ projectId }: MaterialsListProps) {
                 value={formData.vendor}
                 onChange={(e) => setFormData(prev => ({ ...prev, vendor: e.target.value }))}
                 placeholder="e.g., Home Depot"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="add-notes">Notes</Label>
+              <Input
+                id="add-notes"
+                value={formData.notes}
+                onChange={(e) => setFormData(prev => ({ ...prev, notes: e.target.value }))}
+                placeholder="Optional notes"
               />
             </div>
           </div>

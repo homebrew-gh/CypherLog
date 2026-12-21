@@ -18,7 +18,7 @@ import { CalendarExportDialog } from '@/components/CalendarExportDialog';
 import { useAppliances } from '@/hooks/useAppliances';
 import { useVehicles } from '@/hooks/useVehicles';
 import { useCustomHomeFeatures } from '@/hooks/useCustomHomeFeatures';
-import { useMaintenance, calculateNextDueDate, formatDueDate, isOverdue, isDueSoon } from '@/hooks/useMaintenance';
+import { useMaintenance, formatDueDate, resolveMaintenanceDueStatus, formatUsageReading, getVehicleUsageUnit } from '@/hooks/useMaintenance';
 import { useMaintenanceCompletions } from '@/hooks/useMaintenanceCompletions';
 import type { MaintenanceSchedule, Appliance, Vehicle, MaintenanceCompletion } from '@/lib/types';
 
@@ -48,7 +48,7 @@ function getMaintenanceDueDate(
   completions: MaintenanceCompletion[]
 ): Date | null {
   // Log-only maintenance has no due date
-  if (maintenance.isLogOnly || !maintenance.frequency || !maintenance.frequencyUnit) {
+  if (maintenance.isLogOnly) {
     return null;
   }
 
@@ -68,10 +68,9 @@ function getMaintenanceDueDate(
   const lastCompletionDate = maintenanceCompletions.length > 0 ? maintenanceCompletions[0].completedDate : undefined;
   
   // For home feature-only maintenance without a purchase date, use last completion or today
-  const _isHomeFeatureOnly = maintenance.homeFeature && !maintenance.applianceId && !maintenance.vehicleId;
   const effectivePurchaseDate = purchaseDate || (lastCompletionDate ? '' : new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }));
   
-  return calculateNextDueDate(effectivePurchaseDate, maintenance.frequency, maintenance.frequencyUnit, lastCompletionDate);
+  return resolveMaintenanceDueStatus(maintenance, effectivePurchaseDate, lastCompletionDate).nextDue;
 }
 
 // Sort maintenance items by due date (closest first)
@@ -268,26 +267,24 @@ export function MaintenanceTab({ scrollTarget }: MaintenanceTabProps) {
       </div>
 
       {/* Tab Toggle */}
-      {!showArchived && (
-        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'home' | 'vehicle')} className="w-full">
-          <TabsList className="grid w-full grid-cols-2 max-w-md">
-            <TabsTrigger value="home" className="flex items-center gap-2">
-              <Home className="h-4 w-4" />
-              <span>Home</span>
-              <Badge variant="secondary" className="ml-1 bg-primary/10 text-primary text-xs px-1.5">
-                {homeCount}
-              </Badge>
-            </TabsTrigger>
-            <TabsTrigger value="vehicle" className="flex items-center gap-2">
-              <Car className="h-4 w-4" />
-              <span>Vehicle</span>
-              <Badge variant="secondary" className="ml-1 bg-primary/10 text-primary text-xs px-1.5">
-                {vehicleCount}
-              </Badge>
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-      )}
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'home' | 'vehicle')} className="w-full">
+        <TabsList className="grid w-full grid-cols-2 max-w-md">
+          <TabsTrigger value="home" className="flex items-center gap-2">
+            <Home className="h-4 w-4" />
+            <span>Home</span>
+            <Badge variant="secondary" className="ml-1 bg-primary/10 text-primary text-xs px-1.5">
+              {homeCount}
+            </Badge>
+          </TabsTrigger>
+          <TabsTrigger value="vehicle" className="flex items-center gap-2">
+            <Car className="h-4 w-4" />
+            <span>Vehicle</span>
+            <Badge variant="secondary" className="ml-1 bg-primary/10 text-primary text-xs px-1.5">
+              {vehicleCount}
+            </Badge>
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
 
       {isLoading ? (
         <Card className="bg-card border-border">
@@ -389,9 +386,11 @@ function MaintenanceItem({
   // Calculate due dates - for home feature-only without completions, use a default start date
   const effectivePurchaseDate = hasValidPurchaseDate ? purchaseDate : (lastCompletionDate ? '' : new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }));
   
-  const nextDueDate = calculateNextDueDate(effectivePurchaseDate, maintenance.frequency, maintenance.frequencyUnit, lastCompletionDate);
-  const overdue = effectivePurchaseDate ? isOverdue(effectivePurchaseDate, maintenance.frequency, maintenance.frequencyUnit, lastCompletionDate) : false;
-  const dueSoon = effectivePurchaseDate ? isDueSoon(effectivePurchaseDate, maintenance.frequency, maintenance.frequencyUnit, lastCompletionDate) : false;
+  const { nextDue: nextDueDate, overdue, dueSoon } = resolveMaintenanceDueStatus(
+    maintenance,
+    effectivePurchaseDate,
+    lastCompletionDate
+  );
 
   const hasCompletions = completions.length > 0;
   
@@ -537,15 +536,11 @@ function VehicleMaintenanceItem({
 
   // For log-only maintenance, don't calculate due dates
   const isLogOnly = maintenance.isLogOnly;
-  const nextDueDate = !isLogOnly && maintenance.frequency && maintenance.frequencyUnit
-    ? calculateNextDueDate(purchaseDate, maintenance.frequency, maintenance.frequencyUnit, lastCompletionDate)
-    : null;
-  const overdue = !isLogOnly && purchaseDate && maintenance.frequency && maintenance.frequencyUnit
-    ? isOverdue(purchaseDate, maintenance.frequency, maintenance.frequencyUnit, lastCompletionDate)
-    : false;
-  const dueSoon = !isLogOnly && purchaseDate && maintenance.frequency && maintenance.frequencyUnit
-    ? isDueSoon(purchaseDate, maintenance.frequency, maintenance.frequencyUnit, lastCompletionDate)
-    : false;
+  const { nextDue: nextDueDate, overdue, dueSoon } = resolveMaintenanceDueStatus(
+    maintenance,
+    purchaseDate,
+    lastCompletionDate
+  );
 
   const hasCompletions = completions.length > 0;
 
@@ -684,7 +679,7 @@ function VehicleMaintenanceItem({
                     <span className="text-green-600 dark:text-green-400">•</span>
                     <Gauge className="h-4 w-4 text-green-600 dark:text-green-400 shrink-0" />
                     <span className="text-green-800 dark:text-green-200">
-                      {Number(completion.mileageAtCompletion).toLocaleString()} mi
+                      {formatUsageReading(completion.mileageAtCompletion, getVehicleUsageUnit(vehicle, maintenance), true)}
                     </span>
                   </>
                 )}
@@ -754,7 +749,11 @@ const HomeMaintenanceSection = forwardRef<HTMLDivElement, HomeMaintenanceSection
         // For home feature-only maintenance, use today as baseline if no purchase date
         const effectiveDate = purchaseDate || (lastCompletion?.completedDate ? '' : new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }));
         
-        const nextDue = calculateNextDueDate(effectiveDate, maint.frequency, maint.frequencyUnit, lastCompletion?.completedDate);
+        const { nextDue, overdue, dueSoon } = resolveMaintenanceDueStatus(
+          maint,
+          effectiveDate,
+          lastCompletion?.completedDate
+        );
         if (!nextDue) continue;
         
         // Include if overdue or within 6 months
@@ -763,8 +762,8 @@ const HomeMaintenanceSection = forwardRef<HTMLDivElement, HomeMaintenanceSection
             maintenance: maint,
             appliance,
             nextDue,
-            overdue: isOverdue(effectiveDate, maint.frequency, maint.frequencyUnit, lastCompletion?.completedDate),
-            dueSoon: isDueSoon(effectiveDate, maint.frequency, maint.frequencyUnit, lastCompletion?.completedDate),
+            overdue,
+            dueSoon,
           });
         }
       }
@@ -880,7 +879,7 @@ const HomeMaintenanceSection = forwardRef<HTMLDivElement, HomeMaintenanceSection
               <CardContent className="pt-0">
                 {upcomingMaintenance.length === 0 ? (
                   <p className="text-sm text-muted-foreground py-4 text-center">
-                    No maintenance due within 3 months
+                    No maintenance due within 6 months
                   </p>
                 ) : (
                   <ScrollArea className="h-[180px]">
@@ -1025,7 +1024,7 @@ const HomeMaintenanceSection = forwardRef<HTMLDivElement, HomeMaintenanceSection
                           const mCompletions = completions.filter(c => c.maintenanceId === m.id);
                           const lastCompletion = mCompletions[0];
                           const effectiveDate = lastCompletion?.completedDate ? '' : new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
-                          return isOverdue(effectiveDate, m.frequency, m.frequencyUnit, lastCompletion?.completedDate);
+                          return resolveMaintenanceDueStatus(m, effectiveDate, lastCompletion?.completedDate).overdue;
                         }).length;
                         
                         return (
@@ -1074,7 +1073,7 @@ const HomeMaintenanceSection = forwardRef<HTMLDivElement, HomeMaintenanceSection
                           if (m.isLogOnly) return false;
                           const mCompletions = completions.filter(c => c.maintenanceId === m.id);
                           const lastCompletion = mCompletions[0];
-                          return isOverdue(appliance.purchaseDate || '', m.frequency, m.frequencyUnit, lastCompletion?.completedDate);
+                          return resolveMaintenanceDueStatus(m, appliance.purchaseDate, lastCompletion?.completedDate).overdue;
                         }).length;
                         
                         return (
@@ -1160,6 +1159,7 @@ const HomeMaintenanceSection = forwardRef<HTMLDivElement, HomeMaintenanceSection
           }}
           mode="appliance"
           preselectedApplianceId={selectedApplianceId}
+          preselectedHomeFeature={selectedHomeFeature}
         />
       </div>
     );
@@ -1791,7 +1791,11 @@ const VehicleMaintenanceSection = forwardRef<HTMLDivElement, VehicleMaintenanceS
         const maintCompletions = completions.filter(c => c.maintenanceId === maint.id);
         const lastCompletion = maintCompletions[0];
         
-        const nextDue = calculateNextDueDate(purchaseDate, maint.frequency, maint.frequencyUnit, lastCompletion?.completedDate);
+        const { nextDue, overdue, dueSoon } = resolveMaintenanceDueStatus(
+          maint,
+          purchaseDate,
+          lastCompletion?.completedDate
+        );
         if (!nextDue) continue;
         
         // Include if overdue or within 6 months
@@ -1800,8 +1804,8 @@ const VehicleMaintenanceSection = forwardRef<HTMLDivElement, VehicleMaintenanceS
             maintenance: maint,
             vehicle,
             nextDue,
-            overdue: isOverdue(purchaseDate, maint.frequency, maint.frequencyUnit, lastCompletion?.completedDate),
-            dueSoon: isDueSoon(purchaseDate, maint.frequency, maint.frequencyUnit, lastCompletion?.completedDate),
+            overdue,
+            dueSoon,
           });
         }
       }
@@ -1924,7 +1928,7 @@ const VehicleMaintenanceSection = forwardRef<HTMLDivElement, VehicleMaintenanceS
               <CardContent className="pt-0">
                 {upcomingMaintenance.length === 0 ? (
                   <p className="text-sm text-muted-foreground py-4 text-center">
-                    No maintenance due within 3 months
+                    No maintenance due within 6 months
                   </p>
                 ) : (
                   <ScrollArea className="h-[180px]">
@@ -1999,7 +2003,7 @@ const VehicleMaintenanceSection = forwardRef<HTMLDivElement, VehicleMaintenanceS
                               {completion.mileageAtCompletion && (
                                 <p className="text-xs text-green-600 dark:text-green-400 flex items-center justify-end gap-1">
                                   <Gauge className="h-3 w-3" />
-                                  {Number(completion.mileageAtCompletion).toLocaleString()} mi
+                                  {formatUsageReading(completion.mileageAtCompletion, getVehicleUsageUnit(vehicle, maint), true)}
                                 </p>
                               )}
                             </div>
@@ -2017,10 +2021,22 @@ const VehicleMaintenanceSection = forwardRef<HTMLDivElement, VehicleMaintenanceS
           {/* Right Column - Vehicle List */}
           <Card className="bg-card border-border">
             <CardHeader className="pb-2">
-              <CardTitle className="text-base flex items-center gap-2">
-                <Car className="h-4 w-4 text-primary" />
-                Vehicles
-              </CardTitle>
+              <div className="flex items-center justify-between gap-2">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Car className="h-4 w-4 text-primary" />
+                  Vehicles
+                </CardTitle>
+                {untrackedVehicles.length > 0 && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setAddVehicleDialogOpen(true)}
+                  >
+                    <Plus className="h-4 w-4 mr-1" />
+                    Add Vehicle
+                  </Button>
+                )}
+              </div>
             </CardHeader>
             <CardContent className="pt-0">
               {trackedVehicles.length === 0 ? (
@@ -2047,7 +2063,7 @@ const VehicleMaintenanceSection = forwardRef<HTMLDivElement, VehicleMaintenanceS
                         if (m.isLogOnly) return false;
                         const mCompletions = completions.filter(c => c.maintenanceId === m.id);
                         const lastCompletion = mCompletions[0];
-                        return isOverdue(vehicle.purchaseDate || '', m.frequency, m.frequencyUnit, lastCompletion?.completedDate);
+                        return resolveMaintenanceDueStatus(m, vehicle.purchaseDate, lastCompletion?.completedDate).overdue;
                       }).length;
                       
                       const VehicleIcon = getVehicleTypeIcon(vehicle.vehicleType);
@@ -2066,12 +2082,16 @@ const VehicleMaintenanceSection = forwardRef<HTMLDivElement, VehicleMaintenanceS
                               <p className="font-medium truncate">{vehicle.name}</p>
                               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                                 <span>{vehicleTasks.length} task{vehicleTasks.length !== 1 ? 's' : ''}</span>
-                                {vehicle.mileage && (
+                                {(vehicle.mileage || vehicle.engineHours || vehicle.hobbsTime) && (
                                   <>
                                     <span>•</span>
                                     <span className="flex items-center gap-1">
                                       <Gauge className="h-3 w-3" />
-                                      {Number(vehicle.mileage).toLocaleString()} mi
+                                      {formatUsageReading(
+                                        vehicle.engineHours || vehicle.hobbsTime || vehicle.mileage,
+                                        getVehicleUsageUnit(vehicle),
+                                        true
+                                      )}
                                     </span>
                                   </>
                                 )}

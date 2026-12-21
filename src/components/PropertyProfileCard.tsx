@@ -151,11 +151,15 @@ export function PropertyProfileCard() {
     (property.yearBuilt != null ||
       property.squareFootage ||
       property.roofType ||
+      property.roofAge ||
       property.hvacType ||
+      property.heatingCooling ||
+      property.lotSize ||
       property.bedrooms != null ||
       property.bathrooms != null ||
       property.waterSource ||
-      property.sewerType);
+      property.sewerType ||
+      property.notes);
 
   return (
     <>
@@ -197,6 +201,9 @@ export function PropertyProfileCard() {
                   {property.squareFootage && (
                     <li>Square footage: {property.squareFootage}</li>
                   )}
+                  {property.lotSize && (
+                    <li>Lot size: {property.lotSize}</li>
+                  )}
                   {(property.bedrooms != null || property.bathrooms != null) && (
                     <li>
                       {[property.bedrooms != null && `${property.bedrooms} bed`, property.bathrooms != null && `${property.bathrooms} bath`]
@@ -204,16 +211,24 @@ export function PropertyProfileCard() {
                         .join(', ')}
                     </li>
                   )}
-                  {property.roofType && (
-                    <li>Roof: {property.roofType}{property.roofAge ? ` (${property.roofAge})` : ''}</li>
+                  {(property.roofType || property.roofAge) && (
+                    <li>
+                      Roof: {property.roofType || 'Unknown type'}{property.roofAge ? ` (${property.roofAge})` : ''}
+                    </li>
                   )}
                   {property.hvacType && (
                     <li>HVAC: {property.hvacType}</li>
+                  )}
+                  {property.heatingCooling && (
+                    <li>Heating / cooling: {property.heatingCooling}</li>
                   )}
                   {(property.waterSource || property.sewerType) && (
                     <li>
                       Water: {property.waterSource ?? '—'} · Sewer: {property.sewerType ?? '—'}
                     </li>
+                  )}
+                  {property.notes && (
+                    <li className="pt-1 whitespace-pre-wrap">{property.notes}</li>
                   )}
                 </ul>
               ) : (

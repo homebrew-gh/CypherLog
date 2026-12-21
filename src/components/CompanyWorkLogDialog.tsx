@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { DateInput } from '@/components/ui/date-input';
 import { Separator } from '@/components/ui/separator';
 import { LoadingAnimation } from '@/components/LoadingAnimation';
+import { BlossomDocumentLink } from '@/components/BlossomMedia';
 import { useCompanyWorkLogActions } from '@/hooks/useCompanyWorkLogs';
 import { useUploadFile } from '@/hooks/useUploadFile';
 import { toast } from '@/hooks/useToast';
@@ -301,14 +302,12 @@ export function CompanyWorkLogDialog({
             {formData.invoiceUrl ? (
               <div className="flex items-center gap-2 p-3 rounded-lg border bg-muted/30">
                 <FileText className="h-5 w-5 text-primary shrink-0" />
-                <a
+                <BlossomDocumentLink
                   href={formData.invoiceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  name="View invoice"
+                  icon={null}
                   className="text-sm text-primary hover:underline truncate flex-1 min-w-0"
-                >
-                  View invoice
-                </a>
+                />
                 <Button
                   type="button"
                   variant="ghost"

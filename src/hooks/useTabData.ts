@@ -4,6 +4,7 @@ import { useVehicles } from './useVehicles';
 import { useCompanies } from './useCompanies';
 import { useWarranties } from './useWarranties';
 import { usePets } from './usePets';
+import { useProjects } from './useProjects';
 import type { TabId } from '@/contexts/UserPreferencesContext';
 
 export interface TabDataInfo {
@@ -23,6 +24,7 @@ export function useTabData(tabId: TabId): TabDataInfo {
   const { data: companies = [] } = useCompanies();
   const { data: warranties = [] } = useWarranties();
   const { data: pets = [] } = usePets();
+  const { data: projects = [] } = useProjects();
 
   switch (tabId) {
     case 'appliances':
@@ -65,11 +67,10 @@ export function useTabData(tabId: TabId): TabDataInfo {
         itemNamePlural: 'warranties',
       };
 
-    // This tab doesn't have data yet (coming soon)
     case 'projects':
       return {
-        hasData: false,
-        count: 0,
+        hasData: projects.length > 0,
+        count: projects.length,
         itemName: 'project',
         itemNamePlural: 'projects',
       };
@@ -102,6 +103,7 @@ export function useAllTabsData(tabIds: TabId[]): Record<TabId, TabDataInfo> {
   const { data: companies = [] } = useCompanies();
   const { data: warranties = [] } = useWarranties();
   const { data: pets = [] } = usePets();
+  const { data: projects = [] } = useProjects();
 
   const result: Record<string, TabDataInfo> = {};
 
@@ -149,6 +151,15 @@ export function useAllTabsData(tabIds: TabId[]): Record<TabId, TabDataInfo> {
           count: warranties.length,
           itemName: 'warranty',
           itemNamePlural: 'warranties',
+        };
+        break;
+
+      case 'projects':
+        result[tabId] = {
+          hasData: projects.length > 0,
+          count: projects.length,
+          itemName: 'project',
+          itemNamePlural: 'projects',
         };
         break;
 

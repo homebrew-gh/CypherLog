@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Clock, Package, Wrench, Edit, Trash2, AlertTriangle, CheckCircle, Check, Car, Gauge, TreePine, ClipboardList, Plus, X, Calendar, CheckCircle2 } from 'lucide-react';
+import { Clock, Package, Wrench, Edit, Trash2, AlertTriangle, CheckCircle, Check, Car, Gauge, TreePine, ClipboardList, Plus, X, Calendar, CheckCircle2, Archive, ArchiveRestore } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -11,7 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { DateInput } from '@/components/ui/date-input';
 import { useApplianceById } from '@/hooks/useAppliances';
 import { useVehicleById, useVehicleActions } from '@/hooks/useVehicles';
-import { useMaintenanceActions, calculateNextDueDate, formatDueDate, isOverdue, isDueSoon } from '@/hooks/useMaintenance';
+import { useMaintenanceActions, formatDueDate, resolveMaintenanceDueStatus, formatUsageReading, getVehicleUsageUnit } from '@/hooks/useMaintenance';
 import { useMaintenanceCompletionActions, useCompletionsByMaintenance } from '@/hooks/useMaintenanceCompletions';
 import { useCurrency } from '@/hooks/useCurrency';
 import { toast } from '@/hooks/useToast';
@@ -25,7 +25,7 @@ interface MaintenanceDetailDialogProps {
 }
 
 export function MaintenanceDetailDialog({ isOpen, onClose, maintenance, onEdit }: MaintenanceDetailDialogProps) {
-  const { deleteMaintenance } = useMaintenanceActions();
+  const { deleteMaintenance, archiveMaintenance } = useMaintenanceActions();
   const { createCompletion } = useMaintenanceCompletionActions();
   const { updateVehicle } = useVehicleActions();
   const { formatForDisplay } = useCurrency();
@@ -34,9 +34,11 @@ export function MaintenanceDetailDialog({ isOpen, onClose, maintenance, onEdit }
   const completions = useCompletionsByMaintenance(maintenance.id);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isArchiving, setIsArchiving] = useState(false);
 
   // Determine if this is vehicle maintenance
   const isVehicleMaintenance = !!maintenance.vehicleId;
+  const usageUnit = getVehicleUsageUnit(vehicle, maintenance);
 
   // Completion form state
   const [showCompletionForm, setShowCompletionForm] = useState(false);
@@ -69,16 +71,12 @@ export function MaintenanceDetailDialog({ isOpen, onClose, maintenance, onEdit }
   // Check if this is log-only maintenance
   const isLogOnly = maintenance.isLogOnly;
 
-  // Only calculate due dates for scheduled (non-log-only) maintenance
-  const nextDueDate = !isLogOnly && maintenance.frequency && maintenance.frequencyUnit
-    ? calculateNextDueDate(purchaseDate, maintenance.frequency, maintenance.frequencyUnit, lastCompletionDate)
-    : null;
-  const overdue = !isLogOnly && purchaseDate && maintenance.frequency && maintenance.frequencyUnit
-    ? isOverdue(purchaseDate, maintenance.frequency, maintenance.frequencyUnit, lastCompletionDate)
-    : false;
-  const dueSoon = !isLogOnly && purchaseDate && maintenance.frequency && maintenance.frequencyUnit
-    ? isDueSoon(purchaseDate, maintenance.frequency, maintenance.frequencyUnit, lastCompletionDate)
-    : false;
+  // Resolve due dates for scheduled (non-log-only) maintenance
+  const { nextDue: nextDueDate, overdue, dueSoon } = resolveMaintenanceDueStatus(
+    maintenance,
+    purchaseDate,
+    lastCompletionDate
+  );
 
   const getFrequencyLabel = () => {
     if (!maintenance.frequency || !maintenance.frequencyUnit) return '';
@@ -86,6 +84,29 @@ export function MaintenanceDetailDialog({ isOpen, onClose, maintenance, onEdit }
     const freq = maintenance.frequency;
     const unitLabel = freq === 1 ? unit.slice(0, -1) : unit;
     return `Every ${freq} ${unitLabel}`;
+  };
+
+  const handleToggleArchive = async () => {
+    setIsArchiving(true);
+    const nextArchived = !maintenance.isArchived;
+    try {
+      await archiveMaintenance(maintenance.id, nextArchived);
+      toast({
+        title: nextArchived ? 'Maintenance archived' : 'Maintenance restored',
+        description: nextArchived
+          ? 'The maintenance schedule has been moved to archived.'
+          : 'The maintenance schedule has been restored.',
+      });
+      onClose();
+    } catch {
+      toast({
+        title: 'Error',
+        description: `Failed to ${nextArchived ? 'archive' : 'restore'} maintenance. Please try again.`,
+        variant: 'destructive',
+      });
+    } finally {
+      setIsArchiving(false);
+    }
   };
 
   const handleDelete = async () => {
@@ -163,7 +184,7 @@ export function MaintenanceDetailDialog({ isOpen, onClose, maintenance, onEdit }
         }
       }
       
-      const mileageInfo = mileageValue ? ` at ${Number(mileageValue).toLocaleString()} miles` : '';
+      const mileageInfo = mileageValue ? ` at ${formatUsageReading(mileageValue, usageUnit)}` : '';
       toast({
         title: 'Maintenance completed',
         description: `Marked as completed on ${completionDate}${mileageInfo}.`,
@@ -211,7 +232,7 @@ export function MaintenanceDetailDialog({ isOpen, onClose, maintenance, onEdit }
   return (
     <>
       <Dialog open={isOpen} onOpenChange={onClose}>
-        <DialogContent className="max-w-[95vw] sm:max-w-lg">
+        <DialogContent className="max-w-[95vw] sm:max-w-lg max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 flex-wrap">
               {isLogOnly ? (
@@ -643,11 +664,19 @@ export function MaintenanceDetailDialog({ isOpen, onClose, maintenance, onEdit }
             )}
           </div>
 
-          <div className="flex justify-between pt-4 border-t">
-            <div className="flex gap-2">
+          <div className="flex justify-between gap-2 flex-wrap pt-4 border-t">
+            <div className="flex gap-2 flex-wrap">
               <Button variant="outline" onClick={handleEdit}>
                 <Edit className="h-4 w-4 mr-2" />
                 Edit
+              </Button>
+              <Button variant="outline" onClick={handleToggleArchive} disabled={isArchiving}>
+                {maintenance.isArchived ? (
+                  <ArchiveRestore className="h-4 w-4 mr-2" />
+                ) : (
+                  <Archive className="h-4 w-4 mr-2" />
+                )}
+                {isArchiving ? 'Saving...' : maintenance.isArchived ? 'Restore' : 'Archive'}
               </Button>
               <Button variant="destructive" onClick={() => setShowDeleteConfirm(true)}>
                 <Trash2 className="h-4 w-4 mr-2" />

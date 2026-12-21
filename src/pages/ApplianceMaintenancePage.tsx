@@ -16,11 +16,12 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
+import { Skeleton } from '@/components/ui/skeleton';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useServerSession } from '@/contexts/ServerSessionContext';
-import { useApplianceById } from '@/hooks/useAppliances';
-import { useMaintenanceByAppliance, calculateNextDueDate, formatDueDate, isOverdue, isDueSoon } from '@/hooks/useMaintenance';
+import { useAppliances, useApplianceById } from '@/hooks/useAppliances';
+import { useMaintenanceByAppliance, formatDueDate, resolveMaintenanceDueStatus } from '@/hooks/useMaintenance';
 import { useMaintenanceCompletions } from '@/hooks/useMaintenanceCompletions';
 import { MaintenanceDialog } from '@/components/MaintenanceDialog';
 import { MaintenanceDetailDialog } from '@/components/MaintenanceDetailDialog';
@@ -36,6 +37,7 @@ export function ApplianceMaintenancePage() {
   const { status: sessionStatus } = useServerSession();
   const user = sessionStatus !== 'signed-out' && sessionStatus !== 'no-server';
   
+  const { isLoading: isAppliancesLoading } = useAppliances();
   const appliance = useApplianceById(applianceId);
   const maintenance = useMaintenanceByAppliance(applianceId);
   const { data: allCompletions = [] } = useMaintenanceCompletions();
@@ -60,14 +62,16 @@ export function ApplianceMaintenancePage() {
     const scheduled = maintenance.filter(m => !m.isLogOnly && !m.isArchived);
     const logOnly = maintenance.filter(m => m.isLogOnly && !m.isArchived);
     
-    // Calculate due dates for scheduled maintenance
+    // Resolve due dates for scheduled maintenance
     const withDates = scheduled.map(m => {
       const mCompletions = allCompletions.filter(c => c.maintenanceId === m.id);
       const lastCompletion = mCompletions[0];
       const purchaseDate = appliance?.purchaseDate || '';
-      const nextDue = calculateNextDueDate(purchaseDate, m.frequency, m.frequencyUnit, lastCompletion?.completedDate);
-      const overdue = isOverdue(purchaseDate, m.frequency, m.frequencyUnit, lastCompletion?.completedDate);
-      const dueSoon = isDueSoon(purchaseDate, m.frequency, m.frequencyUnit, lastCompletion?.completedDate);
+      const { nextDue, overdue, dueSoon } = resolveMaintenanceDueStatus(
+        m,
+        purchaseDate,
+        lastCompletion?.completedDate
+      );
       
       return {
         maintenance: m,
@@ -130,6 +134,23 @@ export function ApplianceMaintenancePage() {
               <p className="text-muted-foreground">Please log in to view appliance maintenance.</p>
             </CardContent>
           </Card>
+        </div>
+      </div>
+    );
+  }
+
+  if (isAppliancesLoading) {
+    return (
+      <div className="min-h-screen bg-theme-gradient">
+        <div className="container mx-auto px-4 py-6 space-y-6">
+          <div className="flex items-center gap-4">
+            <Skeleton className="h-10 w-10 rounded-lg" />
+            <div className="space-y-2">
+              <Skeleton className="h-6 w-48" />
+              <Skeleton className="h-4 w-32" />
+            </div>
+          </div>
+          <Skeleton className="h-64 w-full rounded-xl" />
         </div>
       </div>
     );

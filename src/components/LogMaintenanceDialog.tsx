@@ -217,9 +217,8 @@ export function LogMaintenanceDialog({ isOpen, onClose, preselectedVehicleId }: 
       if (receiptFile) {
         if (!canUploadReceipt) {
           toast({
-            title: 'Private media server required',
-            description:
-              'Add a private Blossom server in Settings → Server Settings → Media to attach receipt files.',
+            title: 'Uploads unavailable',
+            description: 'File uploads are only available to household owners and contributors.',
             variant: 'destructive',
           });
           setIsSubmitting(false);
@@ -233,8 +232,8 @@ export function LogMaintenanceDialog({ isOpen, onClose, preselectedVehicleId }: 
         } catch (err) {
           if (err instanceof NoPrivateServerError) {
             toast({
-              title: 'Private media server required',
-              description: err.message,
+              title: 'Uploads unavailable',
+              description: 'File uploads are only available to household owners and contributors.',
               variant: 'destructive',
             });
           } else {
@@ -394,19 +393,11 @@ export function LogMaintenanceDialog({ isOpen, onClose, preselectedVehicleId }: 
               Add receipt (optional)
             </Label>
             {!canUploadReceipt ? (
-              <Alert className="border-sky-200 bg-sky-50 dark:border-sky-900 dark:bg-sky-950/40">
-                <Info className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-                <AlertTitle className="text-sm text-sky-950 dark:text-sky-100">Receipt attachment</AlertTitle>
-                <AlertDescription className="text-xs text-sky-900/90 dark:text-sky-200/90 space-y-2">
-                  <p>
-                    This app only uploads receipts to a Blossom server you mark as <strong>private</strong>. Until you
-                    add one, you will not see a file picker here—that is expected.
-                  </p>
-                  <p>
-                    <strong>Where to set it up:</strong> open the menu (☰) → <strong>Nostr Relays</strong> →{' '}
-                    <strong>Configure</strong> → <strong>Media</strong> tab → add a Blossom URL and turn on{' '}
-                    <strong>Private</strong>.
-                  </p>
+              <Alert>
+                <Info className="h-4 w-4" />
+                <AlertTitle className="text-sm">Receipt attachment</AlertTitle>
+                <AlertDescription className="text-xs">
+                  File uploads are only available to household owners and contributors.
                 </AlertDescription>
               </Alert>
             ) : (

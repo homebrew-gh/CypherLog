@@ -23,6 +23,7 @@ import { DateInput } from '@/components/ui/date-input';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { LoadingAnimation } from '@/components/LoadingAnimation';
+import { BlossomDocumentLink } from '@/components/BlossomMedia';
 import { useVetVisitActions } from '@/hooks/useVetVisits';
 import { usePetById, usePetActions } from '@/hooks/usePets';
 import { useCompanies } from '@/hooks/useCompanies';
@@ -215,34 +216,16 @@ export function VetVisitDialog({ isOpen, onClose, petId, vetVisit }: VetVisitDia
           description: 'The vet visit has been updated successfully.',
         });
       } else {
-        // Create new vet visit
-        await createVetVisit(petId, visitData);
+        // Create new vet visit (server atomically updates pet lastVetVisit and weight when requested)
+        await createVetVisit(petId, visitData, { updatePetWeight: !!formData.weight.trim() });
         toast({
           title: 'Vet visit logged',
           description: 'The vet visit has been recorded successfully.',
         });
 
-        // Update pet's lastVetVisit and weight if provided
-        if (pet) {
-          const updates: Partial<typeof pet> = {};
-          
-          // Update last vet visit date
-          updates.lastVetVisit = formData.visitDate;
-          
-          // Update weight if provided
-          if (formData.weight.trim()) {
-            updates.weight = formData.weight.trim();
-          }
-
-          // Update vet clinic info if not already set on pet
-          if (formData.vetClinic.trim() && !pet.vetClinic) {
-            updates.vetClinic = formData.vetClinic.trim();
-          }
-
-          // Only update if there are changes
-          if (Object.keys(updates).length > 0) {
-            await updatePet(pet.id, { ...pet, ...updates });
-          }
+        // Update vet clinic info only if not already set on pet
+        if (pet && formData.vetClinic.trim() && !pet.vetClinic) {
+          await updatePet(pet.id, { ...pet, vetClinic: formData.vetClinic.trim() });
         }
       }
 
@@ -528,14 +511,11 @@ export function VetVisitDialog({ isOpen, onClose, petId, vetVisit }: VetVisitDia
             <div className="space-y-2">
               {documentsUrls.map((url, index) => (
                 <div key={index} className="flex items-center justify-between p-2 bg-muted rounded-md">
-                  <a
+                  <BlossomDocumentLink
                     href={url}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    name={`Document ${index + 1}`}
                     className="text-sm text-primary hover:underline truncate flex-1"
-                  >
-                    Document {index + 1}
-                  </a>
+                  />
                   <button
                     type="button"
                     onClick={() => handleRemoveDocument(index)}

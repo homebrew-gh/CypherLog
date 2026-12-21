@@ -180,10 +180,19 @@ function searchMaintenance(maintenance: MaintenanceSchedule[], query: string): S
       id: m.id,
       title: m.description,
       subtitle: m.homeFeature || (m.partNumber ? `Part: ${m.partNumber}` : undefined),
-      meta: `Every ${m.frequency} ${m.frequencyUnit}`,
+      meta: m.isLogOnly || m.frequency == null || !m.frequencyUnit
+        ? 'Log only'
+        : `Every ${m.frequency} ${m.frequencyUnit}`,
       item: m,
     }));
 }
+
+const PROJECT_STATUS_LABELS: Record<NonNullable<Project['status']>, string> = {
+  planning: 'Planning',
+  in_progress: 'In Progress',
+  on_hold: 'On Hold',
+  completed: 'Completed',
+};
 
 function searchPets(pets: Pet[], query: string): SearchResult[] {
   return pets
@@ -225,6 +234,7 @@ function searchProjects(projects: Project[], query: string): SearchResult[] {
       p.description,
       p.startDate,
       p.status,
+      p.status ? PROJECT_STATUS_LABELS[p.status] : undefined,
       p.budget,
       p.completionDate,
       p.targetCompletionDate,
@@ -235,7 +245,7 @@ function searchProjects(projects: Project[], query: string): SearchResult[] {
       id: p.id,
       title: p.name,
       subtitle: p.description,
-      meta: p.status,
+      meta: p.status ? PROJECT_STATUS_LABELS[p.status] : undefined,
       item: p,
     }));
 }

@@ -1,5 +1,8 @@
+import { useState } from 'react';
 import { FileText, Receipt } from 'lucide-react';
 
+import { FileViewer } from '@/components/FileViewer';
+import { useBlossomUrl } from '@/hooks/useBlossomUrl';
 import { cn } from '@/lib/utils';
 import type { MaintenanceCompletion } from '@/lib/types';
 
@@ -26,6 +29,8 @@ export function MaintenanceReceiptThumb({
   className,
 }: MaintenanceReceiptThumbProps) {
   const url = completion.receiptUrl;
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const { currentUrl } = useBlossomUrl(url || '');
   if (!url) return null;
 
   const showThumb = !compact && isLikelyImage(url, completion.receiptMime);
@@ -35,30 +40,34 @@ export function MaintenanceReceiptThumb({
 
   return (
     <div className={cn('space-y-1', className)}>
-      {showThumb && (
-        <a
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-block max-w-full rounded-md border border-green-200 dark:border-green-800 overflow-hidden"
+      {showThumb && currentUrl && (
+        <button
+          type="button"
+          onClick={() => setViewerOpen(true)}
+          className="inline-block max-w-full rounded-md border border-green-200 dark:border-green-800 overflow-hidden cursor-pointer"
         >
           <img
-            src={url}
+            src={currentUrl}
             alt="Maintenance receipt"
             className="max-h-20 w-auto max-w-full object-cover"
             loading="lazy"
           />
-        </a>
+        </button>
       )}
-      <a
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex items-center gap-1 text-xs font-medium text-primary underline-offset-2 hover:underline"
+      <button
+        type="button"
+        onClick={() => setViewerOpen(true)}
+        className="inline-flex items-center gap-1 text-xs font-medium text-primary underline-offset-2 hover:underline cursor-pointer"
       >
         <LinkIcon className="h-3 w-3 shrink-0" aria-hidden />
         {linkLabel}
-      </a>
+      </button>
+      <FileViewer
+        url={url}
+        isOpen={viewerOpen}
+        onClose={() => setViewerOpen(false)}
+        title="Maintenance Receipt"
+      />
     </div>
   );
 }

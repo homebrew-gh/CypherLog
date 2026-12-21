@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react';
 import { ExternalLink, AlertCircle, RefreshCw, FileText, Eye } from 'lucide-react';
 import { useBlossomUrl } from '@/hooks/useBlossomUrl';
+import { isServerUrl } from '@/lib/api/client';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -204,6 +205,11 @@ export function BlossomLink({
     if (e.metaKey || e.ctrlKey || e.shiftKey) {
       return;
     }
+
+    // Skip unauthenticated HEAD checks for blob URLs and CypherLog server files
+    if (!currentUrl || currentUrl.startsWith('blob:') || isServerUrl(href)) {
+      return;
+    }
     
     // Check if current URL works
     setIsChecking(true);
@@ -228,7 +234,7 @@ export function BlossomLink({
     } finally {
       setIsChecking(false);
     }
-  }, [currentUrl, hasFailed, tryNextUrl]);
+  }, [currentUrl, href, hasFailed, tryNextUrl]);
 
   return (
     <a

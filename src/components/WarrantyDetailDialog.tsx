@@ -17,7 +17,9 @@ import {
   BadgeCheck,
   ShieldPlus,
   Image,
-  Infinity as InfinityIcon
+  Infinity as InfinityIcon,
+  Archive,
+  ArchiveRestore
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -42,14 +44,38 @@ interface WarrantyDetailDialogProps {
 }
 
 export function WarrantyDetailDialog({ isOpen, onClose, warranty, onEdit, onDelete }: WarrantyDetailDialogProps) {
-  const { deleteWarranty } = useWarrantyActions();
+  const { deleteWarranty, archiveWarranty } = useWarrantyActions();
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isArchiving, setIsArchiving] = useState(false);
 
   // Get linked item details
   const linkedAppliance = useApplianceById(warranty.linkedType === 'appliance' ? warranty.linkedItemId : undefined);
   const linkedVehicle = useVehicleById(warranty.linkedType === 'vehicle' ? warranty.linkedItemId : undefined);
   const linkedCompany = useCompanyById(warranty.companyId);
+
+  const handleToggleArchive = async () => {
+    setIsArchiving(true);
+    const nextArchived = !warranty.isArchived;
+    try {
+      await archiveWarranty(warranty.id, nextArchived);
+      toast({
+        title: nextArchived ? 'Warranty archived' : 'Warranty restored',
+        description: nextArchived
+          ? `"${warranty.name}" has been moved to archived.`
+          : `"${warranty.name}" has been restored.`,
+      });
+      onClose();
+    } catch {
+      toast({
+        title: 'Error',
+        description: `Failed to ${nextArchived ? 'archive' : 'restore'} warranty. Please try again.`,
+        variant: 'destructive',
+      });
+    } finally {
+      setIsArchiving(false);
+    }
+  };
 
   const handleDelete = async () => {
     setShowDeleteConfirm(false);
@@ -414,11 +440,19 @@ export function WarrantyDetailDialog({ isOpen, onClose, warranty, onEdit, onDele
             )}
           </div>
 
-          <div className="flex justify-between pt-4 border-t">
-            <div className="flex gap-2">
+          <div className="flex justify-between gap-2 flex-wrap pt-4 border-t">
+            <div className="flex gap-2 flex-wrap">
               <Button variant="outline" onClick={handleEdit}>
                 <Edit className="h-4 w-4 mr-2" />
                 Edit
+              </Button>
+              <Button variant="outline" onClick={handleToggleArchive} disabled={isArchiving}>
+                {warranty.isArchived ? (
+                  <ArchiveRestore className="h-4 w-4 mr-2" />
+                ) : (
+                  <Archive className="h-4 w-4 mr-2" />
+                )}
+                {isArchiving ? 'Saving...' : warranty.isArchived ? 'Restore' : 'Archive'}
               </Button>
               <Button variant="destructive" onClick={() => setShowDeleteConfirm(true)}>
                 <Trash2 className="h-4 w-4 mr-2" />

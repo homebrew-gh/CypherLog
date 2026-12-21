@@ -49,41 +49,34 @@ export function Privacy() {
           </p>
         </div>
 
-        {/* Critical Warning */}
-        <Card className="bg-red-50 dark:bg-red-950/30 border-red-300 dark:border-red-800 mb-6">
+        {/* Self-hosted Data Responsibility Notice */}
+        <Card className="bg-amber-50 dark:bg-amber-950/30 border-amber-300 dark:border-amber-800 mb-6">
           <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-lg text-red-800 dark:text-red-200">
+            <CardTitle className="flex items-center gap-2 text-lg text-amber-800 dark:text-amber-200">
               <AlertTriangle className="h-5 w-5" />
-              Important Disclaimer - Read Before Use
+              About Storing Sensitive Information
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3 text-sm text-red-900 dark:text-red-100">
+          <CardContent className="space-y-3 text-sm text-amber-900 dark:text-amber-100">
             <p className="font-semibold">
-              Cypher Log is a home management tool intended for organizational purposes only. 
-              YOU USE THIS APPLICATION ENTIRELY AT YOUR OWN RISK.
+              Cypher Log is designed for household logistics stored on your own self-hosted server.
+              It is not a password manager or encrypted vault for high-risk secrets.
             </p>
             <p>
-              <strong>Do NOT enter highly sensitive personal information</strong> into Cypher Log, including but not limited to:
+              Home addresses, vehicle details, service contacts, warranties, and maintenance receipts stay on your server.
+              Avoid storing secrets that belong in a dedicated password manager or secure vault, such as:
             </p>
             <ul className="list-disc list-inside space-y-1 ml-2">
               <li>Social Security Numbers or government-issued ID numbers</li>
               <li>Bank account numbers, credit card numbers, or financial credentials</li>
-              <li>Passwords, PINs, or security codes</li>
-              <li>Complete health records or detailed medical information</li>
-              <li>Insurance policy numbers or claim details</li>
-              <li>Precise GPS coordinates or exact home addresses</li>
-              <li>Vehicle Identification Numbers (VINs) without understanding the risks</li>
-              <li>Any other information that could enable identity theft or fraud</li>
+              <li>Passwords, PINs, seed phrases, or security alarm codes</li>
+              <li>Highly sensitive medical records meant for a healthcare portal</li>
             </ul>
             <p>
-              <strong>No system is completely secure</strong>. Servers can be compromised, backups can be
-              lost or copied, and keys can be stolen. 
-              The developers of Cypher Log accept <strong>no liability</strong> for any data breaches, 
-              unauthorized access, or misuse of information you choose to store.
-            </p>
-            <p className="font-semibold">
-              By using Cypher Log, you acknowledge that you are solely responsible for the data you enter 
-              and any consequences that may result from that decision.
+              <strong>Keep your server and backups protected.</strong> Any self-hosted server can be misconfigured,
+              lost, or accessed if credentials or backup drives are left unprotected.
+              The developers of Cypher Log accept <strong>no liability</strong> for data loss or unauthorized access on
+              servers you operate.
             </p>
           </CardContent>
         </Card>

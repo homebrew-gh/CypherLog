@@ -6,7 +6,6 @@ import FAQ from "./pages/FAQ";
 import Privacy from "./pages/Privacy";
 import Terms from "./pages/Terms";
 import License from "./pages/License";
-import { NIP19Page } from "./pages/NIP19Page";
 import { AssetDetailPage } from "./pages/AssetDetailPage";
 import { VehicleMaintenancePage } from "./pages/VehicleMaintenancePage";
 import { ApplianceMaintenancePage } from "./pages/ApplianceMaintenancePage";
@@ -32,9 +31,7 @@ export function AppRouter() {
         <Route path="/home-feature/:feature/maintenance" element={<HomeFeatureMaintenancePage />} />
         <Route path="/project/:projectId" element={<ProjectPage />} />
         <Route path="/pet/:petId" element={<PetDetailPage />} />
-        {/* NIP-19 route for npub1, note1, naddr1, nevent1, nprofile1 */}
         <Route path="/reset-password" element={<ResetPasswordPage />} />
-        <Route path="/:nip19" element={<NIP19Page />} />
         {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
         <Route path="*" element={<NotFound />} />
       </Routes>

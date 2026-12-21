@@ -31,6 +31,7 @@ import { useWarranties, isWarrantyExpired, isWarrantyExpiringSoon, formatWarrant
 import { useUserPreferences } from '@/contexts/UserPreferencesContext';
 import { useAppliances } from '@/hooks/useAppliances';
 import { useVehicles } from '@/hooks/useVehicles';
+import { useCompanies } from '@/hooks/useCompanies';
 import type { Warranty } from '@/lib/types';
 
 // Get icon based on warranty type or linked item type
@@ -62,8 +63,10 @@ export function WarrantiesTab({ scrollTarget }: WarrantiesTabProps) {
   const { data: warranties = [], isLoading } = useWarranties();
   const { data: appliances = [] } = useAppliances();
   const { data: vehicles = [] } = useVehicles();
-  const { preferences: _preferences } = useUserPreferences();
-  const [viewMode, setViewMode] = useState<'list' | 'card'>('card');
+  const { data: companies = [] } = useCompanies();
+  const { preferences, setWarrantiesViewMode } = useUserPreferences();
+  const viewMode = preferences.warrantiesViewMode || 'card';
+  const setViewMode = setWarrantiesViewMode;
 
   // View mode: 'active' or 'archived'
   const [showArchived, setShowArchived] = useState(false);
@@ -159,6 +162,14 @@ export function WarrantiesTab({ scrollTarget }: WarrantiesTabProps) {
       return warranty.linkedItemName || null;
     }
     return null;
+  };
+
+  // Resolve company name from linked company record when companyId is set
+  const getCompanyName = (warranty: Warranty): string | undefined => {
+    if (warranty.companyId) {
+      return companies.find(c => c.id === warranty.companyId)?.name || warranty.companyName;
+    }
+    return warranty.companyName;
   };
 
   const toggleType = (type: string) => {
@@ -379,6 +390,11 @@ export function WarrantiesTab({ scrollTarget }: WarrantiesTabProps) {
                                 ({linkedName})
                               </span>
                             )}
+                            {getCompanyName(warranty) && (
+                              <span className="text-xs text-muted-foreground hidden sm:inline">
+                                · {getCompanyName(warranty)}
+                              </span>
+                            )}
                             {expired ? (
                               <Badge variant="destructive" className="ml-auto text-xs">Expired</Badge>
                             ) : expiringSoon ? (
@@ -423,6 +439,7 @@ export function WarrantiesTab({ scrollTarget }: WarrantiesTabProps) {
                       key={warranty.id}
                       warranty={warranty}
                       linkedItemName={getLinkedItemName(warranty)}
+                      companyName={getCompanyName(warranty)}
                       onClick={() => setViewingWarranty(warranty)}
                     />
                   ))}
@@ -459,10 +476,11 @@ export function WarrantiesTab({ scrollTarget }: WarrantiesTabProps) {
 interface WarrantyCardProps {
   warranty: Warranty;
   linkedItemName: string | null;
+  companyName?: string;
   onClick: () => void;
 }
 
-function WarrantyCard({ warranty, linkedItemName, onClick }: WarrantyCardProps) {
+function WarrantyCard({ warranty, linkedItemName, companyName, onClick }: WarrantyCardProps) {
   const WarrantyIcon = getWarrantyIcon(warranty);
   const expired = isWarrantyExpired(warranty);
   const expiringSoon = isWarrantyExpiringSoon(warranty);
@@ -546,10 +564,10 @@ function WarrantyCard({ warranty, linkedItemName, onClick }: WarrantyCardProps) 
       )}
 
       {/* Company */}
-      {(warranty.companyId || warranty.companyName) && (
+      {companyName && (
         <p className="text-sm text-muted-foreground flex items-center gap-1.5 mb-2">
           <Building className="h-3.5 w-3.5" />
-          <span className="truncate">{warranty.companyName}</span>
+          <span className="truncate">{companyName}</span>
         </p>
       )}
 

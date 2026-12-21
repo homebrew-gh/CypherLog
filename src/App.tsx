@@ -7,14 +7,11 @@ import { InferSeoMetaPlugin } from '@unhead/addons';
 import { Suspense } from 'react';
 import NostrProvider from '@/components/NostrProvider';
 import { PWAManager } from '@/components/PWAManager';
-import { PersistentStorageManager } from '@/components/PersistentStorageManager';
-import { SessionManager } from '@/components/SessionManager';
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { NostrLoginProvider } from '@nostrify/react/login';
 import { AppProvider } from '@/components/AppProvider';
 import { UserPreferencesProvider } from '@/contexts/UserPreferencesContext';
-import { EncryptionProvider } from '@/contexts/EncryptionContext';
 import { AppConfig } from '@/contexts/AppContext';
 import { ServerSync } from '@/components/server/ServerSync';
 import { ServerSessionProvider } from '@/contexts/ServerSessionContext';
@@ -54,20 +51,16 @@ export function App() {
         <QueryClientProvider client={queryClient}>
           <ServerSessionProvider>
             <NostrLoginProvider storageKey='nostr:login'>
-              <SessionManager />
               <NostrProvider>
                 <UserPreferencesProvider>
-                  <EncryptionProvider>
-                    <TooltipProvider>
-                      <Toaster />
+                  <TooltipProvider>
+                    <Toaster />
                     <ServerSync />
-                      <PWAManager />
-                      <PersistentStorageManager />
-                      <Suspense>
-                        <AppRouter />
-                      </Suspense>
-                    </TooltipProvider>
-                  </EncryptionProvider>
+                    <PWAManager />
+                    <Suspense>
+                      <AppRouter />
+                    </Suspense>
+                  </TooltipProvider>
                 </UserPreferencesProvider>
               </NostrProvider>
             </NostrLoginProvider>

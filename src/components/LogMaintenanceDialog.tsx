@@ -15,7 +15,7 @@ import { useCompanies } from '@/hooks/useCompanies';
 import { useMaintenanceActions } from '@/hooks/useMaintenance';
 import { useMaintenanceCompletionActions } from '@/hooks/useMaintenanceCompletions';
 import { useCurrency } from '@/hooks/useCurrency';
-import { useUploadFile, useCanUploadFiles, NoPrivateServerError } from '@/hooks/useUploadFile';
+import { useUploadFile, useCanUploadFiles } from '@/hooks/useUploadFile';
 import { toast } from '@/hooks/useToast';
 import { uploadTagsToImetaRow } from '@/lib/maintenanceReceipt';
 import { useCapacitorAndroid } from '@/hooks/useCapacitorAndroid';
@@ -230,19 +230,11 @@ export function LogMaintenanceDialog({ isOpen, onClose, preselectedVehicleId }: 
           receiptImetaRow = uploadTagsToImetaRow(uploadTags);
           setSubmitStep('save');
         } catch (err) {
-          if (err instanceof NoPrivateServerError) {
-            toast({
-              title: 'Uploads unavailable',
-              description: 'File uploads are only available to household owners and contributors.',
-              variant: 'destructive',
-            });
-          } else {
-            toast({
-              title: 'Upload failed',
-              description: err instanceof Error ? err.message : 'Could not upload receipt file.',
-              variant: 'destructive',
-            });
-          }
+          toast({
+            title: 'Upload failed',
+            description: err instanceof Error ? err.message : 'Could not upload receipt file.',
+            variant: 'destructive',
+          });
           setIsSubmitting(false);
           setSubmitStep(null);
           return;

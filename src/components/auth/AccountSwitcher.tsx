@@ -1,8 +1,7 @@
 // NOTE: This file is stable and usually should not be modified.
 // It is important that all functionality in this file is preserved, and should only be modified if explicitly requested.
 
-import { useState } from 'react';
-import { ChevronDown, LogOut, UserIcon, UserPlus, Pencil } from 'lucide-react';
+import { ChevronDown, LogOut, UserIcon, UserPlus } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,16 +12,13 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar.tsx';
 import { useLoggedInAccounts, type Account } from '@/hooks/useLoggedInAccounts';
 import { genUserName } from '@/lib/genUserName';
-import { EditProfileDialog } from './EditProfileDialog';
 
 interface AccountSwitcherProps {
   onAddAccountClick: () => void;
-  hideProfileEdit?: boolean;
 }
 
-export function AccountSwitcher({ onAddAccountClick, hideProfileEdit = false }: AccountSwitcherProps) {
+export function AccountSwitcher({ onAddAccountClick }: AccountSwitcherProps) {
   const { currentUser, otherUsers, setLogin, removeLogin } = useLoggedInAccounts();
-  const [editProfileOpen, setEditProfileOpen] = useState(false);
 
   if (!currentUser) return null;
 
@@ -63,15 +59,6 @@ export function AccountSwitcher({ onAddAccountClick, hideProfileEdit = false }: 
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />
-        {!hideProfileEdit && (
-          <DropdownMenuItem
-            onClick={() => setEditProfileOpen(true)}
-            className='flex items-center gap-2 cursor-pointer p-2 rounded-md'
-          >
-            <Pencil className='w-4 h-4' />
-            <span>Edit Profile</span>
-          </DropdownMenuItem>
-        )}
         <DropdownMenuItem
           onClick={onAddAccountClick}
           className='flex items-center gap-2 cursor-pointer p-2 rounded-md'
@@ -87,13 +74,6 @@ export function AccountSwitcher({ onAddAccountClick, hideProfileEdit = false }: 
           <span>Log out</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
-
-      {!hideProfileEdit && (
-        <EditProfileDialog
-          isOpen={editProfileOpen}
-          onClose={() => setEditProfileOpen(false)}
-        />
-      )}
     </DropdownMenu>
   );
 }

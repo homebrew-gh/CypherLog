@@ -18,7 +18,7 @@ import { usePetActions } from '@/hooks/usePets';
 import { usePetTypes } from '@/hooks/usePetTypes';
 import { useCompanies } from '@/hooks/useCompanies';
 import { useWeight } from '@/hooks/useWeight';
-import { useUploadFile, useDeleteFile, NoPrivateServerError, useCanUploadFiles } from '@/hooks/useUploadFile';
+import { useUploadFile, useDeleteFile, useCanUploadFiles } from '@/hooks/useUploadFile';
 import { toast } from '@/hooks/useToast';
 import { CompanyDialog } from '@/components/CompanyDialog';
 import type { Pet } from '@/lib/types';
@@ -166,21 +166,12 @@ export function PetDialog({ isOpen, onClose, pet }: PetDialogProps) {
       }
     } catch (error) {
       logger.error('File upload error:', error);
-      
-      if (error instanceof NoPrivateServerError) {
-        toast({
-          title: 'Uploads unavailable',
-          description: 'File uploads are only available to household owners and contributors.',
-          variant: 'destructive',
-        });
-      } else {
-        const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-        toast({
-          title: 'Upload failed',
-          description: errorMessage,
-          variant: 'destructive',
-        });
-      }
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+      toast({
+        title: 'Upload failed',
+        description: errorMessage,
+        variant: 'destructive',
+      });
     }
   };
 

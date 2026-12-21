@@ -310,31 +310,6 @@ export interface CompanyWorkLog {
   createdAt: number;
 }
 
-// Kind numbers for our custom events
-export const APPLIANCE_KIND = 32627;
-export const VEHICLE_KIND = 32628;
-export const COMPANY_KIND = 37003;
-/** Company Work Log: work done by a company (description, price, date/range, notes, invoice) */
-export const COMPANY_WORK_LOG_KIND = 37005;
-export const MAINTENANCE_KIND = 30229;
-export const MAINTENANCE_COMPLETION_KIND = 9413;
-/** Canonical subscription kind for FiatLife/Amber-compatible replaceable writes. */
-export const SUBSCRIPTION_KIND = 30078;
-/** Legacy subscription kind still read during migration. */
-export const SUBSCRIPTION_KIND_LEGACY = 37004;
-/** Supported subscription kinds for read path during migration window. */
-export const SUBSCRIPTION_KINDS_READ = [SUBSCRIPTION_KIND_LEGACY, SUBSCRIPTION_KIND] as const;
-export const WARRANTY_KIND = 35043;
-export const PET_KIND = 38033;
-export const PROJECT_KIND = 35389;
-export const PROJECT_ENTRY_KIND = 1661;
-export const PROJECT_TASK_KIND = 4209;
-export const PROJECT_MATERIAL_KIND = 8347;
-export const PROJECT_RESEARCH_KIND = 8348;
-export const VET_VISIT_KIND = 7443;
-/** Property profile (addressable): one per property; single-property mode uses d-tag "default" */
-export const PROPERTY_KIND = 30100;
-
 export interface Pet {
   id: string;
   petType: string;

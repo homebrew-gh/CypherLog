@@ -10,7 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { DateInput } from '@/components/ui/date-input';
 import { useApplianceActions } from '@/hooks/useAppliances';
 import { useCustomRooms } from '@/hooks/useCustomRooms';
-import { useUploadFile, useDeleteFile, NoPrivateServerError, useCanUploadFiles } from '@/hooks/useUploadFile';
+import { useUploadFile, useDeleteFile, useCanUploadFiles } from '@/hooks/useUploadFile';
 import { toast } from '@/hooks/useToast';
 import type { Appliance } from '@/lib/types';
 import { logger } from '@/lib/logger';
@@ -92,21 +92,12 @@ export function ApplianceDialog({ isOpen, onClose, appliance }: ApplianceDialogP
       }
     } catch (error) {
       logger.error('File upload error:', error);
-      
-      if (error instanceof NoPrivateServerError) {
-        toast({
-          title: 'Uploads unavailable',
-          description: 'File uploads are only available to household owners and contributors.',
-          variant: 'destructive',
-        });
-      } else {
-        const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-        toast({
-          title: 'Upload failed',
-          description: errorMessage,
-          variant: 'destructive',
-        });
-      }
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+      toast({
+        title: 'Upload failed',
+        description: errorMessage,
+        variant: 'destructive',
+      });
     }
   };
 

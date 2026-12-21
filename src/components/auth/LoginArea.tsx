@@ -11,7 +11,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import LoginDialog from './LoginDialog';
-import SignupDialog from './SignupDialog';
 import { useLoggedInAccounts } from '@/hooks/useLoggedInAccounts';
 import { useLoginActions } from '@/hooks/useLoginActions';
 import { AccountSwitcher } from './AccountSwitcher';
@@ -23,16 +22,13 @@ import { AlertTriangle } from 'lucide-react';
 
 export interface LoginAreaProps {
   className?: string;
-  /** Disable client-side key generation / signup on invite-only self-hosted servers. */
-  allowSignup?: boolean;
 }
 
-export function LoginArea({ className, allowSignup = true }: LoginAreaProps) {
+export function LoginArea({ className }: LoginAreaProps) {
   const { currentUser } = useLoggedInAccounts();
   const login = useLoginActions();
   const [loginDialogOpen, setLoginDialogOpen] = useState(false);
   const [expandSecondaryLogin, setExpandSecondaryLogin] = useState(false);
-  const [signupDialogOpen, setSignupDialogOpen] = useState(false);
   const [amberBusy, setAmberBusy] = useState(false);
   const [amberErr, setAmberErr] = useState<string | null>(null);
   const [amberInstalled, setAmberInstalled] = useState<boolean | null>(null);
@@ -61,7 +57,6 @@ export function LoginArea({ className, allowSignup = true }: LoginAreaProps) {
   const handleLogin = () => {
     setLoginDialogOpen(false);
     setExpandSecondaryLogin(false);
-    setSignupDialogOpen(false);
     setAndroidSignInOpen(false);
     setAmberErr(null);
   };
@@ -88,7 +83,6 @@ export function LoginArea({ className, allowSignup = true }: LoginAreaProps) {
     <div className={cn("inline-flex items-center justify-center", className)}>
       {currentUser ? (
         <AccountSwitcher
-          hideProfileEdit={!allowSignup}
           onAddAccountClick={() => {
             setExpandSecondaryLogin(false);
             setLoginDialogOpen(true);
@@ -111,16 +105,6 @@ export function LoginArea({ className, allowSignup = true }: LoginAreaProps) {
             >
               <span className="truncate">Log in</span>
             </Button>
-            {allowSignup && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setSignupDialogOpen(true)}
-                className="flex shrink-0 items-center gap-2 rounded-full px-4 py-2 font-medium"
-              >
-                Sign up
-              </Button>
-            )}
           </div>
 
           <Dialog
@@ -193,15 +177,6 @@ export function LoginArea({ className, allowSignup = true }: LoginAreaProps) {
             >
               <span className="truncate">Log in</span>
             </Button>
-            {allowSignup && (
-              <Button
-                onClick={() => setSignupDialogOpen(true)}
-                variant="outline"
-                className="flex items-center gap-2 px-4 py-2 rounded-full font-medium transition-all"
-              >
-                <span>Sign up</span>
-              </Button>
-            )}
           </div>
         </div>
       )}
@@ -215,13 +190,6 @@ export function LoginArea({ className, allowSignup = true }: LoginAreaProps) {
         onLogin={handleLogin}
         expandSecondaryOnOpen={expandSecondaryLogin}
       />
-
-      {allowSignup && (
-        <SignupDialog
-          isOpen={signupDialogOpen}
-          onClose={() => setSignupDialogOpen(false)}
-        />
-      )}
     </div>
   );
 }

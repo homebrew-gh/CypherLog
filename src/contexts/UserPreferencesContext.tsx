@@ -1,10 +1,8 @@
 import { createContext, useContext, useEffect, useRef, useCallback, useState, type ReactNode } from 'react';
-import { SetPrivateRelayUrlsContext } from '@/components/NostrProvider';
 import { useHouseholdSlug } from '@/contexts/ServerSessionContext';
 import { api } from '@/lib/api/client';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
-import { useAppContext } from '@/hooks/useAppContext';
 import { logger } from '@/lib/logger';
 
 export type TabId = 
@@ -37,13 +35,6 @@ export const AVAILABLE_TABS: TabDefinition[] = [
 const KNOWN_TABS = new Set<string>(['home', ...AVAILABLE_TABS.map((t) => t.id)]);
 const isKnownTab = (id: string): id is TabId => KNOWN_TABS.has(id);
 
-export interface BlossomServer {
-  url: string;
-  enabled: boolean;
-  /** Whether this server is trusted for sensitive/private uploads (receipts, documents, etc.) */
-  isPrivate: boolean;
-}
-
 export type ColorTheme = 'blue' | 'orange' | 'green' | 'red' | 'pink' | 'purple';
 
 export const COLOR_THEMES: { id: ColorTheme; label: string; color: string }[] = [
@@ -53,11 +44,6 @@ export const COLOR_THEMES: { id: ColorTheme; label: string; color: string }[] = 
   { id: 'red', label: 'Rose', color: 'hsl(350, 89%, 60%)' },
   { id: 'pink', label: 'Fuchsia', color: 'hsl(292, 84%, 61%)' },
   { id: 'purple', label: 'Violet', color: 'hsl(263, 70%, 50%)' },
-];
-
-// Default server is public - users must configure a private server for sensitive uploads
-export const DEFAULT_BLOSSOM_SERVERS: BlossomServer[] = [
-  { url: 'https://blossom.primal.net/', enabled: true, isPrivate: false },
 ];
 
 // Exchange rates storage type
@@ -116,20 +102,8 @@ export interface UserPreferences {
   petsViewMode: 'list' | 'card';
   // Projects view mode
   projectsViewMode: 'list' | 'card';
-  // Blossom media servers
-  blossomServers: BlossomServer[];
-  // Private relay URLs (synced encrypted to NIP-78; not in NIP-65)
-  privateRelays: string[];
   // Version for future migrations
   version: number;
-}
-
-/**
- * Type for preferences as stored on Nostr (blossomServers, privateRelays may be encrypted string)
- */
-interface StoredPreferences extends Omit<UserPreferences, 'blossomServers' | 'privateRelays'> {
-  blossomServers?: BlossomServer[] | string; // Can be array (legacy) or encrypted string
-  privateRelays?: string[] | string; // Can be array (legacy) or encrypted string
 }
 
 const DEFAULT_PREFERENCES: UserPreferences = {
@@ -160,8 +134,6 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   hiddenDefaultPetTypes: [],
   petsViewMode: 'card',
   projectsViewMode: 'card',
-  blossomServers: DEFAULT_BLOSSOM_SERVERS,
-  privateRelays: [],
   version: 1,
 };
 
@@ -219,17 +191,6 @@ interface UserPreferencesContextType {
   setPetsViewMode: (mode: 'list' | 'card') => void;
   // Project view mode
   setProjectsViewMode: (mode: 'list' | 'card') => void;
-  // Blossom server actions
-  addBlossomServer: (url: string, isPrivate?: boolean) => void;
-  removeBlossomServer: (url: string) => void;
-  toggleBlossomServer: (url: string) => void;
-  toggleBlossomServerPrivate: (url: string) => void;
-  reorderBlossomServers: (servers: BlossomServer[]) => void;
-  getEnabledBlossomServers: () => string[];
-  getPrivateBlossomServers: () => string[];
-  hasPrivateBlossomServer: () => boolean;
-  // Private relay list (synced encrypted to NIP-78; excluded from NIP-65)
-  setPrivateRelay: (url: string, isPrivate: boolean) => void;
   // Color theme actions
   setColorTheme: (theme: ColorTheme) => void;
   // Currency actions
@@ -245,11 +206,6 @@ export const UserPreferencesContext = createContext<UserPreferencesContextType |
 
 export function UserPreferencesProvider({ children }: { children: ReactNode }) {
   const slug = useHouseholdSlug();
-  // The sync bookkeeping below keys on who is signed in; the household stands in for it.
-  const user = slug ? { pubkey: slug } : null;
-  const _queryClient = useQueryClient();
-  const { config } = useAppContext();
-  
   // Local storage for immediate persistence, scoped per household
   const storageKey = slug ? `cypherlog-user-preferences:${slug}` : 'cypherlog-user-preferences';
   const [localPreferences, setLocalPreferences] = useLocalStorage<UserPreferences>(
@@ -276,7 +232,7 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
       // Preferences live on the CypherLog server, per person and household (SCHEMA §2.18).
       if (!slug) return null;
       try {
-        const r = await api.get<{ preferences: Partial<StoredPreferences>; version: number }>(
+        const r = await api.get<{ preferences: Partial<UserPreferences>; version: number }>(
           `/api/v1/households/${encodeURIComponent(slug)}/preferences`, undefined, c.signal);
         if (!r.preferences || Object.keys(r.preferences).length === 0) return null;
         return { ...DEFAULT_PREFERENCES, ...r.preferences } as UserPreferences;
@@ -291,9 +247,8 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
     retry: 1,
   });
 
-  // Track the last sync state
-  const lastSyncedPubkeyRef = useRef<string | null>(null);
-  const lastSyncedRelayTimestamp = useRef<number>(0);
+  // Track the last synced household slug
+  const lastSyncedSlugRef = useRef<string | null>(null);
 
   // Reset sync state and cancel pending saves when household changes
   useEffect(() => {
@@ -302,24 +257,19 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
       saveTimeoutRef.current = null;
     }
 
-    if (!user?.pubkey) {
+    if (!slug) {
       // User logged out, reset sync state
       setHasSyncedFromRemote(false);
-      lastSyncedPubkeyRef.current = null;
-      lastSyncedRelayTimestamp.current = 0;
+      lastSyncedSlugRef.current = null;
       return;
     }
 
-    const userChanged = lastSyncedPubkeyRef.current !== user.pubkey;
-    const relaysChanged = lastSyncedRelayTimestamp.current !== config.relayMetadata.updatedAt && lastSyncedRelayTimestamp.current !== 0;
-    
-    if (userChanged || relaysChanged) {
+    if (lastSyncedSlugRef.current !== slug) {
       setHasSyncedFromRemote(false);
     }
-    
-    lastSyncedPubkeyRef.current = user.pubkey;
-    lastSyncedRelayTimestamp.current = config.relayMetadata.updatedAt;
-  }, [user?.pubkey, config.relayMetadata.updatedAt]);
+
+    lastSyncedSlugRef.current = slug;
+  }, [slug]);
 
   // Apply remote preferences when fetched for this household (preserving transient activeTab and exchangeRates)
   useEffect(() => {
@@ -338,7 +288,7 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
   }, [isFetched, hasSyncedFromRemote, remotePreferences, setLocalPreferences, slug]);
 
   // Save preferences to the server (debounced)
-  const saveToNostr = useCallback(
+  const saveToServer = useCallback(
     async (preferences: UserPreferences) => {
       if (!slug) return;
       if (saveTimeoutRef.current) {
@@ -348,8 +298,9 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
         if (isPublishingRef.current) return;
         isPublishingRef.current = true;
         try {
-          // Transient UI state, cached rates and relay-era settings stay on this device.
-          const { activeTab: _activeTab, exchangeRates: _exchangeRates, blossomServers: _b, privateRelays: _p, ...rest } = preferences;
+          // Transient UI state, cached rates, and any legacy relay-era keys in localStorage stay off the server.
+          const { activeTab: _activeTab, exchangeRates: _exchangeRates, blossomServers: _b, privateRelays: _p, ...rest } =
+            preferences as UserPreferences & { blossomServers?: unknown; privateRelays?: unknown };
           await api.put(`/api/v1/households/${encodeURIComponent(slug)}/preferences`, { preferences: { ...rest, activeTab: 'home' } });
         } catch (error) {
           logger.error('Failed to save preferences to the server:', error);
@@ -368,12 +319,12 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
         const newPrefs = updater(prev);
         // Save to the server when signed in to a household
         if (slug) {
-          saveToNostr(newPrefs);
+          saveToServer(newPrefs);
         }
         return newPrefs;
       });
     },
-    [setLocalPreferences, saveToNostr, slug]
+    [setLocalPreferences, saveToServer, slug]
   );
 
   // Tab actions
@@ -760,89 +711,6 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
     }));
   }, [updatePreferences]);
 
-  // Blossom server actions
-  const normalizeBlossomUrl = (url: string): string => {
-    let normalized = url.trim();
-    // Ensure https:// prefix
-    if (!normalized.startsWith('http://') && !normalized.startsWith('https://')) {
-      normalized = `https://${normalized}`;
-    }
-    // Ensure trailing slash
-    if (!normalized.endsWith('/')) {
-      normalized = `${normalized}/`;
-    }
-    return normalized;
-  };
-
-  const addBlossomServer = useCallback((url: string, isPrivate: boolean = false) => {
-    const normalized = normalizeBlossomUrl(url);
-    updatePreferences((prev) => {
-      const currentServers = prev.blossomServers || DEFAULT_BLOSSOM_SERVERS;
-      if (currentServers.some(s => s.url === normalized)) return prev;
-      return {
-        ...prev,
-        blossomServers: [...currentServers, { url: normalized, enabled: true, isPrivate }],
-      };
-    });
-  }, [updatePreferences]);
-
-  const removeBlossomServer = useCallback((url: string) => {
-    updatePreferences((prev) => ({
-      ...prev,
-      blossomServers: (prev.blossomServers || DEFAULT_BLOSSOM_SERVERS).filter(s => s.url !== url),
-    }));
-  }, [updatePreferences]);
-
-  const toggleBlossomServer = useCallback((url: string) => {
-    updatePreferences((prev) => ({
-      ...prev,
-      blossomServers: (prev.blossomServers || DEFAULT_BLOSSOM_SERVERS).map(s =>
-        s.url === url ? { ...s, enabled: !s.enabled } : s
-      ),
-    }));
-  }, [updatePreferences]);
-
-  const toggleBlossomServerPrivate = useCallback((url: string) => {
-    updatePreferences((prev) => ({
-      ...prev,
-      blossomServers: (prev.blossomServers || DEFAULT_BLOSSOM_SERVERS).map(s =>
-        s.url === url ? { ...s, isPrivate: !s.isPrivate } : s
-      ),
-    }));
-  }, [updatePreferences]);
-
-  const reorderBlossomServers = useCallback((servers: BlossomServer[]) => {
-    updatePreferences((prev) => ({
-      ...prev,
-      blossomServers: servers,
-    }));
-  }, [updatePreferences]);
-
-  const getEnabledBlossomServers = useCallback((): string[] => {
-    const servers = localPreferences.blossomServers || DEFAULT_BLOSSOM_SERVERS;
-    return servers.filter(s => s.enabled).map(s => s.url);
-  }, [localPreferences.blossomServers]);
-
-  const getPrivateBlossomServers = useCallback((): string[] => {
-    const servers = localPreferences.blossomServers || DEFAULT_BLOSSOM_SERVERS;
-    return servers.filter(s => s.enabled && s.isPrivate).map(s => s.url);
-  }, [localPreferences.blossomServers]);
-
-  const hasPrivateBlossomServer = useCallback((): boolean => {
-    const servers = localPreferences.blossomServers || DEFAULT_BLOSSOM_SERVERS;
-    return servers.some(s => s.enabled && s.isPrivate);
-  }, [localPreferences.blossomServers]);
-
-  const setPrivateRelay = useCallback((url: string, isPrivate: boolean) => {
-    updatePreferences((prev) => {
-      const list = prev.privateRelays ?? [];
-      if (isPrivate) {
-        return list.includes(url) ? prev : { ...prev, privateRelays: [...list, url] };
-      }
-      return { ...prev, privateRelays: list.filter(u => u !== url) };
-    });
-  }, [updatePreferences]);
-
   // Color theme action
   const setColorTheme = useCallback((theme: ColorTheme) => {
     updatePreferences((prev) => ({
@@ -897,12 +765,6 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // Normalize preferences to ensure all fields have default values
-  // Also migrate old blossom servers that don't have isPrivate flag
-  const normalizedBlossomServers = (localPreferences.blossomServers || DEFAULT_BLOSSOM_SERVERS).map(s => ({
-    ...s,
-    isPrivate: s.isPrivate ?? false, // Default to false for servers without the flag
-  }));
-
   const normalizedPreferences: UserPreferences = {
     // Tabs saved before a tab was removed (Subscriptions moved to FiatLife) are dropped.
     activeTabs: (localPreferences.activeTabs || []).filter(isKnownTab),
@@ -932,28 +794,13 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
     hiddenDefaultPetTypes: Array.isArray(localPreferences.hiddenDefaultPetTypes) ? localPreferences.hiddenDefaultPetTypes : [],
     petsViewMode: localPreferences.petsViewMode || 'card',
     projectsViewMode: localPreferences.projectsViewMode || 'card',
-    blossomServers: normalizedBlossomServers,
-    privateRelays: localPreferences.privateRelays ?? [],
     version: localPreferences.version || 1,
   };
 
-  // Sync private relay URLs to NostrProvider so the pool uses private-first order
-  const setPrivateRelayUrls = useContext(SetPrivateRelayUrlsContext);
-  useEffect(() => {
-    setPrivateRelayUrls?.(normalizedPreferences.privateRelays ?? []);
-  }, [normalizedPreferences.privateRelays, setPrivateRelayUrls]);
-
   // For returning users with cleared browser cache:
-  // We need to wait for Nostr sync to complete before showing the dashboard.
-  // "hasLocalData" means the user has actually customized their preferences
-  // (not just using defaults), OR we've already synced from remote.
+  // Wait for server preferences sync before showing the dashboard.
   const hasRealLocalData = localPreferences.activeTabs.length > 0;
-  
-  // Loading if:
-  // 1. User is logged in, AND
-  // 2. No local tabs (needs to fetch from remote), AND
-  // 3. Haven't synced from remote yet
-  const needsRemoteSync = !!user?.pubkey && !hasRealLocalData;
+  const needsRemoteSync = !!slug && !hasRealLocalData;
   const isActuallyLoading = needsRemoteSync && !hasSyncedFromRemote;
 
   return (
@@ -1001,15 +848,6 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
         restoreDefaultPetType,
         setPetsViewMode,
         setProjectsViewMode,
-        addBlossomServer,
-        removeBlossomServer,
-        toggleBlossomServer,
-        toggleBlossomServerPrivate,
-        reorderBlossomServers,
-        getEnabledBlossomServers,
-        getPrivateBlossomServers,
-        hasPrivateBlossomServer,
-        setPrivateRelay,
         setColorTheme,
         setEntryCurrency,
         setDisplayCurrency,

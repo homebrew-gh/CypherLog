@@ -1,0 +1,400 @@
+import { useMemo } from 'react';
+import { useAppliances } from './useAppliances';
+import { useVehicles } from './useVehicles';
+import { useWarranties, parseWarrantyEndDate } from './useWarranties';
+import {
+  daysFromToday,
+  formatUsageRemaining,
+  parseFlexDate,
+  resolveCombinedMaintenanceStatus,
+  useMaintenance,
+  type UsageDueStatus,
+} from './useMaintenance';
+import { useMaintenanceCompletions } from './useMaintenanceCompletions';
+import { usePets } from './usePets';
+import { useVetVisits } from './useVetVisits';
+import { useProjects } from './useProjects';
+import { useAllProjectTasks } from './useProjectTasks';
+import type { MaintenanceCompletion, MaintenanceSchedule, ProjectTask, Vehicle } from '@/lib/types';
+
+export type AttentionCategory =
+  | 'home-maintenance'
+  | 'vehicle-maintenance'
+  | 'warranty'
+  | 'vehicle-expiry'
+  | 'pet-followup'
+  | 'project-task'
+  | 'project-target';
+
+export type AttentionSeverity = 'overdue' | 'due-soon' | 'upcoming';
+
+export interface AttentionItem {
+  id: string;
+  category: AttentionCategory;
+  severity: AttentionSeverity;
+  title: string;
+  subtitle: string;
+  statusLabel: string;
+  dueDate: Date | null;
+  daysUntil: number | null;
+  route?: string;
+  maintenance?: MaintenanceSchedule;
+  vehicle?: Vehicle;
+  lastCompletion?: MaintenanceCompletion;
+  task?: ProjectTask;
+  usageStatus?: UsageDueStatus;
+}
+
+const SEVERITY_ORDER: Record<AttentionSeverity, number> = {
+  overdue: 0,
+  'due-soon': 1,
+  upcoming: 2,
+};
+
+function formatRelativeDays(daysUntil: number, verb: 'Due' | 'Expires' | 'Follow-up' = 'Due'): string {
+  if (daysUntil < 0) {
+    const daysPast = Math.abs(daysUntil);
+    return verb === 'Expires' ? `Expired ${daysPast}d ago` : `Overdue ${daysPast}d`;
+  }
+  if (daysUntil === 0) return `${verb} today`;
+  if (daysUntil === 1) return `${verb} tomorrow`;
+  return `${verb} in ${daysUntil}d`;
+}
+
+export function useAttentionItems(): {
+  items: AttentionItem[];
+  overdueCount: number;
+  dueSoonCount: number;
+  isLoading: boolean;
+} {
+  const { data: appliances = [], isLoading: loadingAppliances } = useAppliances();
+  const { data: vehicles = [], isLoading: loadingVehicles } = useVehicles();
+  const { data: warranties = [], isLoading: loadingWarranties } = useWarranties();
+  const { data: maintenance = [], isLoading: loadingMaintenance } = useMaintenance();
+  const { data: completions = [], isLoading: loadingCompletions } = useMaintenanceCompletions();
+  const { data: pets = [], isLoading: loadingPets } = usePets();
+  const { data: vetVisits = [], isLoading: loadingVetVisits } = useVetVisits();
+  const { data: projects = [], isLoading: loadingProjects } = useProjects();
+  const { data: tasks = [], isLoading: loadingTasks } = useAllProjectTasks();
+
+  const isLoading =
+    loadingAppliances ||
+    loadingVehicles ||
+    loadingWarranties ||
+    loadingMaintenance ||
+    loadingCompletions ||
+    loadingPets ||
+    loadingVetVisits ||
+    loadingProjects ||
+    loadingTasks;
+
+  const { items, overdueCount, dueSoonCount } = useMemo(() => {
+    const list: AttentionItem[] = [];
+
+    const applianceById = new Map(appliances.map((a) => [a.id, a]));
+    const vehicleById = new Map(vehicles.map((v) => [v.id, v]));
+    const petById = new Map(pets.map((p) => [p.id, p]));
+    const projectById = new Map(projects.map((p) => [p.id, p]));
+
+    // Group vet visit timestamps per pet to suppress already-completed follow-ups
+    const visitTimesByPet = new Map<string, number[]>();
+    for (const visit of vetVisits) {
+      const time = parseFlexDate(visit.visitDate)?.getTime();
+      if (time === undefined) continue;
+      const arr = visitTimesByPet.get(visit.petId);
+      if (arr) arr.push(time);
+      else visitTimesByPet.set(visit.petId, [time]);
+    }
+
+    // 1. Home & Vehicle Maintenance
+    for (const maint of maintenance) {
+      if (maint.isArchived || maint.isLogOnly) continue;
+
+      if (maint.vehicleId) {
+        const vehicle = vehicleById.get(maint.vehicleId);
+        if (!vehicle || vehicle.isArchived) continue;
+
+        const status = resolveCombinedMaintenanceStatus(maint, {
+          fallbackReferenceDate: vehicle.purchaseDate,
+          completions,
+          vehicle,
+        });
+
+        const withinDateWindow = status.daysUntil !== null && status.daysUntil <= 30;
+        if (!status.overdue && !status.dueSoon && !withinDateWindow) continue;
+
+        const severity: AttentionSeverity = status.overdue
+          ? 'overdue'
+          : status.dueSoon
+            ? 'due-soon'
+            : 'upcoming';
+
+        const usageLabel = formatUsageRemaining(status.usage);
+        const dateLabel = status.daysUntil !== null ? formatRelativeDays(status.daysUntil, 'Due') : null;
+        let statusLabel: string;
+        if (status.usage.overdue && status.dateOverdue && status.daysUntil !== null && status.usage.remaining !== null) {
+          const past = Math.abs(status.usage.remaining);
+          const unitLabel = status.usage.unit === 'hours' ? 'hrs' : 'mi';
+          statusLabel = `Overdue ${Math.abs(status.daysUntil)}d · ${past.toLocaleString()} ${unitLabel} past`;
+        } else if (status.usage.overdue && usageLabel) {
+          statusLabel = usageLabel;
+        } else if (status.dateOverdue && dateLabel) {
+          statusLabel = usageLabel && status.usage.dueSoon ? `${dateLabel} · ${usageLabel}` : dateLabel;
+        } else if (status.usage.dueSoon && usageLabel) {
+          statusLabel = dateLabel && status.dateDueSoon ? `${dateLabel} · ${usageLabel}` : usageLabel;
+        } else {
+          statusLabel = dateLabel ?? usageLabel ?? 'Due soon';
+        }
+
+        list.push({
+          id: `maint-${maint.id}`,
+          category: 'vehicle-maintenance',
+          severity,
+          title: maint.description,
+          subtitle: vehicle.name,
+          statusLabel,
+          dueDate: status.nextDue,
+          daysUntil: status.daysUntil,
+          maintenance: maint,
+          vehicle,
+          lastCompletion: status.lastCompletion,
+          usageStatus: status.usage,
+        });
+      } else if (maint.applianceId || maint.homeFeature) {
+        const appliance = maint.applianceId ? applianceById.get(maint.applianceId) : undefined;
+        if (maint.applianceId && (!appliance || appliance.isArchived)) continue;
+
+        const status = resolveCombinedMaintenanceStatus(maint, {
+          fallbackReferenceDate: appliance?.purchaseDate,
+          completions,
+        });
+
+        const withinDateWindow = status.daysUntil !== null && status.daysUntil <= 30;
+        if (!status.overdue && !status.dueSoon && !withinDateWindow) continue;
+
+        const severity: AttentionSeverity = status.overdue
+          ? 'overdue'
+          : status.dueSoon
+            ? 'due-soon'
+            : 'upcoming';
+
+        const subtitle = appliance?.model
+          ? (maint.homeFeature ? `${appliance.model} · ${maint.homeFeature}` : appliance.model)
+          : (maint.homeFeature || 'Home');
+
+        list.push({
+          id: `maint-${maint.id}`,
+          category: 'home-maintenance',
+          severity,
+          title: maint.description,
+          subtitle,
+          statusLabel: status.daysUntil !== null ? formatRelativeDays(status.daysUntil, 'Due') : 'Due soon',
+          dueDate: status.nextDue,
+          daysUntil: status.daysUntil,
+          maintenance: maint,
+          lastCompletion: status.lastCompletion,
+        });
+      }
+    }
+
+    // 2. Warranties (matches SCHEMA §3.2: -30 to +60 days)
+    for (const warranty of warranties) {
+      if (warranty.isArchived || warranty.isLifetime) continue;
+      const endDate = parseWarrantyEndDate(warranty);
+      if (!endDate) continue;
+      const daysUntil = daysFromToday(endDate);
+      if (daysUntil < -30 || daysUntil > 60) continue;
+
+      const severity: AttentionSeverity = daysUntil < 0
+        ? 'overdue'
+        : daysUntil <= 14
+          ? 'due-soon'
+          : 'upcoming';
+
+      list.push({
+        id: `warranty-${warranty.id}`,
+        category: 'warranty',
+        severity,
+        title: warranty.name,
+        subtitle: warranty.linkedItemName || warranty.warrantyType || 'Warranty',
+        statusLabel: formatRelativeDays(daysUntil, 'Expires'),
+        dueDate: endDate,
+        daysUntil,
+        route: `/asset/warranty/${encodeURIComponent(warranty.id)}`,
+      });
+    }
+
+    // 3. Vehicle registration & warranty expiries
+    for (const vehicle of vehicles) {
+      if (vehicle.isArchived) continue;
+
+      const regDate = parseFlexDate(vehicle.registrationExpiry);
+      if (regDate) {
+        const daysUntil = daysFromToday(regDate);
+        if (daysUntil >= -60 && daysUntil <= 60) {
+          const severity: AttentionSeverity = daysUntil < 0
+            ? 'overdue'
+            : daysUntil <= 14
+              ? 'due-soon'
+              : 'upcoming';
+
+          list.push({
+            id: `veh-reg-${vehicle.id}`,
+            category: 'vehicle-expiry',
+            severity,
+            title: 'Registration renewal',
+            subtitle: [vehicle.name, vehicle.licensePlate || vehicle.registrationNumber].filter(Boolean).join(' · '),
+            statusLabel: formatRelativeDays(daysUntil, 'Expires'),
+            dueDate: regDate,
+            daysUntil,
+            route: `/asset/vehicle/${encodeURIComponent(vehicle.id)}`,
+          });
+        }
+      }
+
+      const warDate = parseFlexDate(vehicle.warrantyExpiry);
+      if (warDate) {
+        const daysUntil = daysFromToday(warDate);
+        if (daysUntil >= -30 && daysUntil <= 60) {
+          const severity: AttentionSeverity = daysUntil < 0
+            ? 'overdue'
+            : daysUntil <= 14
+              ? 'due-soon'
+              : 'upcoming';
+
+          list.push({
+            id: `veh-war-${vehicle.id}`,
+            category: 'vehicle-expiry',
+            severity,
+            title: 'Vehicle warranty',
+            subtitle: vehicle.name,
+            statusLabel: formatRelativeDays(daysUntil, 'Expires'),
+            dueDate: warDate,
+            daysUntil,
+            route: `/asset/vehicle/${encodeURIComponent(vehicle.id)}`,
+          });
+        }
+      }
+    }
+
+    // 4. Pet vet follow-ups
+    for (const visit of vetVisits) {
+      if (!visit.followUpDate) continue;
+      const pet = petById.get(visit.petId);
+      if (!pet || pet.isArchived) continue;
+
+      const followUpDate = parseFlexDate(visit.followUpDate);
+      if (!followUpDate) continue;
+      const daysUntil = daysFromToday(followUpDate);
+      if (daysUntil < -30 || daysUntil > 60) continue;
+
+      const visitTime = parseFlexDate(visit.visitDate)?.getTime() ?? 0;
+      const followUpTime = followUpDate.getTime();
+      const petVisitTimes = visitTimesByPet.get(visit.petId) ?? [];
+      const alreadyFollowedUp = petVisitTimes.some((t) => t > visitTime && t >= followUpTime);
+      if (alreadyFollowedUp) continue;
+
+      const severity: AttentionSeverity = daysUntil < 0
+        ? 'overdue'
+        : daysUntil <= 14
+          ? 'due-soon'
+          : 'upcoming';
+
+      list.push({
+        id: `pet-followup-${visit.id}`,
+        category: 'pet-followup',
+        severity,
+        title: visit.followUpNotes?.trim() || 'Vet follow-up',
+        subtitle: [pet.name, visit.vetClinic || visit.reason].filter(Boolean).join(' · '),
+        statusLabel: formatRelativeDays(daysUntil, 'Follow-up'),
+        dueDate: followUpDate,
+        daysUntil,
+        route: `/pet/${encodeURIComponent(pet.id)}`,
+      });
+    }
+
+    // 5. Project tasks with due dates
+    for (const task of tasks) {
+      if (task.isCompleted || !task.dueDate) continue;
+      const project = projectById.get(task.projectId);
+      if (!project || project.isArchived || project.status === 'completed') continue;
+
+      const dueDate = parseFlexDate(task.dueDate);
+      if (!dueDate) continue;
+      const daysUntil = daysFromToday(dueDate);
+      if (daysUntil > 30) continue;
+
+      const severity: AttentionSeverity = daysUntil < 0
+        ? 'overdue'
+        : daysUntil <= 7
+          ? 'due-soon'
+          : 'upcoming';
+
+      list.push({
+        id: `task-${task.id}`,
+        category: 'project-task',
+        severity,
+        title: task.description,
+        subtitle: project.name,
+        statusLabel: formatRelativeDays(daysUntil, 'Due'),
+        dueDate,
+        daysUntil,
+        route: `/project/${encodeURIComponent(project.id)}`,
+        task,
+      });
+    }
+
+    // 6. Project target completion dates
+    for (const project of projects) {
+      if (project.isArchived || project.status === 'completed' || !project.targetCompletionDate) continue;
+      const targetDate = parseFlexDate(project.targetCompletionDate);
+      if (!targetDate) continue;
+      const daysUntil = daysFromToday(targetDate);
+      if (daysUntil > 30) continue;
+
+      const severity: AttentionSeverity = daysUntil < 0
+        ? 'overdue'
+        : daysUntil <= 7
+          ? 'due-soon'
+          : 'upcoming';
+
+      list.push({
+        id: `project-target-${project.id}`,
+        category: 'project-target',
+        severity,
+        title: `${project.name} target date`,
+        subtitle: 'Project deadline',
+        statusLabel: formatRelativeDays(daysUntil, 'Due'),
+        dueDate: targetDate,
+        daysUntil,
+        route: `/project/${encodeURIComponent(project.id)}`,
+      });
+    }
+
+    list.sort((a, b) => {
+      const sevDiff = SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity];
+      if (sevDiff !== 0) return sevDiff;
+
+      if (a.daysUntil !== null && b.daysUntil !== null) {
+        if (a.daysUntil !== b.daysUntil) return a.daysUntil - b.daysUntil;
+      } else if (a.daysUntil !== null) {
+        return -1;
+      } else if (b.daysUntil !== null) {
+        return 1;
+      } else {
+        const aRem = a.usageStatus?.remaining ?? Infinity;
+        const bRem = b.usageStatus?.remaining ?? Infinity;
+        if (aRem !== bRem) return aRem - bRem;
+      }
+
+      return a.title.localeCompare(b.title);
+    });
+
+    const overdue = list.filter((i) => i.severity === 'overdue').length;
+    const dueSoon = list.filter((i) => i.severity === 'due-soon').length;
+
+    return { items: list, overdueCount: overdue, dueSoonCount: dueSoon };
+  }, [appliances, vehicles, warranties, maintenance, completions, pets, vetVisits, projects, tasks]);
+
+  return { items, overdueCount, dueSoonCount, isLoading };
+}

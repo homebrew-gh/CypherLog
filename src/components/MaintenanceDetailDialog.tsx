@@ -10,9 +10,18 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Badge } from '@/components/ui/badge';
 import { DateInput } from '@/components/ui/date-input';
 import { useApplianceById } from '@/hooks/useAppliances';
-import { useVehicleById, useVehicleActions } from '@/hooks/useVehicles';
-import { useMaintenanceActions, formatDueDate, resolveMaintenanceDueStatus, formatUsageReading, getVehicleUsageUnit } from '@/hooks/useMaintenance';
-import { useMaintenanceCompletionActions, useCompletionsByMaintenance } from '@/hooks/useMaintenanceCompletions';
+import { useVehicleById } from '@/hooks/useVehicles';
+import {
+  useMaintenanceActions,
+  formatDueDate,
+  formatUsageReading,
+  formatUsageRemaining,
+  getVehicleCurrentUsage,
+  getVehicleUsageUnit,
+  resolveCombinedMaintenanceStatus,
+} from '@/hooks/useMaintenance';
+import { useCompletionsByMaintenance } from '@/hooks/useMaintenanceCompletions';
+import { useQuickCompleteMaintenance } from '@/hooks/useQuickCompleteMaintenance';
 import { useCurrency } from '@/hooks/useCurrency';
 import { toast } from '@/hooks/useToast';
 import type { MaintenanceSchedule, MaintenancePart } from '@/lib/types';
@@ -26,8 +35,7 @@ interface MaintenanceDetailDialogProps {
 
 export function MaintenanceDetailDialog({ isOpen, onClose, maintenance, onEdit }: MaintenanceDetailDialogProps) {
   const { deleteMaintenance, archiveMaintenance } = useMaintenanceActions();
-  const { createCompletion } = useMaintenanceCompletionActions();
-  const { updateVehicle } = useVehicleActions();
+  const { completeMaintenance } = useQuickCompleteMaintenance();
   const { formatForDisplay } = useCurrency();
   const appliance = useApplianceById(maintenance.applianceId);
   const vehicle = useVehicleById(maintenance.vehicleId);
@@ -39,6 +47,7 @@ export function MaintenanceDetailDialog({ isOpen, onClose, maintenance, onEdit }
   // Determine if this is vehicle maintenance
   const isVehicleMaintenance = !!maintenance.vehicleId;
   const usageUnit = getVehicleUsageUnit(vehicle, maintenance);
+  const currentUsage = getVehicleCurrentUsage(vehicle, maintenance);
 
   // Completion form state
   const [showCompletionForm, setShowCompletionForm] = useState(false);
@@ -65,18 +74,25 @@ export function MaintenanceDetailDialog({ isOpen, onClose, maintenance, onEdit }
 
   const purchaseDate = isVehicleMaintenance ? (vehicle?.purchaseDate || '') : (appliance?.purchaseDate || '');
 
-  // Get the most recent completion date (completions are already sorted newest first)
-  const lastCompletionDate = completions.length > 0 ? completions[0].completedDate : undefined;
-
   // Check if this is log-only maintenance
   const isLogOnly = maintenance.isLogOnly;
 
-  // Resolve due dates for scheduled (non-log-only) maintenance
-  const { nextDue: nextDueDate, overdue, dueSoon } = resolveMaintenanceDueStatus(
-    maintenance,
-    purchaseDate,
-    lastCompletionDate
-  );
+  // Resolve combined calendar + usage due status
+  const {
+    nextDue: nextDueDate,
+    overdue,
+    dueSoon,
+    dateOverdue,
+    dateDueSoon,
+    usage,
+    lastCompletion,
+  } = resolveCombinedMaintenanceStatus(maintenance, {
+    fallbackReferenceDate: purchaseDate,
+    completions,
+    vehicle,
+  });
+  const lastCompletionDate = lastCompletion?.completedDate;
+  const usageRemainingLabel = formatUsageRemaining(usage);
 
   const getFrequencyLabel = () => {
     if (!maintenance.frequency || !maintenance.frequencyUnit) return '';
@@ -158,49 +174,21 @@ export function MaintenanceDetailDialog({ isOpen, onClose, maintenance, onEdit }
 
     setIsSubmittingCompletion(true);
     try {
-      // Pass mileage only if it's vehicle maintenance and a value was entered
-      const mileageValue = isVehicleMaintenance && completionMileage.trim() ? completionMileage.trim() : undefined;
-      
-      // Create the completion with parts
-      await createCompletion(
-        maintenance.id, 
-        completionDate, 
-        mileageValue,
-        undefined, // notes
-        completionParts.length > 0 ? completionParts : undefined
-      );
-
-      // If mileage was provided, update the vehicle's mileage
-      if (mileageValue && vehicle) {
-        const currentMileage = vehicle.mileage ? parseInt(vehicle.mileage, 10) : 0;
-        const newMileage = parseInt(mileageValue, 10);
-        
-        // Only update if the new mileage is higher
-        if (!isNaN(newMileage) && newMileage > currentMileage) {
-          await updateVehicle(vehicle.id, {
-            ...vehicle,
-            mileage: newMileage.toString(),
-          });
-        }
+      const ok = await completeMaintenance({
+        maintenance,
+        vehicle,
+        completedDate: completionDate,
+        usageReading: isVehicleMaintenance ? completionMileage.trim() || undefined : undefined,
+        parts: completionParts.length > 0 ? completionParts : undefined,
+      });
+      if (ok) {
+        setShowCompletionForm(false);
+        setCompletionDate('');
+        setCompletionMileage('');
+        setCompletionParts([]);
+        setShowAddPart(false);
+        setNewPart({ name: '', partNumber: '', cost: '' });
       }
-      
-      const mileageInfo = mileageValue ? ` at ${formatUsageReading(mileageValue, usageUnit)}` : '';
-      toast({
-        title: 'Maintenance completed',
-        description: `Marked as completed on ${completionDate}${mileageInfo}.`,
-      });
-      setShowCompletionForm(false);
-      setCompletionDate('');
-      setCompletionMileage('');
-      setCompletionParts([]);
-      setShowAddPart(false);
-      setNewPart({ name: '', partNumber: '', cost: '' });
-    } catch {
-      toast({
-        title: 'Error',
-        description: 'Failed to record completion. Please try again.',
-        variant: 'destructive',
-      });
     } finally {
       setIsSubmittingCompletion(false);
     }
@@ -385,37 +373,83 @@ export function MaintenanceDetailDialog({ isOpen, onClose, maintenance, onEdit }
             {/* Due Date section - only for scheduled maintenance */}
             {!isLogOnly && nextDueDate && (
               <div className={`flex items-start gap-3 p-3 rounded-lg ${
-                overdue
+                dateOverdue
                   ? 'bg-red-50 dark:bg-red-950/30'
-                  : dueSoon
+                  : dateDueSoon
                     ? 'bg-amber-50 dark:bg-amber-950/30'
                     : 'bg-green-50 dark:bg-green-950/30'
               }`}>
                 <Calendar className={`h-5 w-5 shrink-0 mt-0.5 ${
-                  overdue
+                  dateOverdue
                     ? 'text-red-600 dark:text-red-400'
-                    : dueSoon
+                    : dateDueSoon
                       ? 'text-amber-600 dark:text-amber-400'
                       : 'text-green-600 dark:text-green-400'
                 }`} />
                 <div>
                   <p className={`text-sm font-medium ${
-                    overdue
+                    dateOverdue
                       ? 'text-red-700 dark:text-red-300'
-                      : dueSoon
+                      : dateDueSoon
                         ? 'text-amber-700 dark:text-amber-300'
                         : 'text-green-700 dark:text-green-300'
                   }`}>
                     Next Due Date
                   </p>
                   <p className={`font-semibold ${
-                    overdue
+                    dateOverdue
                       ? 'text-red-900 dark:text-red-100'
-                      : dueSoon
+                      : dateDueSoon
                         ? 'text-amber-900 dark:text-amber-100'
                         : 'text-green-900 dark:text-green-100'
                   }`}>
                     {formatDueDate(nextDueDate)}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Usage Status section - for vehicle schedules with mileage/hours interval */}
+            {!isLogOnly && usage.hasUsageSchedule && (usage.nextDueReading !== null || usage.currentReading !== null) && (
+              <div className={`flex items-start gap-3 p-3 rounded-lg ${
+                usage.overdue
+                  ? 'bg-red-50 dark:bg-red-950/30'
+                  : usage.dueSoon
+                    ? 'bg-amber-50 dark:bg-amber-950/30'
+                    : 'bg-green-50 dark:bg-green-950/30'
+              }`}>
+                <Gauge className={`h-5 w-5 shrink-0 mt-0.5 ${
+                  usage.overdue
+                    ? 'text-red-600 dark:text-red-400'
+                    : usage.dueSoon
+                      ? 'text-amber-600 dark:text-amber-400'
+                      : 'text-green-600 dark:text-green-400'
+                }`} />
+                <div className="space-y-0.5">
+                  <p className={`text-sm font-medium ${
+                    usage.overdue
+                      ? 'text-red-700 dark:text-red-300'
+                      : usage.dueSoon
+                        ? 'text-amber-700 dark:text-amber-300'
+                        : 'text-green-700 dark:text-green-300'
+                  }`}>
+                    Usage Status
+                  </p>
+                  <p className={`text-sm font-semibold ${
+                    usage.overdue
+                      ? 'text-red-900 dark:text-red-100'
+                      : usage.dueSoon
+                        ? 'text-amber-900 dark:text-amber-100'
+                        : 'text-green-900 dark:text-green-100'
+                  }`}>
+                    {usage.nextDueReading !== null && (
+                      <>Due at {formatUsageReading(usage.nextDueReading, usage.unit, true)}</>
+                    )}
+                    {usage.nextDueReading !== null && usage.currentReading !== null && ' · '}
+                    {usage.currentReading !== null && (
+                      <>Current: {formatUsageReading(usage.currentReading, usage.unit, true)}</>
+                    )}
+                    {usageRemainingLabel && usage.remaining !== null && ` (${usageRemainingLabel})`}
                   </p>
                 </div>
               </div>
@@ -460,7 +494,7 @@ export function MaintenanceDetailDialog({ isOpen, onClose, maintenance, onEdit }
                           {isVehicleMaintenance && completion.mileageAtCompletion && (
                             <span className="flex items-center gap-1">
                               <Gauge className="h-3 w-3 shrink-0" />
-                              {Number(completion.mileageAtCompletion).toLocaleString()} mi
+                              {formatUsageReading(completion.mileageAtCompletion, usageUnit, true)}
                             </span>
                           )}
                           {completion.parts && completion.parts.length > 0 && (
@@ -522,25 +556,26 @@ export function MaintenanceDetailDialog({ isOpen, onClose, maintenance, onEdit }
                   disabled={isSubmittingCompletion}
                 />
 
-                {/* Mileage input for vehicle maintenance */}
+                {/* Usage reading input for vehicle maintenance */}
                 {isVehicleMaintenance && (
                   <div className="space-y-2">
                     <Label htmlFor="completionMileage" className="text-sm flex items-center gap-2">
                       <Gauge className="h-4 w-4" />
-                      Current Mileage (optional)
+                      Current {usageUnit === 'hours' ? 'Hours' : 'Mileage'} (optional)
                     </Label>
                     <Input
                       id="completionMileage"
                       type="number"
                       min="0"
+                      step="any"
                       value={completionMileage}
                       onChange={(e) => setCompletionMileage(e.target.value)}
-                      placeholder="e.g., 45000"
+                      placeholder={currentUsage.value !== null ? String(currentUsage.value) : (usageUnit === 'hours' ? 'e.g., 250' : 'e.g., 45000')}
                       disabled={isSubmittingCompletion}
                     />
-                    {vehicle?.mileage && (
+                    {currentUsage.value !== null && (
                       <p className="text-xs text-muted-foreground">
-                        Current vehicle mileage: {Number(vehicle.mileage).toLocaleString()} mi
+                        Current vehicle {usageUnit === 'hours' ? 'reading' : 'mileage'}: {formatUsageReading(currentUsage.value, usageUnit, true)}
                       </p>
                     )}
                   </div>

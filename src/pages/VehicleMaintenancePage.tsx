@@ -28,12 +28,20 @@ import {
   DetailPageShell,
 } from '@/components/detail/DetailPageShell';
 import { useVehicles, useVehicleById } from '@/hooks/useVehicles';
-import { useMaintenanceByVehicle, formatDueDate, resolveMaintenanceDueStatus, formatUsageReading, getVehicleUsageUnit } from '@/hooks/useMaintenance';
+import {
+  useMaintenanceByVehicle,
+  formatDueDate,
+  formatUsageReading,
+  formatUsageRemaining,
+  getVehicleUsageUnit,
+  resolveCombinedMaintenanceStatus,
+} from '@/hooks/useMaintenance';
 import { useMaintenanceCompletions } from '@/hooks/useMaintenanceCompletions';
 import { MaintenanceDialog } from '@/components/MaintenanceDialog';
 import { MaintenanceDetailDialog } from '@/components/MaintenanceDetailDialog';
 import { LogMaintenanceDialog } from '@/components/LogMaintenanceDialog';
 import { MaintenanceReceiptThumb } from '@/components/MaintenanceReceiptThumb';
+import { QuickCompleteButton } from '@/components/maintenance/QuickCompleteButton';
 import type { MaintenanceSchedule } from '@/lib/types';
 
 // Get icon based on vehicle type
@@ -78,29 +86,30 @@ function VehicleMaintenanceContent() {
     const scheduled = maintenance.filter(m => !m.isLogOnly && !m.isArchived);
     const logOnly = maintenance.filter(m => m.isLogOnly && !m.isArchived);
 
-    // Resolve due dates for scheduled maintenance
+    // Resolve combined date + usage due status for scheduled maintenance
     const withDates = scheduled.map(m => {
       const mCompletions = allCompletions.filter(c => c.maintenanceId === m.id);
-      const lastCompletion = mCompletions[0];
       const purchaseDate = vehicle?.purchaseDate || '';
-      const { nextDue, overdue, dueSoon } = resolveMaintenanceDueStatus(
-        m,
-        purchaseDate,
-        lastCompletion?.completedDate
-      );
+      const status = resolveCombinedMaintenanceStatus(m, {
+        fallbackReferenceDate: purchaseDate,
+        completions: mCompletions,
+        vehicle,
+      });
 
       return {
         maintenance: m,
         completions: mCompletions,
-        nextDue,
-        overdue,
-        dueSoon,
-        lastCompletion,
+        nextDue: status.nextDue,
+        overdue: status.overdue,
+        dueSoon: status.dueSoon,
+        usage: status.usage,
+        lastCompletion: status.lastCompletion,
       };
     }).sort((a, b) => {
-      // Sort by due date (earliest first), overdue first
       if (a.overdue && !b.overdue) return -1;
       if (!a.overdue && b.overdue) return 1;
+      if (a.dueSoon && !b.dueSoon) return -1;
+      if (!a.dueSoon && b.dueSoon) return 1;
       if (!a.nextDue && !b.nextDue) return 0;
       if (!a.nextDue) return 1;
       if (!b.nextDue) return -1;
@@ -112,7 +121,7 @@ function VehicleMaintenanceContent() {
       logOnlyMaintenance: logOnly,
       allMaintenanceWithDates: withDates,
     };
-  }, [maintenance, allCompletions, vehicle?.purchaseDate]);
+  }, [maintenance, allCompletions, vehicle]);
 
   // Get all completions for this vehicle's maintenance
   const vehicleCompletions = useMemo(() => {
@@ -237,68 +246,91 @@ function VehicleMaintenanceContent() {
                       </div>
                     ) : (
                       <div className="space-y-3">
-                        {allMaintenanceWithDates.map(({ maintenance: m, completions: _completions, nextDue, overdue, dueSoon, lastCompletion }) => (
-                          <button
-                            key={m.id}
-                            onClick={() => setViewingMaintenance(m)}
-                            className={`w-full p-4 rounded-lg border text-left transition-colors ${
-                              overdue
-                                ? 'bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-900 hover:bg-red-100 dark:hover:bg-red-950/50'
-                                : dueSoon
-                                  ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900 hover:bg-amber-100 dark:hover:bg-amber-950/50'
-                                  : 'bg-card border-border hover:bg-muted/50'
-                            }`}
-                          >
-                            <div className="flex items-start justify-between gap-4">
-                              <div className="flex-1 min-w-0">
-                                <div className="flex items-center gap-2 mb-1">
-                                  <h4 className="font-semibold truncate">{m.description}</h4>
-                                  {overdue && (
-                                    <Badge variant="destructive" className="shrink-0">
-                                      <AlertTriangle className="h-3 w-3 mr-1" />
-                                      Overdue
-                                    </Badge>
-                                  )}
-                                  {dueSoon && !overdue && (
-                                    <Badge className="bg-amber-100 text-amber-700 shrink-0">
-                                      <Clock className="h-3 w-3 mr-1" />
-                                      Due Soon
-                                    </Badge>
-                                  )}
-                                </div>
-                                <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-                                  <span className="flex items-center gap-1">
-                                    <Clock className="h-3.5 w-3.5" />
-                                    Every {m.frequency} {m.frequencyUnit}
-                                  </span>
-                                  {m.mileageInterval && (
+                        {allMaintenanceWithDates.map(({ maintenance: m, completions: _completions, nextDue, overdue, dueSoon, usage, lastCompletion }) => {
+                          const usageLabel = formatUsageRemaining(usage);
+                          return (
+                            <div
+                              key={m.id}
+                              className={`flex items-center gap-3 w-full p-4 rounded-lg border transition-colors ${
+                                overdue
+                                  ? 'bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-900'
+                                  : dueSoon
+                                    ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900'
+                                    : 'bg-card border-border'
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => setViewingMaintenance(m)}
+                                className="flex items-start justify-between gap-4 flex-1 min-w-0 text-left hover:opacity-80"
+                              >
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-center gap-2 mb-1">
+                                    <h4 className="font-semibold truncate">{m.description}</h4>
+                                    {overdue && (
+                                      <Badge variant="destructive" className="shrink-0">
+                                        <AlertTriangle className="h-3 w-3 mr-1" />
+                                        Overdue
+                                      </Badge>
+                                    )}
+                                    {dueSoon && !overdue && (
+                                      <Badge className="bg-amber-100 text-amber-700 shrink-0">
+                                        <Clock className="h-3 w-3 mr-1" />
+                                        Due Soon
+                                      </Badge>
+                                    )}
+                                  </div>
+                                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
                                     <span className="flex items-center gap-1">
-                                      <Gauge className="h-3.5 w-3.5" />
-                                      Every {m.mileageInterval.toLocaleString()} {m.intervalType === 'hours' ? 'hrs' : 'mi'}
+                                      <Clock className="h-3.5 w-3.5" />
+                                      Every {m.frequency} {m.frequencyUnit}
                                     </span>
+                                    {m.mileageInterval && (
+                                      <span className="flex items-center gap-1">
+                                        <Gauge className="h-3.5 w-3.5" />
+                                        Every {m.mileageInterval.toLocaleString()} {m.intervalType === 'hours' ? 'hrs' : 'mi'}
+                                      </span>
+                                    )}
+                                  </div>
+                                  {lastCompletion && (
+                                    <p className="text-xs text-green-600 dark:text-green-400 mt-1 flex items-center gap-1">
+                                      <CheckCircle2 className="h-3 w-3" />
+                                      Last: {lastCompletion.completedDate}
+                                      {lastCompletion.mileageAtCompletion && ` at ${formatUsageReading(lastCompletion.mileageAtCompletion, getVehicleUsageUnit(vehicle, m), true)}`}
+                                    </p>
                                   )}
                                 </div>
-                                {lastCompletion && (
-                                  <p className="text-xs text-green-600 dark:text-green-400 mt-1 flex items-center gap-1">
-                                    <CheckCircle2 className="h-3 w-3" />
-                                    Last: {lastCompletion.completedDate}
-                                    {lastCompletion.mileageAtCompletion && ` at ${formatUsageReading(lastCompletion.mileageAtCompletion, getVehicleUsageUnit(vehicle, m), true)}`}
+                                <div className="text-right shrink-0 space-y-0.5">
+                                  <p className={`text-sm font-medium ${
+                                    overdue ? 'text-red-600' : dueSoon ? 'text-amber-600' : 'text-muted-foreground'
+                                  }`}>
+                                    {overdue ? 'Overdue' : dueSoon ? 'Due Soon' : 'Next Due'}
                                   </p>
-                                )}
-                              </div>
-                              <div className="text-right shrink-0">
-                                <p className={`text-sm font-medium ${
-                                  overdue ? 'text-red-600' : dueSoon ? 'text-amber-600' : 'text-muted-foreground'
-                                }`}>
-                                  {overdue ? 'Overdue' : dueSoon ? 'Due Soon' : 'Next Due'}
-                                </p>
-                                <p className="text-sm text-muted-foreground">
-                                  {formatDueDate(nextDue)}
-                                </p>
-                              </div>
+                                  <p className="text-sm text-muted-foreground">
+                                    {formatDueDate(nextDue)}
+                                  </p>
+                                  {usageLabel && (
+                                    <p className={`text-xs ${
+                                      usage.overdue
+                                        ? 'text-red-600 dark:text-red-400 font-medium'
+                                        : usage.dueSoon
+                                          ? 'text-amber-600 dark:text-amber-400 font-medium'
+                                          : 'text-muted-foreground'
+                                    }`}>
+                                      {usageLabel}
+                                    </p>
+                                  )}
+                                </div>
+                              </button>
+                              <QuickCompleteButton
+                                maintenance={m}
+                                vehicle={vehicle}
+                                lastCompletion={lastCompletion}
+                                compact
+                              />
                             </div>
-                          </button>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
                   </TabsContent>

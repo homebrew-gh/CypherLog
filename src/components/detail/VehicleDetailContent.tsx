@@ -416,6 +416,7 @@ export function VehicleDetailContent({ id }: { id: string }) {
                 startDate={startDate}
                 companies={companies}
                 usageUnit={getVehicleUsageUnit(vehicle)}
+                vehicle={vehicle}
               />
             ) : (
               <p className="text-sm text-muted-foreground">

@@ -30,6 +30,7 @@ import { MaintenanceDialog } from '@/components/MaintenanceDialog';
 import { MaintenanceDetailDialog } from '@/components/MaintenanceDetailDialog';
 import { LogHomeMaintenanceDialog } from '@/components/LogHomeMaintenanceDialog';
 import { MaintenanceReceiptThumb } from '@/components/MaintenanceReceiptThumb';
+import { QuickCompleteButton } from '@/components/maintenance/QuickCompleteButton';
 import type { MaintenanceSchedule } from '@/lib/types';
 
 function ApplianceMaintenanceContent() {
@@ -224,18 +225,21 @@ function ApplianceMaintenanceContent() {
                     ) : (
                       <div className="space-y-3">
                         {allMaintenanceWithDates.map(({ maintenance: m, completions: _completions, nextDue, overdue, dueSoon, lastCompletion }) => (
-                          <button
+                          <div
                             key={m.id}
-                            onClick={() => setViewingMaintenance(m)}
-                            className={`w-full p-4 rounded-lg border text-left transition-colors ${
+                            className={`flex items-center gap-3 w-full p-4 rounded-lg border transition-colors ${
                               overdue
-                                ? 'bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-900 hover:bg-red-100 dark:hover:bg-red-950/50'
+                                ? 'bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-900'
                                 : dueSoon
-                                  ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900 hover:bg-amber-100 dark:hover:bg-amber-950/50'
-                                  : 'bg-card border-border hover:bg-muted/50'
+                                  ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900'
+                                  : 'bg-card border-border'
                             }`}
                           >
-                            <div className="flex items-start justify-between gap-4">
+                            <button
+                              type="button"
+                              onClick={() => setViewingMaintenance(m)}
+                              className="flex items-start justify-between gap-4 flex-1 min-w-0 text-left hover:opacity-80"
+                            >
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center gap-2 mb-1">
                                   <h4 className="font-semibold truncate">{m.description}</h4>
@@ -281,8 +285,13 @@ function ApplianceMaintenanceContent() {
                                   {formatDueDate(nextDue)}
                                 </p>
                               </div>
-                            </div>
-                          </button>
+                            </button>
+                            <QuickCompleteButton
+                              maintenance={m}
+                              lastCompletion={lastCompletion}
+                              compact
+                            />
+                          </div>
                         ))}
                       </div>
                     )}

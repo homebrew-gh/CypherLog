@@ -4,9 +4,11 @@ set -euo pipefail
 
 ARCH="${1:-x86_64}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO_ROOT="$(cd "$ROOT/../.." && pwd)"
 MANIFEST="$ROOT/startos/manifest/index.ts"
 BACKUP="$ROOT/startos/manifest/index.ts.bak-local"
-TAG="start9/cypherlog/main:0.2.1"
+VERSION="$(node -p "require(process.argv[1]).version" "$REPO_ROOT/package.json")"
+TAG="start9/cypherlog/main:$VERSION"
 
 cd "$ROOT"
 export PATH="${HOME}/.local/bin:${PATH:-}"

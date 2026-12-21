@@ -5,7 +5,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 PACK="$ROOT/packages/start9/.pack"
-IMAGE_TAG="${1:-start9/cypherlog/main:0.2.1}"
+VERSION="$(node -p "require(process.argv[1]).version" "$ROOT/package.json")"
+IMAGE_TAG="${1:-start9/cypherlog/main:$VERSION}"
 
 echo ">> building web artifacts"
 "$(dirname "$0")/build-artifacts.sh"

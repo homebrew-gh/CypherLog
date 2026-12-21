@@ -16,7 +16,13 @@ import { AppConfig } from '@/contexts/AppContext';
 import { ServerSync } from '@/components/server/ServerSync';
 import { ServerSessionProvider } from '@/contexts/ServerSessionContext';
 import { DEFAULT_RELAY_METADATA_ENTRIES } from '@/lib/defaultAppRelays';
+import { useApplyColorTheme } from '@/hooks/useColorTheme';
 import AppRouter from './AppRouter';
+
+function ColorThemeManager() {
+  useApplyColorTheme();
+  return null;
+}
 
 const head = createHead({
   plugins: [
@@ -54,6 +60,7 @@ export function App() {
               <NostrProvider>
                 <UserPreferencesProvider>
                   <TooltipProvider>
+                    <ColorThemeManager />
                     <Toaster />
                     <ServerSync />
                     <PWAManager />

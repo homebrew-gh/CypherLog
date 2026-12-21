@@ -10,7 +10,6 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { PetDialog } from '@/components/PetDialog';
-import { PetDetailDialog } from '@/components/PetDetailDialog';
 import { BlossomImage } from '@/components/BlossomMedia';
 import { usePets, usePetActions } from '@/hooks/usePets';
 import { useUserPreferences } from '@/contexts/UserPreferencesContext';
@@ -55,7 +54,6 @@ export function PetsTab({ scrollTarget }: PetsTabProps) {
   // Dialog states
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingPet, setEditingPet] = useState<Pet | undefined>();
-  const [viewingPet, setViewingPet] = useState<Pet | undefined>(); // For archived pets only
   const [petToDelete, setPetToDelete] = useState<Pet | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -152,7 +150,6 @@ export function PetsTab({ scrollTarget }: PetsTabProps) {
         title: pet.isArchived ? 'Pet restored' : 'Pet archived',
         description: pet.isArchived ? 'The pet has been restored from archive.' : 'The pet has been archived.',
       });
-      if (pet.isArchived) setViewingPet(undefined);
     } catch {
       toast({
         title: 'Error',
@@ -169,7 +166,6 @@ export function PetsTab({ scrollTarget }: PetsTabProps) {
       await deletePet(petToDelete.id);
       toast({ title: 'Pet removed', description: 'The pet has been removed.' });
       setPetToDelete(null);
-      setViewingPet(undefined);
     } catch {
       toast({
         title: 'Error',
@@ -182,13 +178,7 @@ export function PetsTab({ scrollTarget }: PetsTabProps) {
   };
 
   const handlePetClick = (pet: Pet) => {
-    if (showArchived) {
-      // For archived pets, show the detail dialog (allows restore/delete)
-      setViewingPet(pet);
-    } else {
-      // For active pets, navigate to the detail page
-      navigate(`/pet/${pet.id}`);
-    }
+    navigate(`/pet/${encodeURIComponent(pet.id)}`);
   };
 
   return (
@@ -501,16 +491,6 @@ export function PetsTab({ scrollTarget }: PetsTabProps) {
         }}
         pet={editingPet}
       />
-
-      {viewingPet && (
-        <PetDetailDialog
-          isOpen={!!viewingPet}
-          onClose={() => setViewingPet(undefined)}
-          pet={viewingPet}
-          onEdit={() => handleEditPet(viewingPet)}
-          onDelete={() => setViewingPet(undefined)}
-        />
-      )}
 
       {/* Delete confirmation */}
       <AlertDialog open={!!petToDelete} onOpenChange={(open) => !open && setPetToDelete(null)}>

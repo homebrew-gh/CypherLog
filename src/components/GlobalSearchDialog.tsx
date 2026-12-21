@@ -20,11 +20,7 @@ import {
   CommandSeparator,
 } from '@/components/ui/command';
 import { useGlobalSearch, type SearchResult, type SearchResultType } from '@/hooks/useGlobalSearch';
-import type { 
-  Company, 
-  Warranty, 
-  MaintenanceSchedule,
-} from '@/lib/types';
+import type { MaintenanceSchedule } from '@/lib/types';
 
 // Icons for each result type
 const typeIcons: Record<SearchResultType, React.ReactNode> = {
@@ -52,17 +48,13 @@ const typeLabels: Record<SearchResultType, string> = {
 interface GlobalSearchDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  // Callbacks for items that don't have dedicated pages
-  onSelectCompany?: (company: Company) => void;
-  onSelectWarranty?: (warranty: Warranty) => void;
+  // Callback for maintenance items (which open in a dialog)
   onSelectMaintenance?: (maintenance: MaintenanceSchedule) => void;
 }
 
 export function GlobalSearchDialog({
   open,
   onOpenChange,
-  onSelectCompany,
-  onSelectWarranty,
   onSelectMaintenance,
 }: GlobalSearchDialogProps) {
   const navigate = useNavigate();
@@ -92,31 +84,29 @@ export function GlobalSearchDialog({
   const handleSelect = useCallback((result: SearchResult) => {
     switch (result.type) {
       case 'appliance':
-        // Navigate to asset detail page
-        navigate(`/asset/appliance/${result.id}`);
+        navigate(`/asset/appliance/${encodeURIComponent(result.id)}`);
         break;
       case 'vehicle':
-        // Navigate to asset detail page
-        navigate(`/asset/vehicle/${result.id}`);
+        navigate(`/asset/vehicle/${encodeURIComponent(result.id)}`);
         break;
       case 'company':
-        onSelectCompany?.(result.item as Company);
+        navigate(`/asset/company/${encodeURIComponent(result.id)}`);
         break;
       case 'warranty':
-        onSelectWarranty?.(result.item as Warranty);
+        navigate(`/asset/warranty/${encodeURIComponent(result.id)}`);
         break;
       case 'maintenance':
         onSelectMaintenance?.(result.item as MaintenanceSchedule);
         break;
       case 'pet':
-        navigate(`/pet/${result.id}`);
+        navigate(`/pet/${encodeURIComponent(result.id)}`);
         break;
       case 'project':
-        navigate(`/project/${result.id}`);
+        navigate(`/project/${encodeURIComponent(result.id)}`);
         break;
     }
     onOpenChange(false);
-  }, [navigate, onOpenChange, onSelectCompany, onSelectWarranty, onSelectMaintenance]);
+  }, [navigate, onOpenChange, onSelectMaintenance]);
 
   const renderResultItem = (result: SearchResult) => (
     <CommandItem

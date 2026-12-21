@@ -1,14 +1,16 @@
 import { useState, useRef, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { 
-  FolderKanban, 
-  ArrowLeft, 
-  Calendar, 
-  Clock, 
-  CheckCircle2, 
-  Pause, 
-  PlayCircle, 
-  Plus, 
+import { useSeoMeta } from '@unhead/react';
+import {
+  Archive,
+  ArchiveRestore,
+  FolderKanban,
+  Calendar,
+  Clock,
+  CheckCircle2,
+  Pause,
+  PlayCircle,
+  Plus,
   Trash2,
   Edit,
   DollarSign,
@@ -35,13 +37,17 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { BlossomImage } from '@/components/BlossomMedia';
 import { TaskList, MaterialsList, BudgetTracker, ResearchPlanningCard } from '@/components/project';
-import { useServerSession } from '@/contexts/ServerSessionContext';
+import {
+  DetailLoadingSkeleton,
+  DetailNotFound,
+  DetailPageGate,
+  DetailPageShell,
+} from '@/components/detail/DetailPageShell';
 import { useProjectById, useProjects, useProjectActions } from '@/hooks/useProjects';
 import { useProjectEntries, useProjectEntryActions } from '@/hooks/useProjectEntries';
 import { useCompanies, useCompanyById } from '@/hooks/useCompanies';
 import { useUploadFile, useCanUploadFiles } from '@/hooks/useUploadFile';
 import { toast } from '@/hooks/useToast';
-import NotFound from './NotFound';
 import type { Project, ProjectEntry } from '@/lib/types';
 import { logger } from '@/lib/logger';
 
@@ -472,12 +478,10 @@ function EditProjectDialog({
   onClose: () => void;
   project: Project;
 }) {
-  const navigate = useNavigate();
-  const { updateProject, archiveProject, deleteProject } = useProjectActions();
+  const { updateProject } = useProjectActions();
   const { data: companies = [] } = useCompanies();
-  
+
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [formData, setFormData] = useState({
     name: project.name,
     description: project.description || '',
@@ -549,43 +553,6 @@ function EditProjectDialog({
     }
   };
 
-  const handleArchive = async () => {
-    try {
-      await archiveProject(project.id, !project.isArchived);
-      toast({
-        title: project.isArchived ? 'Project Restored' : 'Project Archived',
-        description: project.isArchived 
-          ? 'Project has been restored from archive.'
-          : 'Project has been moved to archive.',
-      });
-      onClose();
-    } catch {
-      toast({
-        title: 'Error',
-        description: 'Failed to archive project',
-        variant: 'destructive',
-      });
-    }
-  };
-
-  const handleDelete = async () => {
-    try {
-      await deleteProject(project.id);
-      toast({
-        title: 'Project Deleted',
-        description: 'Project has been permanently deleted.',
-      });
-      // Navigate back since project no longer exists
-      navigate('/?tab=projects');
-    } catch {
-      toast({
-        title: 'Error',
-        description: 'Failed to delete project',
-        variant: 'destructive',
-      });
-    }
-  };
-
   const handleCompanyToggle = (companyId: string) => {
     setFormData(prev => ({
       ...prev,
@@ -596,8 +563,7 @@ function EditProjectDialog({
   };
 
   return (
-    <>
-      <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
         <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
@@ -728,67 +694,22 @@ function EditProjectDialog({
             )}
 
             {/* Actions */}
-            <div className="flex items-center justify-between pt-4 border-t">
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleArchive}
-                >
-                  {project.isArchived ? 'Restore' : 'Archive'}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowDeleteConfirm(true)}
-                  className="text-destructive hover:text-destructive"
-                >
-                  Delete
-                </Button>
-              </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={onClose}
-                  disabled={isSubmitting}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? 'Saving...' : 'Save Changes'}
-                </Button>
-              </div>
+            <div className="flex items-center justify-end gap-2 pt-4 border-t">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onClose}
+                disabled={isSubmitting}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting ? 'Saving...' : 'Save Changes'}
+              </Button>
             </div>
           </form>
         </DialogContent>
       </Dialog>
-
-      <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5 text-destructive" />
-              Delete Project?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              This will permanently delete this project and all its progress entries. This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDelete}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              Delete Project
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
   );
 }
 
@@ -818,17 +739,25 @@ function LinkedCompanyCard({ companyId }: { companyId: string }) {
   );
 }
 
-export function ProjectPage() {
+function ProjectContent() {
   const { projectId } = useParams<{ projectId: string }>();
-  const { status: sessionStatus } = useServerSession();
-  const isSignedIn = sessionStatus !== 'signed-out' && sessionStatus !== 'no-server';
+  const navigate = useNavigate();
   const project = useProjectById(projectId);
   const { isLoading } = useProjects();
+  const { archiveProject, deleteProject } = useProjectActions();
   const { data: entries = [], isLoading: isEntriesLoading } = useProjectEntries(projectId);
   const { deleteEntry } = useProjectEntryActions();
 
   const [showNewEntryDialog, setShowNewEntryDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [isArchiving, setIsArchiving] = useState(false);
+
+  useSeoMeta({
+    title: project ? `${project.name} - Cypher Log` : 'Project Details - Cypher Log',
+    description: project ? `Details for ${project.name}` : 'View project details',
+  });
 
   const handleDeleteEntry = async (entryId: string) => {
     try {
@@ -846,96 +775,126 @@ export function ProjectPage() {
     }
   };
 
-  if (!isSignedIn) {
-    return (
-      <div className="min-h-screen bg-theme-gradient tool-pattern-bg">
-        <div className="container max-w-4xl mx-auto px-4 py-8">
-          <Card className="border-dashed">
-            <CardContent className="py-12 text-center">
-              <p className="text-muted-foreground">Please log in to view this project.</p>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    );
-  }
+  const handleToggleArchive = async () => {
+    if (!project) return;
+    setIsArchiving(true);
+    const nextArchived = !project.isArchived;
+    try {
+      await archiveProject(project.id, nextArchived);
+      toast({
+        title: nextArchived ? 'Project Archived' : 'Project Restored',
+        description: nextArchived
+          ? 'Project has been moved to archive.'
+          : 'Project has been restored from archive.',
+      });
+    } catch {
+      toast({
+        title: 'Error',
+        description: `Failed to ${nextArchived ? 'archive' : 'restore'} project`,
+        variant: 'destructive',
+      });
+    } finally {
+      setIsArchiving(false);
+    }
+  };
+
+  const handleDeleteProject = async () => {
+    if (!project) return;
+    setIsDeleting(true);
+    try {
+      await deleteProject(project.id);
+      toast({
+        title: 'Project Deleted',
+        description: 'Project has been permanently deleted.',
+      });
+      navigate('/?tab=projects');
+    } catch {
+      toast({
+        title: 'Error',
+        description: 'Failed to delete project',
+        variant: 'destructive',
+      });
+      setIsDeleting(false);
+      setShowDeleteDialog(false);
+    }
+  };
 
   if (isLoading) {
-    return (
-      <div className="min-h-screen bg-theme-gradient tool-pattern-bg">
-        <div className="container max-w-4xl mx-auto px-4 py-8">
-          <Skeleton className="h-8 w-48 mb-6" />
-          <Card>
-            <CardHeader>
-              <Skeleton className="h-8 w-64" />
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <Skeleton className="h-4 w-full" />
-              <Skeleton className="h-4 w-3/4" />
-              <Skeleton className="h-4 w-1/2" />
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    );
+    return <DetailLoadingSkeleton maxWidthClass="max-w-4xl" />;
   }
 
   if (!project) {
-    return <NotFound />;
+    return (
+      <DetailNotFound
+        entityName="Project"
+        backTo="/?tab=projects"
+        backLabel="Back to Projects"
+      />
+    );
   }
 
   const StatusIcon = getStatusIcon(project.status);
   const hasLinkedCompanies = project.companyIds && project.companyIds.length > 0;
 
   return (
-    <div className="min-h-screen bg-theme-gradient tool-pattern-bg">
-      {/* Header */}
-      <header className="sticky top-0 z-50 bg-card/80 backdrop-blur-md border-b border-border">
-        <div className="container mx-auto px-4 py-4">
-          <div className="flex items-start gap-3 sm:gap-4">
-            <Button variant="ghost" size="icon" className="shrink-0 mt-0.5" asChild>
-              <Link to="/?tab=projects">
-                <ArrowLeft className="h-5 w-5" />
-              </Link>
-            </Button>
-            <div className="flex-1 min-w-0 flex flex-col gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <h1 className="text-lg sm:text-xl font-bold truncate min-w-0 flex-1">
-                  {project.name}
-                </h1>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="shrink-0"
-                  onClick={() => setShowEditDialog(true)}
-                >
-                  <Edit className="h-4 w-4 sm:mr-2" />
-                  <span className="hidden sm:inline">Edit</span>
-                </Button>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 min-w-0">
-                <div className="p-1.5 sm:p-2 rounded-lg bg-primary/10 shrink-0">
-                  <FolderKanban className="h-5 w-5 sm:h-6 sm:w-6 text-primary" />
-                </div>
-                <Badge variant={getStatusVariant(project.status)} className="shrink-0">
-                  <StatusIcon className="h-3 w-3 mr-1" />
-                  {getStatusText(project.status)}
-                </Badge>
-                {project.description && (
-                  <p className="text-sm text-muted-foreground line-clamp-2 sm:line-clamp-1 w-full sm:w-auto sm:flex-1 sm:min-w-0">
-                    {project.description}
-                  </p>
-                )}
-              </div>
-            </div>
-          </div>
+    <DetailPageShell
+      backTo="/?tab=projects"
+      backLabel="Back to Projects"
+      maxWidthClass="max-w-4xl"
+      icon={
+        <div className="p-2 rounded-lg bg-primary/10">
+          <FolderKanban className="h-6 w-6 text-primary" />
         </div>
-      </header>
-
-      {/* Main Content */}
-      <main className="container max-w-4xl mx-auto px-4 py-8 space-y-6">
-        {/* Project Overview */}
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      }
+      title={project.name}
+      badges={
+        <>
+          <Badge variant={getStatusVariant(project.status)} className="shrink-0">
+            <StatusIcon className="h-3 w-3 mr-1" />
+            {getStatusText(project.status)}
+          </Badge>
+          {project.isArchived && <Badge variant="secondary">Archived</Badge>}
+        </>
+      }
+      subtitle={project.description || undefined}
+      actions={
+        <>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setShowEditDialog(true)}
+          >
+            <Edit className="h-4 w-4 sm:mr-2" />
+            <span className="hidden sm:inline">Edit</span>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleToggleArchive}
+            disabled={isArchiving}
+          >
+            {project.isArchived ? (
+              <ArchiveRestore className="h-4 w-4 sm:mr-2" />
+            ) : (
+              <Archive className="h-4 w-4 sm:mr-2" />
+            )}
+            <span className="hidden sm:inline">
+              {isArchiving ? 'Saving...' : project.isArchived ? 'Restore' : 'Archive'}
+            </span>
+          </Button>
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={() => setShowDeleteDialog(true)}
+          >
+            <Trash2 className="h-4 w-4 sm:mr-2" />
+            <span className="hidden sm:inline">Delete</span>
+          </Button>
+        </>
+      }
+    >
+      {/* Project Overview */}
+      <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {/* Start Date */}
           <Card>
             <CardContent className="pt-6">
@@ -1093,7 +1052,6 @@ export function ProjectPage() {
             )}
           </CardContent>
         </Card>
-      </main>
 
       {/* Dialogs */}
       <NewEntryDialog
@@ -1109,6 +1067,38 @@ export function ProjectPage() {
           project={project}
         />
       )}
-    </div>
+
+      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-destructive" />
+              Delete Project?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete "{project.name}" and all its progress entries. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteProject}
+              disabled={isDeleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {isDeleting ? 'Deleting...' : 'Delete Project'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </DetailPageShell>
+  );
+}
+
+export function ProjectPage() {
+  return (
+    <DetailPageGate>
+      <ProjectContent />
+    </DetailPageGate>
   );
 }

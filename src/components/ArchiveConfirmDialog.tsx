@@ -61,7 +61,8 @@ export function ArchiveConfirmDialog({
     // Find linked maintenance
     const linkedMaintenance = maintenance.filter(m => {
       if (assetType === 'vehicle') return m.vehicleId === assetId;
-      return m.applianceId === assetId;
+      if (assetType === 'appliance') return m.applianceId === assetId;
+      return false;
     });
 
     if (linkedMaintenance.length > 0) {

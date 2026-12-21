@@ -22,6 +22,8 @@ export interface Profile {
   display_name: string;
   email: string | null;
   email_verified: boolean;
+  pending_email?: string | null;
+  email_reset_allowed?: boolean;
   has_password: boolean;
   role: 'admin' | 'member' | string;
   created_utc: string;

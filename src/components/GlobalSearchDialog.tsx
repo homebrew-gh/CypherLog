@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo, Fragment } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Archive,
+  Bot,
   Building2,
   Car,
   CheckCircle2,
@@ -130,6 +131,13 @@ const QUICK_NAV_ITEMS: QuickNavConfig[] = [
     subtitle: 'Members, notifications, and pending agent drafts',
     keywords: 'household members invite notifications drafts approvals settings',
     icon: <Inbox className="h-4 w-4" />,
+  },
+  {
+    to: '/household?tab=tokens',
+    label: 'API & AI Tokens (MCP)',
+    subtitle: 'Connect AI assistants and scripts with scoped tokens',
+    keywords: 'ai assistant mcp claude api token automation agent drafts',
+    icon: <Bot className="h-4 w-4" />,
   },
 ];
 

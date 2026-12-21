@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
-import { Menu, Settings, Car, Shield, HelpCircle, TreePine, Palette, RefreshCw, Coins, PawPrint, Building2, Scale } from 'lucide-react';
+import { Bot, HelpCircle, ListChecks, Menu, Palette, RefreshCw, ShieldAlert, ShieldCheck, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuLabel } from '@/components/ui/dropdown-menu';
 import { OfflineBanner } from '@/components/server/OfflineBanner';
@@ -10,15 +10,7 @@ import { ServerAccountMenu } from '@/components/server/ServerAccountMenu';
 import { useServerSession } from '@/contexts/ServerSessionContext';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Logo } from '@/components/Logo';
-import { RoomManagementDialog } from '@/components/RoomManagementDialog';
-import { VehicleTypeManagementDialog } from '@/components/VehicleTypeManagementDialog';
-import { HomeFeatureManagementDialog } from '@/components/HomeFeatureManagementDialog';
-import { WarrantyTypeManagementDialog } from '@/components/WarrantyTypeManagementDialog';
-import { PetTypeManagementDialog } from '@/components/PetTypeManagementDialog';
-import { CompanyTypeManagementDialog } from '@/components/CompanyTypeManagementDialog';
-import { DisplaySettingsDialog } from '@/components/DisplaySettingsDialog';
-import { CurrencySettingsDialog } from '@/components/CurrencySettingsDialog';
-import { WeightSettingsDialog } from '@/components/WeightSettingsDialog';
+import { SettingsDialog, type SettingsSection } from '@/components/settings/SettingsDialog';
 import { TabNavigation } from '@/components/TabNavigation';
 import { AddTabDialog } from '@/components/AddTabDialog';
 import { GlobalSearchDialog, type QuickAddAction } from '@/components/GlobalSearchDialog';
@@ -76,16 +68,14 @@ const Index = () => {
   const isBackgroundSyncing = ready && !isDataSynced;
 
   // Dialog states
-  const [roomManagementOpen, setRoomManagementOpen] = useState(false);
-  const [vehicleTypeManagementOpen, setVehicleTypeManagementOpen] = useState(false);
-  const [homeFeatureManagementOpen, setHomeFeatureManagementOpen] = useState(false);
-  const [warrantyTypeManagementOpen, setWarrantyTypeManagementOpen] = useState(false);
-  const [petTypeManagementOpen, setPetTypeManagementOpen] = useState(false);
-  const [companyTypeManagementOpen, setCompanyTypeManagementOpen] = useState(false);
-  const [displaySettingsOpen, setDisplaySettingsOpen] = useState(false);
-  const [currencySettingsOpen, setCurrencySettingsOpen] = useState(false);
-  const [weightSettingsOpen, setWeightSettingsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>('appearance');
   const [addTabDialogOpen, setAddTabDialogOpen] = useState(false);
+
+  const openSettings = (section: SettingsSection) => {
+    setSettingsSection(section);
+    setSettingsOpen(true);
+  };
   
   // Global search state
   const [searchOpen, setSearchOpen] = useState(false);
@@ -153,52 +143,50 @@ const Index = () => {
                       <Menu className="h-5 w-5" />
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-56">
-                    <DropdownMenuLabel>Settings</DropdownMenuLabel>
-                    <DropdownMenuItem onClick={() => setRoomManagementOpen(true)}>
-                      <Settings className="h-4 w-4 mr-2" />
-                      Rooms
+                  <DropdownMenuContent align="start" className="w-60">
+                    <DropdownMenuLabel>App Settings</DropdownMenuLabel>
+                    <DropdownMenuItem onClick={() => openSettings('appearance')}>
+                      <Palette className="h-4 w-4 mr-2" />
+                      Appearance &amp; Units
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setVehicleTypeManagementOpen(true)}>
-                      <Car className="h-4 w-4 mr-2" />
-                      Vehicle Types
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setHomeFeatureManagementOpen(true)}>
-                      <TreePine className="h-4 w-4 mr-2" />
-                      Home Features
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setWarrantyTypeManagementOpen(true)}>
-                      <Shield className="h-4 w-4 mr-2" />
-                      Warranty Types
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setPetTypeManagementOpen(true)}>
-                      <PawPrint className="h-4 w-4 mr-2" />
-                      Pet Types
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setCompanyTypeManagementOpen(true)}>
-                      <Building2 className="h-4 w-4 mr-2" />
-                      Company Types
+                    <DropdownMenuItem onClick={() => openSettings('lists')}>
+                      <ListChecks className="h-4 w-4 mr-2" />
+                      Categories &amp; Lists
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
-                    <DropdownMenuLabel>Display</DropdownMenuLabel>
-                    <DropdownMenuItem onClick={() => setDisplaySettingsOpen(true)}>
-                      <Palette className="h-4 w-4 mr-2" />
-                      Color Theme
+                    <DropdownMenuLabel>Quick Reference</DropdownMenuLabel>
+                    <DropdownMenuItem asChild>
+                      <Link to="/quick-reference">
+                        <ShieldAlert className="h-4 w-4 mr-2" />
+                        House &amp; Pet Sitter Sheet
+                      </Link>
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setCurrencySettingsOpen(true)}>
-                      <Coins className="h-4 w-4 mr-2" />
-                      Currency
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel>Household &amp; AI</DropdownMenuLabel>
+                    <DropdownMenuItem asChild>
+                      <Link to="/household?tab=members">
+                        <Users className="h-4 w-4 mr-2" />
+                        Household &amp; Members
+                      </Link>
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setWeightSettingsOpen(true)}>
-                      <Scale className="h-4 w-4 mr-2" />
-                      Weight
+                    <DropdownMenuItem asChild>
+                      <Link to="/household?tab=tokens">
+                        <Bot className="h-4 w-4 mr-2" />
+                        AI &amp; API Tokens
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link to="/household?tab=account">
+                        <ShieldCheck className="h-4 w-4 mr-2" />
+                        Account &amp; Security
+                      </Link>
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuLabel>Help</DropdownMenuLabel>
                     <DropdownMenuItem asChild>
                       <Link to="/faq">
                         <HelpCircle className="h-4 w-4 mr-2" />
-                        FAQ & Data Info
+                        FAQ &amp; Data Info
                       </Link>
                     </DropdownMenuItem>
                   </DropdownMenuContent>
@@ -277,53 +265,15 @@ const Index = () => {
       </main>
 
       {/* Dialogs */}
-      <RoomManagementDialog
-        isOpen={roomManagementOpen}
-        onClose={() => setRoomManagementOpen(false)}
+      <SettingsDialog
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        initialSection={settingsSection}
       />
 
       <AddTabDialog
         isOpen={addTabDialogOpen}
         onClose={() => setAddTabDialogOpen(false)}
-      />
-
-      <VehicleTypeManagementDialog
-        isOpen={vehicleTypeManagementOpen}
-        onClose={() => setVehicleTypeManagementOpen(false)}
-      />
-
-      <HomeFeatureManagementDialog
-        isOpen={homeFeatureManagementOpen}
-        onClose={() => setHomeFeatureManagementOpen(false)}
-      />
-
-      <WarrantyTypeManagementDialog
-        isOpen={warrantyTypeManagementOpen}
-        onClose={() => setWarrantyTypeManagementOpen(false)}
-      />
-
-      <PetTypeManagementDialog
-        isOpen={petTypeManagementOpen}
-        onClose={() => setPetTypeManagementOpen(false)}
-      />
-
-      <CompanyTypeManagementDialog
-        isOpen={companyTypeManagementOpen}
-        onClose={() => setCompanyTypeManagementOpen(false)}
-      />
-
-      <DisplaySettingsDialog
-        isOpen={displaySettingsOpen}
-        onClose={() => setDisplaySettingsOpen(false)}
-      />
-
-      <CurrencySettingsDialog
-        isOpen={currencySettingsOpen}
-        onClose={() => setCurrencySettingsOpen(false)}
-      />
-      <WeightSettingsDialog
-        isOpen={weightSettingsOpen}
-        onClose={() => setWeightSettingsOpen(false)}
       />
 
       {/* Global Search */}

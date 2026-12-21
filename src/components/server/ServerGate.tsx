@@ -234,9 +234,9 @@ function SignIn() {
             {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <KeyRound className="h-4 w-4 mr-2" />}Sign in with Nostr
           </Button>
         ) : (
-          <div className="flex justify-center"><LoginArea className="justify-center w-full" allowSignup={false} /></div>
+          <div className="flex justify-center"><LoginArea className="justify-center w-full" /></div>
         )}
-        {user && <div className="flex justify-center"><LoginArea className="max-w-60" allowSignup={false} /></div>}
+        {user && <div className="flex justify-center"><LoginArea className="max-w-60" /></div>}
         <ErrorLine text={error} />
       </div>
       <div className="flex items-center gap-3 text-xs text-muted-foreground">

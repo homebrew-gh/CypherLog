@@ -41,7 +41,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { useProjectResearch, useProjectResearchActions } from '@/hooks/useProjectResearch';
-import { useUploadFile, useCanUploadFiles, NoPrivateServerError } from '@/hooks/useUploadFile';
+import { useUploadFile, useCanUploadFiles } from '@/hooks/useUploadFile';
 import { BlossomDocumentLink } from '@/components/BlossomMedia';
 import { toast } from '@/hooks/useToast';
 import type { ProjectResearchNote, ProjectResearchDocument } from '@/lib/types';
@@ -197,19 +197,11 @@ export function ResearchPlanningCard({ projectId }: ResearchPlanningCardProps) {
           }));
         }
       } catch (err) {
-        if (err instanceof NoPrivateServerError) {
-          toast({
-            title: 'Uploads unavailable',
-            description: 'File uploads are only available to household owners and contributors.',
-            variant: 'destructive',
-          });
-        } else {
-          toast({
-            title: 'Upload failed',
-            description: err instanceof Error ? err.message : 'Failed to upload',
-            variant: 'destructive',
-          });
-        }
+        toast({
+          title: 'Upload failed',
+          description: err instanceof Error ? err.message : 'Failed to upload',
+          variant: 'destructive',
+        });
       }
     }
     e.target.value = '';

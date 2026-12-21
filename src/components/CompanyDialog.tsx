@@ -14,7 +14,7 @@ import { DateInput } from '@/components/ui/date-input';
 import { Switch } from '@/components/ui/switch';
 import { useCompanyActions } from '@/hooks/useCompanies';
 import { useCompanyTypes } from '@/hooks/useCompanyTypes';
-import { useUploadFile, useDeleteFile, NoPrivateServerError, useCanUploadFiles } from '@/hooks/useUploadFile';
+import { useUploadFile, useDeleteFile, useCanUploadFiles } from '@/hooks/useUploadFile';
 import { toast } from '@/hooks/useToast';
 import type { Company, Invoice } from '@/lib/types';
 import { logger } from '@/lib/logger';
@@ -311,21 +311,12 @@ export function CompanyDialog({ isOpen, onClose, company, initialData, defaultSe
       }
     } catch (error) {
       logger.error('Invoice upload error:', error);
-      
-      if (error instanceof NoPrivateServerError) {
-        toast({
-          title: 'Uploads unavailable',
-          description: 'File uploads are only available to household owners and contributors.',
-          variant: 'destructive',
-        });
-      } else {
-        const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-        toast({
-          title: 'Upload failed',
-          description: errorMessage,
-          variant: 'destructive',
-        });
-      }
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+      toast({
+        title: 'Upload failed',
+        description: errorMessage,
+        variant: 'destructive',
+      });
     }
 
     e.target.value = '';

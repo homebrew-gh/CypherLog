@@ -88,7 +88,6 @@ interface FileViewerProps {
 
 /**
  * Full-screen file viewer with support for images and PDFs
- * Features automatic Blossom server fallback
  */
 export function FileViewer({
   url,
@@ -99,7 +98,7 @@ export function FileViewer({
   galleryIndex = 0,
   onGalleryNavigate,
 }: FileViewerProps) {
-  const { currentUrl, tryNextUrl, hasFailed, reset, currentIndex, totalUrls } = useBlossomUrl(url);
+  const { currentUrl, hasFailed, reset } = useBlossomUrl(url);
   const { displayUrl, isBlob, isLoadingBlob, blobAttemptFailed, reset: resetBlob } = useViewerBlobUrl(currentUrl, {
     isActive: isOpen,
     fileType: getFileType(url),
@@ -112,6 +111,7 @@ export function FileViewer({
   const fileType = getFileType(url);
   const fileName = title || getFileName(url);
   const isGalleryMode = gallery && gallery.length > 1;
+  const showError = hasError || hasFailed;
 
   // URL to use for rendering (blob when in PWA and proxy succeeded, else direct)
   const renderUrl = displayUrl;
@@ -132,19 +132,9 @@ export function FileViewer({
   }, []);
 
   const handleImageError = useCallback(() => {
-    // When showing a blob URL, don't try next fallback (blob is already the fetched content)
-    if (isBlob) {
-      setIsLoading(false);
-      setHasError(true);
-      return;
-    }
-    if (!hasFailed) {
-      tryNextUrl();
-    } else {
-      setIsLoading(false);
-      setHasError(true);
-    }
-  }, [isBlob, hasFailed, tryNextUrl]);
+    setIsLoading(false);
+    setHasError(true);
+  }, []);
   
   const handleRetry = useCallback(() => {
     setIsLoading(true);
@@ -252,11 +242,6 @@ export function FileViewer({
             <span className="font-medium truncate max-w-[200px] sm:max-w-[400px]">
               {fileName}
             </span>
-            {currentIndex > 0 && (
-              <span className="text-xs bg-yellow-500/80 text-yellow-950 px-1.5 py-0.5 rounded">
-                Fallback {currentIndex + 1}/{totalUrls}
-              </span>
-            )}
           </div>
           
           {/* Actions */}
@@ -374,21 +359,21 @@ export function FileViewer({
         {/* Content area */}
         <div className="flex items-center justify-center w-full h-full pt-16 pb-4 px-4 overflow-auto">
           {/* Loading state (image loading or PWA blob fetch) */}
-          {(isLoading || isLoadingBlob) && (fileType === 'image' || fileType === 'pdf') && (
+          {!showError && (isLoading || isLoadingBlob) && (fileType === 'image' || fileType === 'pdf') && (
             <div className="absolute inset-0 flex items-center justify-center">
               <Loader2 className="h-12 w-12 text-white animate-spin" />
             </div>
           )}
           
           {/* Error state */}
-          {hasError && (
+          {showError && (
             <div className="flex flex-col items-center justify-center text-white text-center p-8">
               <AlertCircle className="h-16 w-16 text-red-400 mb-4" />
               <p className="text-lg font-medium mb-2">Unable to load file</p>
               <p className="text-sm text-white/70 mb-4">
                 {blobAttemptFailed
                   ? "In-app preview isn't available (the file server may not allow it). Use Open in browser or Download."
-                  : `Tried ${totalUrls} server${totalUrls !== 1 ? 's' : ''} without success`}
+                  : 'This file could not be loaded.'}
               </p>
               <div className="flex gap-2">
                 <Button variant="secondary" onClick={handleRetry}>
@@ -408,7 +393,7 @@ export function FileViewer({
           )}
           
           {/* Image viewer */}
-          {fileType === 'image' && !hasError && (
+          {fileType === 'image' && !showError && (
             <img
               src={renderUrl}
               alt={fileName}
@@ -426,7 +411,7 @@ export function FileViewer({
           )}
           
           {/* PDF viewer: use embed for blob URLs (better support on some mobile browsers), iframe for direct URLs */}
-          {fileType === 'pdf' && !hasError && (
+          {fileType === 'pdf' && !showError && (
             isBlob ? (
               <embed
                 src={renderUrl}
@@ -447,7 +432,7 @@ export function FileViewer({
           )}
           
           {/* Unknown file type */}
-          {fileType === 'unknown' && !hasError && (
+          {fileType === 'unknown' && !showError && (
             <div className="flex flex-col items-center justify-center text-white text-center p-8">
               <FileText className="h-16 w-16 text-white/50 mb-4" />
               <p className="text-lg font-medium mb-2">Preview not available</p>

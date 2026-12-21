@@ -4,7 +4,7 @@
 
 AGENTS.md (imported above) is the main project guide and is shared with Cursor/opencode. Keep it as the source of truth; this file only adds what it doesn't cover.
 
-Cypher Log is a private home-management app (appliances, vehicles, maintenance, warranties, pets, projects). Since M4 its data lives on the self-hosted CypherLog server (`server/`, built on the shared `homebrew-server` crate; see SCHEMA.md and MILESTONES.md), with Nostr keys used for sign-in. The relay-era code (custom kinds, NIP-44 encryption, relay lists, Blossom) is switched off but still in the tree until Sam says to remove it. It ships as a web app served by that server, an Android app via Capacitor, and a StartOS package; there is no public deployment. It is part of the homebrew suite (FiatLife, NoMoXcel, ERV) that shares one Nostr identity and personal relay.
+Cypher Log is a private home-management app (appliances, vehicles, maintenance, warranties, pets, projects). Since M4 its data lives on the self-hosted CypherLog server (`server/`, built on the shared `homebrew-server` crate; see SCHEMA.md and MILESTONES.md), with Nostr keys used for sign-in. `src/legacy/` and the unused relay-era frontend code (custom kinds, NIP-44 encryption, relay lists, Blossom multi-server sync) have been removed. It ships as a web app served by that server, an Android app via Capacitor, and a StartOS package; there is no public deployment. It is part of the homebrew suite (FiatLife, NoMoXcel, ERV) that shares one Nostr identity and personal relay.
 
 ## Commands
 

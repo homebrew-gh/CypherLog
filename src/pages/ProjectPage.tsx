@@ -39,7 +39,7 @@ import { useServerSession } from '@/contexts/ServerSessionContext';
 import { useProjectById, useProjects, useProjectActions } from '@/hooks/useProjects';
 import { useProjectEntries, useProjectEntryActions } from '@/hooks/useProjectEntries';
 import { useCompanies, useCompanyById } from '@/hooks/useCompanies';
-import { useUploadFile, useCanUploadFiles, NoPrivateServerError } from '@/hooks/useUploadFile';
+import { useUploadFile, useCanUploadFiles } from '@/hooks/useUploadFile';
 import { toast } from '@/hooks/useToast';
 import NotFound from './NotFound';
 import type { Project, ProjectEntry } from '@/lib/types';
@@ -262,19 +262,11 @@ function NewEntryDialog({
         }
       } catch (error) {
         logger.error('File upload error:', error);
-        if (error instanceof NoPrivateServerError) {
-          toast({
-            title: 'Uploads unavailable',
-            description: 'File uploads are only available to household owners and contributors.',
-            variant: 'destructive',
-          });
-        } else {
-          toast({
-            title: 'Upload failed',
-            description: error instanceof Error ? error.message : 'Failed to upload photo',
-            variant: 'destructive',
-          });
-        }
+        toast({
+          title: 'Upload failed',
+          description: error instanceof Error ? error.message : 'Failed to upload photo',
+          variant: 'destructive',
+        });
       }
     }
     e.target.value = '';

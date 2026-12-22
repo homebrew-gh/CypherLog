@@ -130,21 +130,21 @@ export function VehiclesTab({ scrollTarget }: VehiclesTabProps) {
 
   return (
     <section>
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-2xl font-bold text-foreground flex items-center gap-2">
+      <div className="flex items-center justify-between gap-2 flex-wrap mb-4">
+        <h2 className="text-xl sm:text-2xl font-bold text-foreground flex items-center gap-2 min-w-0">
           {showArchived ? (
             <>
-              <Archive className="h-6 w-6 text-muted-foreground" />
+              <Archive className="h-6 w-6 shrink-0 text-muted-foreground" />
               Archived Vehicles
             </>
           ) : (
             <>
-              <Car className="h-6 w-6 text-primary" />
+              <Car className="h-6 w-6 shrink-0 text-primary" />
               Vehicles
             </>
           )}
         </h2>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
           {/* Archive Toggle */}
           {showArchived ? (
             <Button

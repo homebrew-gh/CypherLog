@@ -345,7 +345,7 @@ export function TokensTab() {
       {newlyMinted && (
         <Alert className="border-primary/50 bg-primary/5">
           <KeyRound className="h-4 w-4 text-primary" />
-          <div className="flex-1 space-y-3">
+          <div className="flex-1 min-w-0 space-y-3">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <AlertTitle>Save your new token &ldquo;{newlyMinted.label}&rdquo;</AlertTitle>

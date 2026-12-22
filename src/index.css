@@ -567,16 +567,25 @@
   }
 
   html {
-    /* Support for notched devices */
-    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    overflow-x: clip;
+    max-width: 100%;
   }
 
   body {
     @apply bg-background text-foreground;
+    overflow-x: clip;
+    max-width: 100%;
+    /* Support for notched devices */
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     /* Prevent pull-to-refresh on mobile */
     overscroll-behavior-y: contain;
     /* Smooth scrolling */
     -webkit-overflow-scrolling: touch;
+  }
+
+  #root {
+    overflow-x: clip;
+    max-width: 100%;
   }
 
   /* Disable text selection on interactive elements for native app feel */
@@ -877,12 +886,6 @@ body.offline {
 
 /* Standalone mode adjustments (when running as installed PWA) */
 @media all and (display-mode: standalone) {
-  /* Add safe area padding for notched devices */
-  body {
-    padding-top: env(safe-area-inset-top);
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-  
   /* Adjust header for standalone mode */
   .sticky.top-0 {
     top: env(safe-area-inset-top);

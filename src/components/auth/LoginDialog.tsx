@@ -547,19 +547,20 @@ const LoginDialog: React.FC<LoginDialogProps> = ({ isOpen, onClose, onLogin, exp
 
   const renderTabs = () => (
     <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-      <TabsList className="grid w-full grid-cols-3 bg-muted/80 rounded-lg mb-4">
-        <TabsTrigger value="bunker" className="flex items-center gap-2">
-          <QrCode className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Remote Signer</span>
-          <span className="sm:hidden">Bunker</span>
+      <TabsList className="grid w-full h-auto grid-cols-3 bg-muted/80 rounded-lg mb-4">
+        <TabsTrigger value="bunker" className="flex items-center gap-1 sm:gap-2 px-1.5 sm:px-3 text-xs sm:text-sm min-w-0">
+          <QrCode className="h-3.5 w-3.5 shrink-0" />
+          <span className="hidden sm:inline truncate">Remote Signer</span>
+          <span className="sm:hidden truncate">Bunker</span>
         </TabsTrigger>
-        <TabsTrigger value="connect" className="flex items-center gap-2">
-          <Smartphone className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Nostr Connect</span>
-          <span className="sm:hidden">Connect</span>
+        <TabsTrigger value="connect" className="flex items-center gap-1 sm:gap-2 px-1.5 sm:px-3 text-xs sm:text-sm min-w-0">
+          <Smartphone className="h-3.5 w-3.5 shrink-0" />
+          <span className="hidden sm:inline truncate">Nostr Connect</span>
+          <span className="sm:hidden truncate">Connect</span>
         </TabsTrigger>
-        <TabsTrigger value="key" className="flex items-center gap-2">
-          <span>Secret Key</span>
+        <TabsTrigger value="key" className="flex items-center gap-1 sm:gap-2 px-1.5 sm:px-3 text-xs sm:text-sm min-w-0">
+          <span className="hidden sm:inline truncate">Secret Key</span>
+          <span className="sm:hidden truncate">Key</span>
         </TabsTrigger>
       </TabsList>
 
@@ -579,8 +580,8 @@ const LoginDialog: React.FC<LoginDialogProps> = ({ isOpen, onClose, onLogin, exp
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-[95vw] sm:max-w-md max-h-[90dvh] p-0 gap-6 overflow-hidden rounded-2xl overflow-y-auto">
-        <DialogHeader className="px-6 pt-6">
+      <DialogContent className="max-w-[95vw] sm:max-w-md max-h-[90dvh] p-0 sm:p-0 gap-6 overflow-hidden rounded-2xl overflow-y-auto">
+        <DialogHeader className="px-4 sm:px-6 pt-6">
           <DialogTitle className="text-lg font-semibold leading-none tracking-tight text-center">
             Log in
           </DialogTitle>
@@ -597,7 +598,7 @@ const LoginDialog: React.FC<LoginDialogProps> = ({ isOpen, onClose, onLogin, exp
           </div>
         )}
 
-        <div className='px-6 pb-6 space-y-4 overflow-y-auto'>
+        <div className='px-4 sm:px-6 pb-6 space-y-4 overflow-y-auto'>
           {isAndroidApp && (
             <div className="space-y-2">
               {errors.amber && (

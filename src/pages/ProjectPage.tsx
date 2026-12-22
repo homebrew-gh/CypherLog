@@ -990,10 +990,14 @@ function ProjectContent() {
         {/* Tasks and Materials - Side by Side on larger screens */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* To-Do List */}
-          <TaskList projectId={projectId!} />
+          <div className="min-w-0">
+            <TaskList projectId={projectId!} />
+          </div>
 
           {/* Materials & Expenses */}
-          <MaterialsList projectId={projectId!} />
+          <div className="min-w-0">
+            <MaterialsList projectId={projectId!} />
+          </div>
         </div>
 
         {/* Research & Planning */}
@@ -1002,7 +1006,7 @@ function ProjectContent() {
         {/* Progress Diary */}
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <div>
                 <CardTitle className="flex items-center gap-2">
                   <BookOpen className="h-5 w-5 text-primary" />

@@ -415,7 +415,7 @@ export function MaterialsList({ projectId }: MaterialsListProps) {
               </Select>
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="space-y-2">
                 <Label htmlFor="quantity">Quantity</Label>
                 <Input
@@ -549,7 +549,7 @@ export function MaterialsList({ projectId }: MaterialsListProps) {
               </Select>
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="space-y-2">
                 <Label htmlFor="edit-quantity">Quantity</Label>
                 <Input

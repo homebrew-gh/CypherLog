@@ -322,9 +322,9 @@ function PetDetailContent() {
     >
       <div>
         {/* Main Content */}
-        <div className="grid lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left Column - Pet Details */}
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-6">
             {/* Pet Info Card */}
             <Card>
               <CardHeader className="pb-3">
@@ -336,7 +336,7 @@ function PetDetailContent() {
               <CardContent className="space-y-4">
                 {/* Physical Characteristics */}
                 {(pet.color || pet.weight || pet.sex) && (
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                     {pet.color && (
                       <div className="space-y-1">
                         <p className="text-xs font-medium text-muted-foreground flex items-center gap-1">
@@ -402,18 +402,18 @@ function PetDetailContent() {
                       {pet.microchipId && (
                         <div className="flex items-start gap-2">
                           <Tag className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
-                          <div>
+                          <div className="min-w-0">
                             <p className="text-xs font-medium text-muted-foreground">Microchip ID</p>
-                            <p className="text-sm font-mono">{pet.microchipId}</p>
+                            <p className="text-sm font-mono break-all">{pet.microchipId}</p>
                           </div>
                         </div>
                       )}
                       {pet.licenseNumber && (
                         <div className="flex items-start gap-2">
                           <Tag className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
-                          <div>
+                          <div className="min-w-0">
                             <p className="text-xs font-medium text-muted-foreground">License #</p>
-                            <p className="text-sm font-mono">{pet.licenseNumber}</p>
+                            <p className="text-sm font-mono break-all">{pet.licenseNumber}</p>
                           </div>
                         </div>
                       )}
@@ -604,7 +604,7 @@ function PetDetailContent() {
           </div>
 
           {/* Right Column - Vet Visits */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className="lg:col-span-2 min-w-0 space-y-6">
             {/* Upcoming Follow-ups */}
             {upcomingFollowUps.length > 0 && (
               <Card className="border-amber-200 dark:border-amber-900 bg-amber-50/50 dark:bg-amber-950/20">

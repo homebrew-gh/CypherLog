@@ -223,7 +223,7 @@ export function FileViewer({
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent 
-        className="max-w-[95vw] max-h-[95vh] w-full h-full p-0 bg-black/95 border-none overflow-hidden"
+        className="w-[calc(100vw-1rem)] max-w-[95vw] max-h-[95dvh] h-full p-0 sm:p-0 bg-black/95 border-none overflow-hidden"
         hideCloseButton
       >
         <VisuallyHidden>
@@ -231,92 +231,92 @@ export function FileViewer({
         </VisuallyHidden>
         
         {/* Header */}
-        <div className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between p-4 bg-gradient-to-b from-black/80 to-transparent">
+        <div className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between gap-2 p-2 sm:p-4 bg-gradient-to-b from-black/80 to-transparent">
           {/* File info */}
-          <div className="flex items-center gap-3 text-white">
+          <div className="flex items-center gap-2 text-white min-w-0 flex-1">
             {fileType === 'image' ? (
-              <ImageIcon className="h-5 w-5" />
+              <ImageIcon className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" />
             ) : (
-              <FileText className="h-5 w-5" />
+              <FileText className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" />
             )}
-            <span className="font-medium truncate max-w-[200px] sm:max-w-[400px]">
+            <span className="font-medium text-sm sm:text-base truncate">
               {fileName}
             </span>
           </div>
           
           {/* Actions */}
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
             {fileType === 'image' && (
               <>
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="text-white hover:bg-white/20"
+                  className="h-8 w-8 sm:h-10 sm:w-10 text-white hover:bg-white/20"
                   onClick={handleZoomOut}
                   title="Zoom out (-)"
                 >
-                  <ZoomOut className="h-5 w-5" />
+                  <ZoomOut className="h-4 w-4 sm:h-5 sm:w-5" />
                 </Button>
-                <span className="text-white text-sm min-w-[3rem] text-center">
+                <span className="hidden sm:inline-block text-white text-sm min-w-[3rem] text-center">
                   {Math.round(zoom * 100)}%
                 </span>
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="text-white hover:bg-white/20"
+                  className="h-8 w-8 sm:h-10 sm:w-10 text-white hover:bg-white/20"
                   onClick={handleZoomIn}
                   title="Zoom in (+)"
                 >
-                  <ZoomIn className="h-5 w-5" />
+                  <ZoomIn className="h-4 w-4 sm:h-5 sm:w-5" />
                 </Button>
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="text-white hover:bg-white/20"
+                  className="h-8 w-8 sm:h-10 sm:w-10 text-white hover:bg-white/20"
                   onClick={handleRotate}
                   title="Rotate (R)"
                 >
-                  <RotateCw className="h-5 w-5" />
+                  <RotateCw className="h-4 w-4 sm:h-5 sm:w-5" />
                 </Button>
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="text-white hover:bg-white/20"
+                  className="hidden sm:inline-flex h-8 w-8 sm:h-10 sm:w-10 text-white hover:bg-white/20"
                   onClick={handleResetView}
                   title="Reset view (0)"
                 >
-                  <Maximize2 className="h-5 w-5" />
+                  <Maximize2 className="h-4 w-4 sm:h-5 sm:w-5" />
                 </Button>
-                <div className="w-px h-6 bg-white/30 mx-1" />
+                <div className="hidden sm:block w-px h-6 bg-white/30 mx-1" />
               </>
             )}
             <Button
               variant="ghost"
               size="icon"
-              className="text-white hover:bg-white/20"
+              className="h-8 w-8 sm:h-10 sm:w-10 text-white hover:bg-white/20"
               onClick={handleDownload}
               title="Download"
             >
-              <Download className="h-5 w-5" />
+              <Download className="h-4 w-4 sm:h-5 sm:w-5" />
             </Button>
             <Button
               variant="ghost"
               size="icon"
-              className="text-white hover:bg-white/20"
+              className="h-8 w-8 sm:h-10 sm:w-10 text-white hover:bg-white/20"
               onClick={handleOpenExternal}
               title="Open in new tab"
             >
-              <ExternalLink className="h-5 w-5" />
+              <ExternalLink className="h-4 w-4 sm:h-5 sm:w-5" />
             </Button>
-            <div className="w-px h-6 bg-white/30 mx-1" />
+            <div className="hidden sm:block w-px h-6 bg-white/30 mx-1" />
             <Button
               variant="ghost"
               size="icon"
-              className="text-white hover:bg-white/20"
+              className="h-8 w-8 sm:h-10 sm:w-10 text-white hover:bg-white/20"
               onClick={onClose}
               title="Close (Esc)"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4 sm:h-5 sm:w-5" />
             </Button>
           </div>
         </div>

@@ -169,8 +169,8 @@ export const HomeMaintenanceSection = forwardRef<HTMLDivElement, HomeMaintenance
           compact
         />
 
-        <div className="grid lg:grid-cols-2 gap-4">
-          <div className="space-y-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="min-w-0 space-y-4">
             <Card className="bg-card border-border">
               <CardHeader className="pb-2">
                 <CardTitle className="text-base flex items-center justify-between gap-2 flex-wrap">
@@ -328,7 +328,7 @@ export const HomeMaintenanceSection = forwardRef<HTMLDivElement, HomeMaintenance
             </Card>
           </div>
 
-          <Card className="bg-card border-border">
+          <Card className="min-w-0 bg-card border-border">
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-base flex items-center gap-2">

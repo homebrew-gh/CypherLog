@@ -43,7 +43,10 @@ export function MaintenanceReceiptThumb({
       {showThumb && currentUrl && (
         <button
           type="button"
-          onClick={() => setViewerOpen(true)}
+          onClick={(e) => {
+            e.stopPropagation();
+            setViewerOpen(true);
+          }}
           className="inline-block max-w-full rounded-md border border-green-200 dark:border-green-800 overflow-hidden cursor-pointer"
         >
           <img
@@ -56,7 +59,10 @@ export function MaintenanceReceiptThumb({
       )}
       <button
         type="button"
-        onClick={() => setViewerOpen(true)}
+        onClick={(e) => {
+          e.stopPropagation();
+          setViewerOpen(true);
+        }}
         className="inline-flex items-center gap-1 text-xs font-medium text-primary underline-offset-2 hover:underline cursor-pointer"
       >
         <LinkIcon className="h-3 w-3 shrink-0" aria-hidden />

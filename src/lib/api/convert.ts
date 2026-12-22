@@ -43,6 +43,10 @@ export function createdAt(utc: unknown): number {
 /** Money as the server keeps it: a plain decimal string ("599.99"), or null. "$1,299.00" → "1299.00". */
 export function toServerMoney(v: string | undefined | null): string | null {
   if (!v) return null;
-  const t = v.replace(/[^0-9.-]/g, '');
-  return t && !isNaN(Number(t)) ? t : null;
+  let t = v.replace(/[^0-9.-]/g, '').trim();
+  if (!t) return null;
+  if (t.startsWith('.')) t = `0${t}`;
+  else if (t.startsWith('-.')) t = `-0${t.slice(1)}`;
+  if (t.endsWith('.')) t = t.slice(0, -1);
+  return /^-?[0-9]{1,15}(\.[0-9]{1,8})?$/.test(t) ? t : null;
 }

@@ -10,6 +10,7 @@ import {
   Plus,
   ClipboardList,
   Package,
+  DollarSign,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -25,11 +26,14 @@ import {
 } from '@/components/detail/DetailPageShell';
 import { useMaintenance, useHomeFeatureMaintenance, formatDueDate, resolveMaintenanceDueStatus } from '@/hooks/useMaintenance';
 import { useMaintenanceCompletions } from '@/hooks/useMaintenanceCompletions';
+import { useCurrency } from '@/hooks/useCurrency';
 import { MaintenanceDialog } from '@/components/MaintenanceDialog';
 import { MaintenanceDetailDialog } from '@/components/MaintenanceDetailDialog';
 import { LogHomeMaintenanceDialog } from '@/components/LogHomeMaintenanceDialog';
 import { MaintenanceReceiptThumb } from '@/components/MaintenanceReceiptThumb';
 import { QuickCompleteButton } from '@/components/maintenance/QuickCompleteButton';
+import { OpenRecommendationsCard } from '@/components/maintenance/OpenRecommendationsCard';
+import { RECOMMENDATION_URGENCY_META } from '@/hooks/useRecommendationDrafts';
 import type { MaintenanceSchedule } from '@/lib/types';
 
 function HomeFeatureMaintenanceContent() {
@@ -41,6 +45,7 @@ function HomeFeatureMaintenanceContent() {
   const { isLoading: isMaintenanceLoading } = useMaintenance();
   const allHomeFeatureMaintenance = useHomeFeatureMaintenance();
   const { data: allCompletions = [] } = useMaintenanceCompletions();
+  const { formatForDisplay } = useCurrency();
 
   // Filter maintenance for this specific home feature
   const maintenance = useMemo(() => {
@@ -191,6 +196,7 @@ function HomeFeatureMaintenanceContent() {
         <div className="grid lg:grid-cols-3 gap-6">
           {/* Left Column - Maintenance Schedules */}
           <div className="lg:col-span-2 space-y-6">
+            <OpenRecommendationsCard homeFeature={featureName} />
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2">
@@ -385,6 +391,12 @@ function HomeFeatureMaintenanceContent() {
                               </Badge>
                             </div>
                             <div className="flex flex-wrap gap-2 text-xs text-green-700 dark:text-green-300">
+                              {completion.cost && (
+                                <span className="flex items-center gap-1 font-medium">
+                                  <DollarSign className="h-3 w-3" />
+                                  {formatForDisplay(completion.cost, completion.currency)}
+                                </span>
+                              )}
                               {completion.parts && completion.parts.length > 0 && (
                                 <span className="flex items-center gap-1">
                                   <Package className="h-3 w-3" />
@@ -396,6 +408,25 @@ function HomeFeatureMaintenanceContent() {
                               <p className="text-xs text-green-600 dark:text-green-400 mt-1 line-clamp-2">
                                 {completion.notes}
                               </p>
+                            )}
+                            {completion.recommendations && completion.recommendations.length > 0 && (
+                              <div className="flex flex-wrap gap-1 mt-1.5">
+                                {completion.recommendations.map((rec) => {
+                                  const isOpen = rec.status === 'open';
+                                  const meta = RECOMMENDATION_URGENCY_META[rec.urgency];
+                                  return (
+                                    <Badge
+                                      key={rec.id}
+                                      variant="outline"
+                                      className={`text-[10px] px-1.5 py-0 max-w-full truncate ${
+                                        isOpen ? meta.badgeClass : 'opacity-60 line-through'
+                                      }`}
+                                    >
+                                      {isOpen ? `${meta.shortLabel}: ${rec.text}` : rec.text}
+                                    </Badge>
+                                  );
+                                })}
+                              </div>
                             )}
                             <MaintenanceReceiptThumb completion={completion} compact={false} />
                           </div>

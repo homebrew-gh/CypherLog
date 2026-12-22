@@ -11,6 +11,10 @@ import {
   type UsageDueStatus,
 } from './useMaintenance';
 import { useMaintenanceCompletions } from './useMaintenanceCompletions';
+import {
+  isRecommendationAttentionWorthy,
+  useMaintenanceRecommendations,
+} from './useMaintenanceRecommendations';
 import { usePets } from './usePets';
 import { useVetVisits } from './useVetVisits';
 import { useProjects } from './useProjects';
@@ -21,6 +25,7 @@ import type { DailyReminderCategory, DailyReminderItem } from '@/lib/capacitor/d
 export type AttentionCategory =
   | 'home-maintenance'
   | 'vehicle-maintenance'
+  | 'maintenance-recommendation'
   | 'warranty'
   | 'vehicle-expiry'
   | 'pet-followup'
@@ -49,6 +54,11 @@ export interface AttentionItem {
   vehicle?: Vehicle;
   lastCompletion?: MaintenanceCompletion;
   task?: ProjectTask;
+  recommendation?: {
+    completionId: string;
+    recommendationId: string;
+    text: string;
+  };
   usageStatus?: UsageDueStatus;
 }
 
@@ -80,6 +90,7 @@ function mapReminderCategory(category: AttentionCategory): DailyReminderCategory
   switch (category) {
     case 'home-maintenance':
     case 'vehicle-maintenance':
+    case 'maintenance-recommendation':
       return 'maintenance';
     case 'warranty':
       return 'warranties';
@@ -97,7 +108,7 @@ export function toDailyReminderItem(item: AttentionItem): DailyReminderItem {
   const verb: DailyReminderItem['verb'] =
     item.category === 'warranty' || item.category === 'vehicle-expiry'
       ? 'Expires'
-      : item.category === 'pet-followup'
+      : item.category === 'pet-followup' || item.category === 'maintenance-recommendation'
         ? 'Follow-up'
         : 'Due';
 
@@ -129,6 +140,7 @@ export function useAttentionItems(options?: AttentionHorizonOptions): {
   const { data: warranties = [], isLoading: loadingWarranties } = useWarranties();
   const { data: maintenance = [], isLoading: loadingMaintenance } = useMaintenance();
   const { data: completions = [], isLoading: loadingCompletions } = useMaintenanceCompletions();
+  const { data: openRecommendations, isLoading: loadingRecommendations } = useMaintenanceRecommendations({ status: 'open' });
   const { data: pets = [], isLoading: loadingPets } = usePets();
   const { data: vetVisits = [], isLoading: loadingVetVisits } = useVetVisits();
   const { data: projects = [], isLoading: loadingProjects } = useProjects();
@@ -140,6 +152,7 @@ export function useAttentionItems(options?: AttentionHorizonOptions): {
     loadingWarranties ||
     loadingMaintenance ||
     loadingCompletions ||
+    loadingRecommendations ||
     loadingPets ||
     loadingVetVisits ||
     loadingProjects ||
@@ -428,6 +441,90 @@ export function useAttentionItems(options?: AttentionHorizonOptions): {
       });
     }
 
+    // 7. Actionable open maintenance recommendations (pure 'watch' without near target excluded)
+    for (const rec of openRecommendations) {
+      if (!isRecommendationAttentionWorthy(rec, maintenanceHorizonDays)) continue;
+
+      const targetDate = parseFlexDate(rec.recommendation.targetDate);
+      const unitShort = rec.usageUnit === 'hours' ? 'hrs' : 'mi';
+      const usageOverdue = rec.usageRemaining !== null && rec.usageRemaining !== undefined && rec.usageRemaining <= 0;
+      const dateOverdue = rec.daysUntilTarget !== null && rec.daysUntilTarget !== undefined && rec.daysUntilTarget < 0;
+      const usageSoon =
+        rec.usageRemaining !== null &&
+        rec.usageRemaining !== undefined &&
+        rec.usageRemaining > 0 &&
+        rec.usageRemaining <= (rec.usageUnit === 'hours' ? 25 : 1000);
+      const dateSoon =
+        rec.daysUntilTarget !== null &&
+        rec.daysUntilTarget !== undefined &&
+        rec.daysUntilTarget >= 0 &&
+        rec.daysUntilTarget <= 14;
+
+      const severity: AttentionSeverity =
+        usageOverdue || dateOverdue
+          ? 'overdue'
+          : rec.recommendation.urgency === 'urgent' ||
+              rec.recommendation.urgency === 'soon' ||
+              usageSoon ||
+              dateSoon
+            ? 'due-soon'
+            : 'upcoming';
+
+      let statusLabel: string;
+      if (dateOverdue && rec.daysUntilTarget !== null && rec.daysUntilTarget !== undefined) {
+        statusLabel = formatRelativeDays(rec.daysUntilTarget, 'Follow-up');
+      } else if (usageOverdue && rec.usageRemaining !== null && rec.usageRemaining !== undefined) {
+        statusLabel = `${Math.abs(rec.usageRemaining).toLocaleString()} ${unitShort} past target`;
+      } else if (rec.daysUntilTarget !== null && rec.daysUntilTarget !== undefined) {
+        statusLabel = formatRelativeDays(rec.daysUntilTarget, 'Follow-up');
+      } else if (rec.usageRemaining !== null && rec.usageRemaining !== undefined) {
+        statusLabel = `In ${rec.usageRemaining.toLocaleString()} ${unitShort}`;
+      } else {
+        statusLabel = rec.recommendation.urgency === 'urgent' ? 'Urgent follow-up' : 'Recommended soon';
+      }
+
+      const subtitle = [
+        rec.subjectName,
+        rec.recommendation.estimatedCost ? `Est. ${rec.recommendation.estimatedCost}` : undefined,
+        `from ${rec.maintenance.description}`,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+
+      list.push({
+        id: `maint-rec-${rec.completion.id}-${rec.recommendation.id}`,
+        category: 'maintenance-recommendation',
+        severity,
+        title: rec.recommendation.text,
+        subtitle,
+        statusLabel,
+        dueDate: targetDate,
+        daysUntil: rec.daysUntilTarget ?? null,
+        route: rec.maintenanceRoute,
+        recommendation: {
+          completionId: rec.completion.id,
+          recommendationId: rec.recommendation.id,
+          text: rec.recommendation.text,
+        },
+        usageStatus:
+          rec.usageRemaining !== null && rec.usageRemaining !== undefined
+            ? {
+                hasUsageSchedule: true,
+                unit: rec.usageUnit ?? 'miles',
+                interval: null,
+                currentReading: rec.currentUsage ?? null,
+                lastReading: rec.completion.mileageAtCompletion
+                  ? Number(rec.completion.mileageAtCompletion.replace(/,/g, '')) || null
+                  : null,
+                nextDueReading: rec.recommendation.targetUsage ?? null,
+                remaining: rec.usageRemaining,
+                overdue: usageOverdue,
+                dueSoon: usageSoon,
+              }
+            : undefined,
+      });
+    }
+
     list.sort((a, b) => {
       const sevDiff = SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity];
       if (sevDiff !== 0) return sevDiff;
@@ -457,6 +554,7 @@ export function useAttentionItems(options?: AttentionHorizonOptions): {
     warranties,
     maintenance,
     completions,
+    openRecommendations,
     pets,
     vetVisits,
     projects,

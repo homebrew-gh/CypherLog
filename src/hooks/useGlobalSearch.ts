@@ -486,6 +486,9 @@ function searchMaintenance(
 function searchMaintenanceCompletions(
   completions: MaintenanceCompletion[],
   maintenanceMap: Map<string, MaintenanceSchedule>,
+  applianceMap: Map<string, Appliance>,
+  vehicleMap: Map<string, Vehicle>,
+  companyMap: Map<string, Company>,
   query: string,
   includeArchived: boolean,
 ): SearchResult[] {
@@ -495,24 +498,41 @@ function searchMaintenanceCompletions(
     if (!parent) continue;
     if (!includeArchived && parent.isArchived) continue;
     const partStrings = c.parts?.flatMap((p) => [p.name, p.partNumber, p.cost].filter(Boolean)) ?? [];
+    const recStrings = c.recommendations?.flatMap((r) => [r.text, r.urgency, r.estimatedCost].filter(Boolean)) ?? [];
+    const appliance = parent.applianceId ? applianceMap.get(parent.applianceId) : undefined;
+    const vehicle = parent.vehicleId ? vehicleMap.get(parent.vehicleId) : undefined;
+    const company = parent.companyId ? companyMap.get(parent.companyId) : undefined;
     if (!matchesQuery(
       query,
       c.notes,
+      c.cost,
       c.completedDate,
       c.mileageAtCompletion,
       parent.description,
       parent.homeFeature,
+      appliance?.model,
+      appliance?.manufacturer,
+      vehicle?.name,
+      vehicle?.make,
+      vehicle?.model,
+      company?.name,
+      c.recommendations && c.recommendations.length > 0 ? 'recommendation follow-up' : undefined,
       ...partStrings,
+      ...recStrings,
     )) {
       continue;
     }
+    const openRec = c.recommendations?.find((r) => r.status === 'open');
     results.push({
       type: 'maintenance_completion',
       id: c.id,
       parentId: parent.id,
       parentMaintenance: parent,
       title: parent.description,
-      subtitle: c.notes || (c.mileageAtCompletion ? `Reading: ${c.mileageAtCompletion}` : 'Completed'),
+      subtitle:
+        c.notes ||
+        (openRec ? `Follow-up: ${openRec.text}` : undefined) ||
+        (c.mileageAtCompletion ? `Reading: ${c.mileageAtCompletion}` : 'Completed'),
       meta: c.completedDate,
       isArchived: !!parent.isArchived,
       item: c,
@@ -833,7 +853,7 @@ export function useGlobalSearch(
       companies: searchCompanies(companies, trimmedQuery),
       warranties: searchWarranties(warranties, trimmedQuery, withArchived),
       maintenance: searchMaintenance(maintenance, applianceMap, vehicleMap, companyMap, trimmedQuery, withArchived),
-      maintenanceCompletions: searchMaintenanceCompletions(completions, maintenanceMap, trimmedQuery, withArchived),
+      maintenanceCompletions: searchMaintenanceCompletions(completions, maintenanceMap, applianceMap, vehicleMap, companyMap, trimmedQuery, withArchived),
       pets: searchPets(pets, trimmedQuery, withArchived),
       vetVisits: searchVetVisits(vetVisits, petMap, trimmedQuery, withArchived),
       workLogs: searchWorkLogs(workLogs, companyMap, trimmedQuery),

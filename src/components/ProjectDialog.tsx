@@ -18,9 +18,21 @@ interface ProjectDialogProps {
   isOpen: boolean;
   onClose: () => void;
   project?: Project; // If provided, we're editing
+  initialName?: string;
+  initialDescription?: string;
+  initialBudget?: string;
+  onSaved?: (projectId: string) => void | Promise<void>;
 }
 
-export function ProjectDialog({ isOpen, onClose, project }: ProjectDialogProps) {
+export function ProjectDialog({
+  isOpen,
+  onClose,
+  project,
+  initialName,
+  initialDescription,
+  initialBudget,
+  onSaved,
+}: ProjectDialogProps) {
   const { createProject, updateProject } = useProjectActions();
   const { data: companies = [] } = useCompanies();
 
@@ -57,17 +69,17 @@ export function ProjectDialog({ isOpen, onClose, project }: ProjectDialogProps) 
         const today = new Date();
         const formattedDate = `${String(today.getMonth() + 1).padStart(2, '0')}/${String(today.getDate()).padStart(2, '0')}/${today.getFullYear()}`;
         setFormData({
-          name: '',
-          description: '',
+          name: initialName || '',
+          description: initialDescription || '',
           startDate: formattedDate,
-          budget: '',
+          budget: initialBudget || '',
           targetCompletionDate: '',
           companyIds: [],
         });
-        setShowAdvanced(false);
+        setShowAdvanced(!!initialBudget);
       }
     }
-  }, [isOpen, project]);
+  }, [isOpen, project, initialName, initialDescription, initialBudget]);
 
   const handleCompanyToggle = (companyId: string) => {
     setFormData(prev => ({
@@ -125,7 +137,8 @@ export function ProjectDialog({ isOpen, onClose, project }: ProjectDialogProps) 
           description: 'Project updated successfully',
         });
       } else {
-        await createProject(projectData);
+        const projectId = await createProject(projectData);
+        await onSaved?.(projectId);
         toast({
           title: 'Success',
           description: 'Project created successfully',

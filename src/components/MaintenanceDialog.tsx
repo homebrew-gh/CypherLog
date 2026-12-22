@@ -24,13 +24,15 @@ interface MaintenanceDialogProps {
   preselectedApplianceId?: string;
   preselectedVehicleId?: string;
   preselectedHomeFeature?: string;
+  initialDescription?: string;
   mode?: 'appliance' | 'vehicle'; // Which type of maintenance
+  onSaved?: (maintenanceId: string) => void | Promise<void>;
 }
 
 // Special value for "Add custom feature" option
 const ADD_CUSTOM_FEATURE = '__add_custom__';
 
-export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApplianceId, preselectedVehicleId, preselectedHomeFeature, mode = 'appliance' }: MaintenanceDialogProps) {
+export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApplianceId, preselectedVehicleId, preselectedHomeFeature, initialDescription, mode = 'appliance', onSaved }: MaintenanceDialogProps) {
   const { data: appliances = [] } = useAppliances();
   const { data: vehicles = [] } = useVehicles();
   const { data: companies = [] } = useCompanies();
@@ -121,7 +123,7 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
           vehicleId: preselectedVehicleId || '',
           homeFeature: preselectedHomeFeature || '',
           companyId: '',
-          description: '',
+          description: initialDescription || '',
           partNumber: '',
           frequency: '',
           frequencyUnit: 'months',
@@ -131,7 +133,7 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
         });
       }
     }
-  }, [isOpen, maintenance, preselectedApplianceId, preselectedVehicleId, preselectedHomeFeature]);
+  }, [isOpen, maintenance, preselectedApplianceId, preselectedVehicleId, preselectedHomeFeature, initialDescription]);
 
   const handleHomeFeatureChange = (value: string) => {
     if (value === ADD_CUSTOM_FEATURE) {
@@ -277,6 +279,8 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
             // Don't fail the whole operation if completion creation fails
           }
         }
+
+        await onSaved?.(maintenanceId);
         
         toast({
           title: 'Maintenance added',

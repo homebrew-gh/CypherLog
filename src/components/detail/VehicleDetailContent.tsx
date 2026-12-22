@@ -41,6 +41,7 @@ import {
 import { ArchiveConfirmDialog } from '@/components/ArchiveConfirmDialog';
 import { BlossomDocumentLink } from '@/components/BlossomMedia';
 import { VehicleDialog } from '@/components/VehicleDialog';
+import { OpenRecommendationsCard } from '@/components/maintenance/OpenRecommendationsCard';
 import {
   DetailField,
   DetailLoadingSkeleton,
@@ -389,6 +390,9 @@ export function VehicleDetailContent({ id }: { id: string }) {
           </Card>
         </section>
       )}
+
+      {/* Open Recommendations */}
+      <OpenRecommendationsCard vehicleId={vehicle.id} />
 
       {/* Maintenance Section */}
       <section>

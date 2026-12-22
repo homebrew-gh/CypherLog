@@ -1,7 +1,19 @@
 import { useState, useEffect, useRef } from 'react';
-import { Capacitor } from '@capacitor/core';
 import { format } from 'date-fns';
-import { Car, Gauge, Wrench, Plus, X, Package, Building2, Receipt, ImagePlus, Info } from 'lucide-react';
+import {
+  Car,
+  Gauge,
+  Wrench,
+  Plus,
+  X,
+  Package,
+  Building2,
+  Receipt,
+  ImagePlus,
+  Info,
+  DollarSign,
+  StickyNote,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -12,20 +24,28 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { DateInput } from '@/components/ui/date-input';
 import { useVehicles, useVehicleActions } from '@/hooks/useVehicles';
 import { useCompanies } from '@/hooks/useCompanies';
-import { useMaintenanceActions } from '@/hooks/useMaintenance';
+import {
+  formatUsageReading,
+  getVehicleCurrentUsage,
+  parseUsageReading,
+  useMaintenanceActions,
+} from '@/hooks/useMaintenance';
 import { useMaintenanceCompletionActions } from '@/hooks/useMaintenanceCompletions';
 import { useCurrency } from '@/hooks/useCurrency';
-import { useUploadFile, useCanUploadFiles } from '@/hooks/useUploadFile';
+import { RECEIPT_FILE_ACCEPT, useReceiptPicker } from '@/hooks/useReceiptPicker';
 import { toast } from '@/hooks/useToast';
-import { uploadTagsToImetaRow } from '@/lib/maintenanceReceipt';
-import { useCapacitorAndroid } from '@/hooks/useCapacitorAndroid';
-import { ReceiptPicker } from '@/lib/capacitor/receiptPickerPlugin';
+import { OpenRecommendationsBanner } from '@/components/maintenance/OpenRecommendationsBanner';
+import { RecommendationDraftEditor } from '@/components/maintenance/RecommendationDraftEditor';
+import { useRecommendationDrafts } from '@/hooks/useRecommendationDrafts';
 import type { MaintenancePart } from '@/lib/types';
 
 interface LogMaintenanceDialogProps {
   isOpen: boolean;
   onClose: () => void;
   preselectedVehicleId?: string;
+  initialDescription?: string;
+  initialCost?: string;
+  onLogged?: (maintenanceId: string, completionId: string) => void | Promise<void>;
 }
 
 // Get today's date in MM/DD/YYYY format
@@ -33,51 +53,37 @@ function getTodayFormatted(): string {
   return format(new Date(), 'MM/dd/yyyy');
 }
 
-const RECEIPT_FILE_ACCEPT = 'image/*,application/pdf';
-
-function isAllowedReceiptFile(file: File): boolean {
-  if (file.type.startsWith('image/')) return true;
-  if (file.type === 'application/pdf') return true;
-  // Some pickers omit MIME; allow by extension
-  if (!file.type && /\.pdf$/i.test(file.name)) return true;
-  return false;
-}
-
-async function localPathToFile(path: string, name: string, mimeType: string): Promise<File> {
-  const response = await fetch(Capacitor.convertFileSrc(path));
-  if (!response.ok) {
-    throw new Error('Could not read the selected receipt file.');
-  }
-  const blob = await response.blob();
-  return new File([blob], name || 'receipt', {
-    type: mimeType || blob.type || 'application/octet-stream',
-  });
-}
-
-export function LogMaintenanceDialog({ isOpen, onClose, preselectedVehicleId }: LogMaintenanceDialogProps) {
+export function LogMaintenanceDialog({
+  isOpen,
+  onClose,
+  preselectedVehicleId,
+  initialDescription,
+  initialCost,
+  onLogged,
+}: LogMaintenanceDialogProps) {
   const { data: vehicles = [] } = useVehicles();
   const { formatForDisplay } = useCurrency();
   const { data: companies = [] } = useCompanies();
   const { updateVehicle } = useVehicleActions();
   const { createMaintenance } = useMaintenanceActions();
   const { createCompletion } = useMaintenanceCompletionActions();
-  const { mutateAsync: uploadFile } = useUploadFile();
-  const canUploadReceipt = useCanUploadFiles();
-  const receiptInputRef = useRef<HTMLInputElement>(null);
+  const receipt = useReceiptPicker();
+  const { isAndroidApp, resetReceipt } = receipt;
+  const recDrafts = useRecommendationDrafts();
+  const { reset: resetRecommendations } = recDrafts;
   const prevIsOpenRef = useRef(false);
-  const isAndroidApp = useCapacitorAndroid();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-  /** Shown while isSubmitting: upload runs before Nostr publishes (each publish waits on all write relays). */
+  /** Shown while isSubmitting: upload runs before saving record to server. */
   const [submitStep, setSubmitStep] = useState<'upload' | 'save' | null>(null);
-  const [isPickingReceipt, setIsPickingReceipt] = useState(false);
-  const [receiptFile, setReceiptFile] = useState<File | null>(null);
 
   const [formData, setFormData] = useState({
     vehicleId: '',
     description: '',
     companyId: '',
     mileage: '',
+    cost: '',
+    notes: '',
     completedDate: getTodayFormatted(),
   });
 
@@ -86,8 +92,10 @@ export function LogMaintenanceDialog({ isOpen, onClose, preselectedVehicleId }: 
   const [showAddPart, setShowAddPart] = useState(false);
   const [newPart, setNewPart] = useState<MaintenancePart>({ name: '', partNumber: '', cost: '' });
 
-  // Get the selected vehicle
+  // Get the selected vehicle and its primary usage unit (miles vs hours)
   const selectedVehicle = vehicles.find(v => v.id === formData.vehicleId);
+  const selectedUsage = getVehicleCurrentUsage(selectedVehicle);
+  const usageLabel = selectedUsage.unit === 'hours' ? 'Hours' : 'Mileage';
 
   // Reset only on closed → open. Resetting whenever `preselectedVehicleId` changed while open
   // wiped the receipt right after the native file picker returned on some Android WebViews.
@@ -97,67 +105,19 @@ export function LogMaintenanceDialog({ isOpen, onClose, preselectedVehicleId }: 
     if (!opening) return;
     setFormData({
       vehicleId: preselectedVehicleId || '',
-      description: '',
+      description: initialDescription || '',
       companyId: '',
       mileage: '',
+      cost: initialCost || '',
+      notes: '',
       completedDate: getTodayFormatted(),
     });
     setParts([]);
     setShowAddPart(false);
     setNewPart({ name: '', partNumber: '', cost: '' });
-    setReceiptFile(null);
-  }, [isOpen, preselectedVehicleId]);
-
-  const handleReceiptChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) {
-      setReceiptFile(null);
-      return;
-    }
-    if (!isAllowedReceiptFile(file)) {
-      toast({
-        title: 'Unsupported file type',
-        description: 'Choose a photo (JPEG, PNG, etc.) or a PDF receipt.',
-        variant: 'destructive',
-      });
-      return;
-    }
-    setReceiptFile(file);
-  };
-
-  const handleChooseReceipt = async () => {
-    if (isAndroidApp) {
-      setIsPickingReceipt(true);
-      try {
-        const picked = await ReceiptPicker.pickReceipt();
-        const file = await localPathToFile(picked.path, picked.name, picked.mimeType);
-        if (!isAllowedReceiptFile(file)) {
-          toast({
-            title: 'Unsupported file type',
-            description: 'Choose a photo (JPEG, PNG, etc.) or a PDF receipt.',
-            variant: 'destructive',
-          });
-          return;
-        }
-        setReceiptFile(file);
-      } catch (err) {
-        const message = err instanceof Error ? err.message.toLowerCase() : '';
-        if (!message.includes('cancel')) {
-          toast({
-            title: 'Could not open receipt picker',
-            description: err instanceof Error ? err.message : 'Please try again.',
-            variant: 'destructive',
-          });
-        }
-      } finally {
-        setIsPickingReceipt(false);
-      }
-      return;
-    }
-
-    receiptInputRef.current?.click();
-  };
+    resetReceipt();
+    resetRecommendations();
+  }, [isOpen, preselectedVehicleId, initialDescription, initialCost, resetReceipt, resetRecommendations]);
 
   const handleAddPart = () => {
     if (!newPart.name.trim()) {
@@ -169,8 +129,8 @@ export function LogMaintenanceDialog({ isOpen, onClose, preselectedVehicleId }: 
       return;
     }
 
-    setParts(prev => [...prev, { 
-      name: newPart.name.trim(), 
+    setParts(prev => [...prev, {
+      name: newPart.name.trim(),
       partNumber: newPart.partNumber?.trim() || undefined,
       cost: newPart.cost?.trim() || undefined,
     }]);
@@ -211,35 +171,22 @@ export function LogMaintenanceDialog({ isOpen, onClose, preselectedVehicleId }: 
     }
 
     setIsSubmitting(true);
-    setSubmitStep(receiptFile ? 'upload' : 'save');
+    setSubmitStep(receipt.receiptFile ? 'upload' : 'save');
     try {
       let receiptImetaRow: string[] | undefined;
-      if (receiptFile) {
-        if (!canUploadReceipt) {
-          toast({
-            title: 'Uploads unavailable',
-            description: 'File uploads are only available to household owners and contributors.',
-            variant: 'destructive',
-          });
-          setIsSubmitting(false);
-          setSubmitStep(null);
-          return;
-        }
+      if (receipt.receiptFile) {
         try {
-          const uploadTags = await uploadFile(receiptFile);
-          receiptImetaRow = uploadTagsToImetaRow(uploadTags);
+          receiptImetaRow = await receipt.uploadSelectedReceipt();
           setSubmitStep('save');
-        } catch (err) {
-          toast({
-            title: 'Upload failed',
-            description: err instanceof Error ? err.message : 'Could not upload receipt file.',
-            variant: 'destructive',
-          });
+        } catch {
           setIsSubmitting(false);
           setSubmitStep(null);
           return;
         }
       }
+
+      const finalRecommendations = recDrafts.getFinalItems();
+      const cleanedReading = formData.mileage.replace(/,/g, '').trim() || undefined;
 
       // Create a log-only maintenance schedule
       const maintenanceId = await createMaintenance({
@@ -249,29 +196,32 @@ export function LogMaintenanceDialog({ isOpen, onClose, preselectedVehicleId }: 
         isLogOnly: true,
       });
 
-      // Create the completion record with parts
-      await createCompletion(
+      // Create the completion record with notes, cost, parts, receipt, and recommendations
+      const completionId = await createCompletion(
         maintenanceId,
         formData.completedDate, // Already in MM/DD/YYYY format
-        formData.mileage.trim() || undefined,
-        undefined, // notes
+        cleanedReading,
+        formData.notes.trim() || undefined,
         parts.length > 0 ? parts : undefined,
-        receiptImetaRow
+        receiptImetaRow,
+        {
+          cost: formData.cost.trim() || undefined,
+          recommendations: finalRecommendations.length > 0 ? finalRecommendations : undefined,
+        },
       );
 
-      // If mileage was provided, update the vehicle's mileage
-      if (formData.mileage.trim() && selectedVehicle) {
-        const currentMileage = selectedVehicle.mileage ? parseInt(selectedVehicle.mileage, 10) : 0;
-        const newMileage = parseInt(formData.mileage.trim(), 10);
-        
-        // Only update if the new mileage is higher
-        if (!isNaN(newMileage) && newMileage > currentMileage) {
+      // Update the vehicle's current usage reading if higher than existing
+      if (cleanedReading && selectedVehicle) {
+        const newReading = parseUsageReading(cleanedReading);
+        if (newReading !== null && (selectedUsage.value === null || newReading > selectedUsage.value)) {
           await updateVehicle(selectedVehicle.id, {
             ...selectedVehicle,
-            mileage: newMileage.toString(),
+            [selectedUsage.field]: String(newReading),
           });
         }
       }
+
+      await onLogged?.(maintenanceId, completionId);
 
       toast({
         title: 'Maintenance logged',
@@ -294,12 +244,12 @@ export function LogMaintenanceDialog({ isOpen, onClose, preselectedVehicleId }: 
     <>
     {!isAndroidApp && (
       <input
-        ref={receiptInputRef}
+        ref={receipt.receiptInputRef}
         type="file"
         accept={RECEIPT_FILE_ACCEPT}
         className="sr-only"
         tabIndex={-1}
-        onChange={handleReceiptChange}
+        onChange={receipt.handleReceiptChange}
       />
     )}
 
@@ -357,14 +307,19 @@ export function LogMaintenanceDialog({ isOpen, onClose, preselectedVehicleId }: 
               </SelectContent>
             </Select>
 
-            {/* Show vehicle current mileage if selected */}
-            {selectedVehicle?.mileage && (
+            {/* Show vehicle current reading if selected */}
+            {selectedUsage.value !== null && (
               <div className="flex items-center gap-2 text-sm text-muted-foreground bg-muted/50 p-2 rounded">
                 <Gauge className="h-4 w-4" />
-                <span>Current mileage: {Number(selectedVehicle.mileage).toLocaleString()} mi</span>
+                <span>
+                  Current {selectedUsage.unit === 'hours' ? 'reading' : 'mileage'}: {formatUsageReading(selectedUsage.value, selectedUsage.unit, true)}
+                </span>
               </div>
             )}
           </div>
+
+          {/* Open recommendations recall banner */}
+          <OpenRecommendationsBanner vehicleId={formData.vehicleId || undefined} />
 
           {/* Description */}
           <div className="space-y-2">
@@ -374,17 +329,17 @@ export function LogMaintenanceDialog({ isOpen, onClose, preselectedVehicleId }: 
               value={formData.description}
               onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
               placeholder="Describe the maintenance performed (e.g., Oil change, Brake pad replacement)"
-              rows={3}
+              rows={2}
             />
           </div>
 
-          {/* Receipt (private Blossom) — placed early so it is visible on small screens (e.g. Android) */}
+          {/* Receipt — placed early so it is visible on small screens (e.g. Android) */}
           <div className="space-y-2">
             <Label className="flex items-center gap-2">
               <Receipt className="h-4 w-4" />
               Add receipt (optional)
             </Label>
-            {!canUploadReceipt ? (
+            {!receipt.canUploadReceipt ? (
               <Alert>
                 <Info className="h-4 w-4" />
                 <AlertTitle className="text-sm">Receipt attachment</AlertTitle>
@@ -394,15 +349,15 @@ export function LogMaintenanceDialog({ isOpen, onClose, preselectedVehicleId }: 
               </Alert>
             ) : (
               <div className="space-y-2">
-                {receiptFile ? (
+                {receipt.receiptFile ? (
                   <div className="flex items-center gap-2 flex-wrap rounded-md border p-2 bg-muted/30">
-                    <span className="text-sm truncate flex-1 min-w-0">{receiptFile.name}</span>
+                    <span className="text-sm truncate flex-1 min-w-0">{receipt.receiptFile.name}</span>
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
                       className="shrink-0"
-                      onClick={() => setReceiptFile(null)}
+                      onClick={() => receipt.setReceiptFile(null)}
                     >
                       Remove
                     </Button>
@@ -413,11 +368,11 @@ export function LogMaintenanceDialog({ isOpen, onClose, preselectedVehicleId }: 
                     variant="outline"
                     size="sm"
                     className="w-full sm:w-auto"
-                    onClick={handleChooseReceipt}
-                    disabled={isPickingReceipt}
+                    onClick={receipt.handleChooseReceipt}
+                    disabled={receipt.isPickingReceipt}
                   >
                     <ImagePlus className="h-4 w-4 mr-2" />
-                    {isPickingReceipt ? 'Opening picker...' : 'Choose receipt (image or PDF)'}
+                    {receipt.isPickingReceipt ? 'Opening picker...' : 'Choose receipt (image or PDF)'}
                   </Button>
                 )}
               </div>
@@ -462,7 +417,7 @@ export function LogMaintenanceDialog({ isOpen, onClose, preselectedVehicleId }: 
               <Package className="h-4 w-4" />
               Parts Used
             </Label>
-            
+
             {/* List of added parts */}
             {parts.length > 0 && (
               <div className="space-y-2">
@@ -553,24 +508,65 @@ export function LogMaintenanceDialog({ isOpen, onClose, preselectedVehicleId }: 
             )}
           </div>
 
-          {/* Mileage */}
-          <div className="space-y-2">
-            <Label htmlFor="mileage" className="flex items-center gap-2">
-              <Gauge className="h-4 w-4" />
-              Current Vehicle Mileage
-            </Label>
-            <Input
-              id="mileage"
-              type="number"
-              min="0"
-              value={formData.mileage}
-              onChange={(e) => setFormData(prev => ({ ...prev, mileage: e.target.value }))}
-              placeholder="e.g., 45000"
-            />
-            <p className="text-xs text-muted-foreground">
-              If entered, this will update the vehicle's current mileage on the Vehicles tab.
-            </p>
+          {/* Reading & Total Cost */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label htmlFor="mileage" className="flex items-center gap-2">
+                <Gauge className="h-4 w-4" />
+                Current {usageLabel}
+              </Label>
+              <Input
+                id="mileage"
+                type="number"
+                min="0"
+                step="any"
+                value={formData.mileage}
+                onChange={(e) => setFormData(prev => ({ ...prev, mileage: e.target.value }))}
+                placeholder={selectedUsage.unit === 'hours' ? 'e.g., 250' : 'e.g., 45000'}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="totalCost" className="flex items-center gap-2">
+                <DollarSign className="h-4 w-4" />
+                Total Cost (optional)
+              </Label>
+              <Input
+                id="totalCost"
+                value={formData.cost}
+                onChange={(e) => setFormData(prev => ({ ...prev, cost: e.target.value }))}
+                placeholder="e.g., $85.00"
+              />
+            </div>
           </div>
+          <p className="text-xs text-muted-foreground -mt-2">
+            If a higher {selectedUsage.unit === 'hours' ? 'reading' : 'mileage'} is entered, the vehicle&apos;s current reading updates automatically.
+          </p>
+
+          {/* Service Notes */}
+          <div className="space-y-2">
+            <Label htmlFor="serviceNotes" className="flex items-center gap-2">
+              <StickyNote className="h-4 w-4" />
+              Service Notes (optional)
+            </Label>
+            <Textarea
+              id="serviceNotes"
+              value={formData.notes}
+              onChange={(e) => setFormData(prev => ({ ...prev, notes: e.target.value }))}
+              placeholder="Technician findings, fluid specs, shop observations..."
+              rows={3}
+            />
+          </div>
+
+          {/* Recommendations / Follow-Ups */}
+          <RecommendationDraftEditor
+            draftState={recDrafts}
+            isVehicle
+            usageUnit={selectedUsage.unit}
+            currentUsage={selectedUsage.value}
+            disabled={isSubmitting}
+            idPrefix="log-veh-rec"
+          />
 
           {/* Date */}
           <DateInput
@@ -584,8 +580,8 @@ export function LogMaintenanceDialog({ isOpen, onClose, preselectedVehicleId }: 
 
         {/* Action Buttons */}
         <div className="flex justify-start gap-2 pt-4 border-t">
-          <Button 
-            onClick={handleSubmit} 
+          <Button
+            onClick={handleSubmit}
             disabled={isSubmitting || vehicles.length === 0}
           >
             {isSubmitting

@@ -37,6 +37,7 @@ import {
 import { ApplianceDialog } from '@/components/ApplianceDialog';
 import { ArchiveConfirmDialog } from '@/components/ArchiveConfirmDialog';
 import { BlossomDocumentLink } from '@/components/BlossomMedia';
+import { OpenRecommendationsCard } from '@/components/maintenance/OpenRecommendationsCard';
 import {
   DetailField,
   DetailLoadingSkeleton,
@@ -318,6 +319,9 @@ export function ApplianceDetailContent({ id }: { id: string }) {
           </Card>
         </section>
       )}
+
+      {/* Open Recommendations */}
+      <OpenRecommendationsCard applianceId={appliance.id} />
 
       {/* Maintenance Section */}
       <section>

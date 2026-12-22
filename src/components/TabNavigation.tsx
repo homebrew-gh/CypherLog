@@ -143,7 +143,7 @@ export function TabNavigation({ onAddTabClick }: TabNavigationProps) {
   return (
     <>
       <div>
-        <div className="container mx-auto px-4">
+        <div className="container mx-auto px-3 sm:px-4">
           <nav className="flex items-center gap-1 py-2 overflow-x-auto scrollbar-hide">
             {allTabs.map((tabId, index) => {
               if (tabId === 'add') {

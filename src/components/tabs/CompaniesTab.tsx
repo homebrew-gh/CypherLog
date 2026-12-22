@@ -199,12 +199,12 @@ export function CompaniesTab({ scrollTarget }: CompaniesTabProps) {
 
   return (
     <section>
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-2xl font-bold text-foreground flex items-center gap-2">
-          <Users className="h-6 w-6 text-primary" />
+      <div className="flex items-center justify-between gap-2 flex-wrap mb-4">
+        <h2 className="text-xl sm:text-2xl font-bold text-foreground flex items-center gap-2 min-w-0">
+          <Users className="h-6 w-6 shrink-0 text-primary" />
           Companies & Services
         </h2>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
           {/* View Toggle */}
           {companies.length > 0 && (
             <ToggleGroup 

@@ -186,9 +186,9 @@ function ApplianceMaintenanceContent() {
       <div>
 
         {/* Main Content */}
-        <div className="grid lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left Column - Maintenance Schedules */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className="lg:col-span-2 min-w-0 space-y-6">
             <OpenRecommendationsCard applianceId={applianceId} />
             <Card>
               <CardHeader className="pb-3">
@@ -353,7 +353,7 @@ function ApplianceMaintenanceContent() {
           </div>
 
           {/* Right Column - Completion History */}
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-6">
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2">

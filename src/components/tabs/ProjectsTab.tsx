@@ -121,21 +121,21 @@ export function ProjectsTab() {
 
   return (
     <section>
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-2xl font-bold text-foreground flex items-center gap-2">
+      <div className="flex items-center justify-between gap-2 flex-wrap mb-4">
+        <h2 className="text-xl sm:text-2xl font-bold text-foreground flex items-center gap-2 min-w-0">
           {showArchived ? (
             <>
-              <Archive className="h-6 w-6 text-muted-foreground" />
+              <Archive className="h-6 w-6 shrink-0 text-muted-foreground" />
               Archived Projects
             </>
           ) : (
             <>
-              <FolderKanban className="h-6 w-6 text-primary" />
+              <FolderKanban className="h-6 w-6 shrink-0 text-primary" />
               Projects
             </>
           )}
         </h2>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
           {/* Archive Toggle */}
           {showArchived ? (
             <Button

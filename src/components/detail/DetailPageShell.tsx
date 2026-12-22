@@ -26,7 +26,7 @@ export function DetailPageGate({ children }: DetailPageGateProps) {
   if (!ready) {
     return (
       <div className="min-h-screen flex flex-col bg-theme-gradient tool-pattern-bg">
-        <main className="flex-1 container mx-auto px-4 py-8">
+        <main className="flex-1 container mx-auto px-3 sm:px-4 py-5 sm:py-8">
           <ServerGate>{null}</ServerGate>
         </main>
         <AppFooter compact />
@@ -65,8 +65,8 @@ export function DetailPageShell({
   return (
     <div className="min-h-screen flex flex-col bg-theme-gradient tool-pattern-bg print:bg-none print:bg-white">
       <header className="sticky top-0 z-50 bg-card/80 backdrop-blur-md border-b border-border print:hidden">
-        <div className={cn('container mx-auto px-4 py-3 sm:py-4', maxWidthClass)}>
-          <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
+        <div className={cn('container mx-auto px-3 sm:px-4 py-3 sm:py-4', maxWidthClass)}>
+          <div className="flex items-center gap-2 sm:gap-4 flex-wrap">
             <Button
               variant="ghost"
               size="icon"
@@ -103,7 +103,7 @@ export function DetailPageShell({
         </div>
       </header>
 
-      <main className={cn('flex-1 container mx-auto px-4 py-6 sm:py-8 space-y-6 print:p-0 print:max-w-none', maxWidthClass)}>
+      <main className={cn('flex-1 container mx-auto px-3 sm:px-4 py-5 sm:py-8 space-y-6 print:p-0 print:max-w-none', maxWidthClass)}>
         <OfflineBanner />
         {children}
       </main>
@@ -116,7 +116,7 @@ export function DetailLoadingSkeleton({ maxWidthClass = 'max-w-5xl' }: { maxWidt
   return (
     <div className="min-h-screen flex flex-col bg-theme-gradient tool-pattern-bg">
       <header className="sticky top-0 z-50 bg-card/80 backdrop-blur-md border-b border-border">
-        <div className={cn('container mx-auto px-4 py-3 sm:py-4', maxWidthClass)}>
+        <div className={cn('container mx-auto px-3 sm:px-4 py-3 sm:py-4', maxWidthClass)}>
           <div className="flex items-center gap-4">
             <Skeleton className="h-10 w-10 rounded-lg" />
             <Skeleton className="h-10 w-10 rounded-lg" />
@@ -127,7 +127,7 @@ export function DetailLoadingSkeleton({ maxWidthClass = 'max-w-5xl' }: { maxWidt
           </div>
         </div>
       </header>
-      <main className={cn('flex-1 container mx-auto px-4 py-6 sm:py-8 space-y-6', maxWidthClass)}>
+      <main className={cn('flex-1 container mx-auto px-3 sm:px-4 py-5 sm:py-8 space-y-6', maxWidthClass)}>
         {[1, 2, 3].map((i) => (
           <Card key={i}>
             <CardHeader>

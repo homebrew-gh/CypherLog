@@ -55,19 +55,21 @@ export function SettingsDialog({
             onValueChange={(v) => setSection(v as SettingsSection)}
             className="space-y-4 pt-2"
           >
-            <TabsList className={`grid w-full ${showReminders ? 'grid-cols-3' : 'grid-cols-2'}`}>
-              <TabsTrigger value="appearance" className="gap-1.5">
+            <TabsList className={`grid w-full h-auto ${showReminders ? 'grid-cols-3' : 'grid-cols-2'}`}>
+              <TabsTrigger value="appearance" className="gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-1.5 text-xs sm:text-sm min-w-0">
                 <Palette className="h-4 w-4 shrink-0" />
-                <span>Appearance &amp; Units</span>
+                <span className="sm:hidden truncate">Appearance</span>
+                <span className="hidden sm:inline truncate">Appearance &amp; Units</span>
               </TabsTrigger>
-              <TabsTrigger value="lists" className="gap-1.5">
+              <TabsTrigger value="lists" className="gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-1.5 text-xs sm:text-sm min-w-0">
                 <ListChecks className="h-4 w-4 shrink-0" />
-                <span>Categories &amp; Lists</span>
+                <span className="sm:hidden truncate">Lists</span>
+                <span className="hidden sm:inline truncate">Categories &amp; Lists</span>
               </TabsTrigger>
               {showReminders && (
-                <TabsTrigger value="reminders" className="gap-1.5">
+                <TabsTrigger value="reminders" className="gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-1.5 text-xs sm:text-sm min-w-0">
                   <Bell className="h-4 w-4 shrink-0" />
-                  <span>Reminders</span>
+                  <span className="truncate">Reminders</span>
                 </TabsTrigger>
               )}
             </TabsList>

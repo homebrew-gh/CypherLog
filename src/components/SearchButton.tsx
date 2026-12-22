@@ -16,7 +16,7 @@ export function SearchButton({ onClick }: SearchButtonProps) {
         variant="ghost"
         size="icon"
         onClick={onClick}
-        className="rounded-full"
+        className="h-9 w-9 sm:h-10 sm:w-10 rounded-full shrink-0"
         aria-label="Search"
       >
         <Search className="h-5 w-5" />

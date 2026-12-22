@@ -135,13 +135,13 @@ const Index = () => {
       {/* Header + Tab Navigation - Combined sticky container */}
       <div className="sticky top-0 z-50 bg-card/80 backdrop-blur-md border-b border-border">
         <header>
-          <div className="container mx-auto px-4 py-3 flex items-center justify-between">
+          <div className="container mx-auto px-3 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between gap-2 min-w-0">
             {/* Left - Menu & Logo */}
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
               {ready && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="rounded-full">
+                    <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-10 sm:w-10 rounded-full shrink-0">
                       <Menu className="h-5 w-5" />
                     </Button>
                   </DropdownMenuTrigger>
@@ -202,15 +202,15 @@ const Index = () => {
               )}
               <button 
                 onClick={() => setActiveTab('home')}
-                className="flex items-center gap-2 hover:opacity-80 transition-opacity"
+                className="flex items-center gap-1.5 sm:gap-2 min-w-0 hover:opacity-80 transition-opacity"
               >
-                <Logo className="h-10 w-10" />
-                <span className="font-bold text-xl text-theme-heading">Cypher Log</span>
+                <Logo className="h-8 w-8 sm:h-10 sm:w-10 shrink-0" />
+                <span className="font-bold text-lg sm:text-xl text-theme-heading truncate whitespace-nowrap">Cypher Log</span>
               </button>
             </div>
 
             {/* Right - Search, Theme Toggle & Account Menu */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
               {ready && (
                 <SearchButton onClick={() => setSearchOpen(true)} />
               )}
@@ -227,7 +227,7 @@ const Index = () => {
       </div>
 
       {/* Main Content */}
-      <main className="flex-1 container mx-auto px-4 py-8">
+      <main className="flex-1 container mx-auto px-3 sm:px-4 py-5 sm:py-8">
         {!ready ? (
           // No server, not signed in, or no household yet
           <ServerGate>{null}</ServerGate>

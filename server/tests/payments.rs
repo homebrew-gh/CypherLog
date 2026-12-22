@@ -159,7 +159,7 @@ async fn TestInvPaymentsUseTheViewersOwnKey() {
     let (o, m) = (ts.get(&at(&deck), b(&x.owner)).await.json, ts.get(&at(&deck), b(&x.member)).await.json);
     assert_eq!((&o["status"], &o["count"], &o["total"], &o["left"], &o["first_date"]), (&json!("ok"), &json!(3), &json!("300.10"), &json!("699.90"), &json!("2026-01-02")));
     assert_eq!((&m["count"], &m["total"], &m["left"]), (&json!(1), &json!("100.00"), &json!("900.00")), "[C10] each person's own total");
-    assert_eq!(o["payments"][0], json!({"id": "t0", "date": "2026-05-04", "payee": "Acme Plumbing", "amount": "100.00", "pending": false, "url": "https://money.example/app/spending?txn=t0"}), "[C10] only what is shown is passed on");
+    assert_eq!(o["payments"][0], json!({"id": "t0", "date": "2026-05-04", "payee": "Acme Plumbing", "amount": "100.00", "pending": false, "url": "https://money.example/app/spending?txn=t0", "receipts": []}), "[C10] only what is shown is passed on");
     let asked = x.bank.lock().unwrap().asked.clone();
     assert_eq!(asked.iter().map(|a| a.0.as_str()).collect::<Vec<_>>(), ["olives", "maxs"]);
     assert_eq!(asked[0].1, format!("/api/v1/linked-payments?ref=cypherlog%3Aproject%3A{deck}"));
@@ -193,6 +193,116 @@ async fn TestInvPaymentsUseTheViewersOwnKey() {
     // A reader sees them too, with their own key.
     x.connect(&x.reader, "ritas", paid(2, "5.00")).await;
     assert_eq!(ts.get(&at(&deck), b(&x.reader)).await.json["count"], 2);
+}
+
+async fn upload(ts: &TestServer, p: &Person, bytes: &[u8]) -> String {
+    let r = ts.send_bytes("POST", &format!("{P}/files"), b(p), Some(bytes), Some("application/octet-stream")).await;
+    assert!(r.code() == 201 || r.code() == 200);
+    r.json["sha256"].as_str().unwrap().to_string()
+}
+
+/// Receipts on payments (SCHEMA §4.2): the file is CypherLog's, and who sees it follows who FiatLife
+/// shows the payment to.
+#[tokio::test(flavor = "multi_thread")]
+async fn TestInvReceiptsFollowTheirPayment() {
+    let x = setup().await;
+    let ts = &x.ts;
+    let biz = x.make(&x.owner, "companies", "Acme", "household", json!({"service_type": "Plumber"})).await;
+    let deck = x.make(&x.owner, "projects", "Deck", "household", json!({"budget_amount": "1000", "currency": "USD"})).await;
+    let secret = x.make(&x.owner, "companies", "ZZ Clinic", "private", json!({"service_type": "Doctor"})).await;
+    let (biz_ref, deck_ref) = (format!("cypherlog:company:{biz}"), format!("cypherlog:project:{deck}"));
+    // Olive's bank shows three payments; Max's shows only the first, as t1 and t2 are on her own card.
+    x.connect(&x.owner, "olives", paid(3, "300.00")).await;
+    x.connect(&x.member, "maxs", paid(1, "100.00")).await;
+    x.connect(&x.reader, "ritas", paid(1, "100.00")).await;
+    let page = |r: &str| format!("{P}/payments?ref={r}");
+    let all = format!("{P}/payments/receipts");
+    let (shown, own) = (upload(ts, &x.owner, b"%PDF-1.4 for t0").await, upload(ts, &x.owner, b"%PDF-1.4 for t1").await);
+    let body = |r: &str, pay: &str, sha: &str| json!({"ref": r, "payment_id": pay, "sha256": sha, "name": "Pipe.pdf"});
+
+    let r = ts.post(&all, b(&x.owner), &body(&biz_ref, "t0", &shown)).await;
+    assert_eq!(r.code(), 201, "{}", r.json);
+    let first = id(&r.json);
+    let again = ts.post(&all, b(&x.owner), &body(&biz_ref, "t0", &shown)).await;
+    assert_eq!((again.code(), id(&again.json)), (200, first.clone()), "the same file twice is one receipt");
+    let second = id(&ts.post(&all, b(&x.owner), &body(&biz_ref, "t1", &own)).await.json);
+
+    // On the payment, wherever that payment is listed.
+    for at in [&biz_ref, &deck_ref] {
+        let v = ts.get(&page(at), b(&x.owner)).await.json;
+        assert_eq!(v["payments"][0]["receipts"], json!([{"id": first, "name": "Pipe.pdf", "mime": "application/pdf", "bytes": 15, "can_remove": true}]), "{at}");
+        assert_eq!((&v["payments"][1]["receipts"][0]["id"], &v["payments"][2]["receipts"], &v["other_receipts"]), (&json!(second), &json!([]), &json!([])));
+    }
+    // [C11] Max sees the receipt of the payment he sees, and no trace of the other.
+    let v = ts.get(&page(&biz_ref), b(&x.member)).await.json;
+    assert_eq!((&v["payments"][0]["receipts"][0]["id"], &v["payments"][0]["receipts"][0]["can_remove"]), (&json!(first), &json!(false)));
+    assert!(!v.to_string().contains(&second) && v["other_receipts"] == json!([]), "[C11] {v}");
+    let file = |i: &str, r: &str| format!("{all}/{i}?ref={r}");
+    for (who, i, want) in [(&x.owner, &first, 200), (&x.owner, &second, 200), (&x.member, &first, 200), (&x.reader, &first, 200), (&x.member, &second, 404), (&x.stranger, &first, 404)] {
+        assert_eq!(ts.get(&file(i, &biz_ref), b(who)).await.code(), want, "[C11]");
+    }
+    let (hidden, missing) = (ts.get(&file(&second, &biz_ref), b(&x.member)).await, ts.get(&file(&homebrew_server::util::new_id(), &biz_ref), b(&x.member)).await);
+    assert_eq!(hidden.body, missing.body, "[B1]");
+    assert_eq!(ts.get(&format!("{all}/{first}"), b(&x.member)).await.code(), 404, "[C11] without saying where it is seen");
+    let f = ts.get(&file(&first, &biz_ref), b(&x.owner)).await;
+    assert_eq!(&f.body[..], b"%PDF-1.4 for t0");
+
+    // [C11] Kept on a private business, it isn't shown to others on a project the payment is also for.
+    let quiet = upload(ts, &x.owner, b"%PDF-1.4 clinic").await;
+    let third = id(&ts.post(&all, b(&x.owner), &body(&format!("cypherlog:company:{secret}"), "t0", &quiet)).await.json);
+    assert!(!ts.get(&page(&deck_ref), b(&x.member)).await.json.to_string().contains(&third), "[C11]");
+    assert_eq!(ts.get(&file(&third, &deck_ref), b(&x.member)).await.code(), 404, "[C11]");
+    assert_eq!(ts.get(&page(&deck_ref), b(&x.owner)).await.json["payments"][0]["receipts"].as_array().unwrap().len(), 2);
+
+    // Adding: a payment FiatLife shows them there, a file they uploaded, and a role that writes.
+    let his = upload(ts, &x.member, b"%PDF-1.4 max").await;
+    assert_eq!(ts.post(&all, b(&x.member), &body(&biz_ref, "t1", &his)).await.code(), 404, "[C11] a payment he can't see");
+    assert_eq!(ts.post(&all, b(&x.member), &body(&biz_ref, "t0", &own)).await.code(), 400, "someone else's upload");
+    assert_eq!(ts.post(&all, b(&x.member), &body(&format!("cypherlog:company:{secret}"), "t0", &his)).await.code(), 404);
+    assert_eq!(ts.post(&all, b(&x.reader), &body(&biz_ref, "t0", &shown)).await.code(), 403);
+    assert_eq!(ts.post(&all, b(&x.owner), &json!({"ref": biz_ref, "payment_id": "t0", "sha256": shown, "name": "x".repeat(300)})).await.code(), 400);
+    let max = id(&ts.post(&all, b(&x.member), &body(&deck_ref, "t0", &his)).await.json);
+    for (kind, scopes) in [("mcp", vec!["read", "draft"]), ("api", vec!["read", "draft", "write"]), ("peer_app", vec!["read", "backlink", "peer"])] {
+        let key = ts.mint(&x.owner, kind, &scopes, &["*"], &["private", "household"]).1;
+        assert_eq!(ts.get(&file(&first, &biz_ref), Cred::Bearer(&key)).await.code(), 401, "[C11] {kind}");
+    }
+
+    // Removing: who added it, or an owner of the household who can see it.
+    assert_eq!(ts.delete(&file(&first, &biz_ref), b(&x.member)).await.code(), 403);
+    assert_eq!(ts.delete(&file(&second, &biz_ref), b(&x.member)).await.code(), 404, "[C11]");
+    assert_eq!(ts.delete(&file(&max, &deck_ref), b(&x.owner)).await.code(), 204);
+
+    // Unlinked in FiatLife, or FiatLife gone: who added it still has it, and nobody else does.
+    x.connect(&x.owner, "olives2", paid(0, "0.00")).await;
+    x.connect(&x.member, "maxs2", paid(0, "0.00")).await;
+    let v = ts.get(&page(&biz_ref), b(&x.owner)).await.json;
+    let mut left: Vec<String> = v["other_receipts"].as_array().unwrap().iter().map(id).collect();
+    left.sort();
+    let mut want = vec![first.clone(), second.clone()];
+    want.sort();
+    assert_eq!(left, want);
+    let v = ts.get(&page(&biz_ref), b(&x.member)).await.json;
+    assert_eq!(v["other_receipts"], json!([]), "[C11]");
+    assert_eq!(ts.get(&file(&first, &biz_ref), b(&x.member)).await.code(), 404, "[C11]");
+    assert_eq!(ts.post("/api/v1/me/peer-tokens", b(&x.owner), &json!({"app": "fiatlife", "token": "gone"})).await.code(), 201);
+    let v = ts.get(&page(&biz_ref), b(&x.owner)).await.json;
+    assert_eq!((&v["status"], v["other_receipts"].as_array().unwrap().len()), (&json!("refused"), 2));
+    assert_eq!(ts.get(&file(&first, &biz_ref), b(&x.owner)).await.code(), 200);
+    assert_eq!(ts.post(&all, b(&x.owner), &body(&biz_ref, "t0", &shown)).await.code(), 409, "FiatLife can't say whether the payment is there");
+
+    // The upload is kept while a receipt names it, and goes with the last one.
+    let files = || ts.count("SELECT count(*) FROM files");
+    ts.advance(2 * 86400);
+    ts.enqueue("cleanup", json!({}));
+    ts.run_jobs().await;
+    assert_eq!(files(), 3, "receipts keep their files, and Max's went with his receipt");
+    assert_eq!(ts.delete(&format!("{all}/{first}"), b(&x.owner)).await.code(), 204);
+    // Deleted for good, the business takes its receipts along.
+    let at = format!("{P}/companies/{biz}");
+    ts.delete(&at, b(&x.owner)).await;
+    assert_eq!(ts.count("SELECT count(*) FROM payment_receipts"), 2, "in the trash it keeps them");
+    ts.delete(&format!("{at}?hard=true"), b(&x.owner)).await;
+    assert_eq!(ts.count("SELECT count(*) FROM payment_receipts"), 1);
 }
 
 #[tokio::test(flavor = "multi_thread")]

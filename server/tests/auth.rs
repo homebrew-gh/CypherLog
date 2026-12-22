@@ -67,7 +67,9 @@ async fn TestInvRouteTableCoversEveryRoute() {
     }
     // Links with FiatLife (C10): names for its key only, payments for people only.
     assert_eq!(class("GET /api/v1/link-targets"), Some(Access::Token(homebrew_server::routes::Scope::Peer)), "[B7]");
-    assert_eq!(class("GET /api/v1/households/{slug}/payments"), Some(Access::Session), "[B7]");
+    for key in ["GET /api/v1/households/{slug}/payments", "POST /api/v1/households/{slug}/payments/receipts", "GET /api/v1/households/{slug}/payments/receipts/{id}", "DELETE /api/v1/households/{slug}/payments/receipts/{id}"] {
+        assert_eq!(class(key), Some(Access::Session), "[B7] {key}");
+    }
     // A request outside the table answers 404 or 405, never an unclassified handler.
     for (m, p) in [("GET", "/api/v1/nosuch"), ("POST", "/api/v1/households/home/nosuch"), ("DELETE", "/api/v1/households/home/pets"), ("PUT", "/api/v1/households/home/pets/x"), ("POST", "/api/v1/households/home/maintenance/due")] {
         let r = ts.send(m, p, b(&w.owner), None).await;

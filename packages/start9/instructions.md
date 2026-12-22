@@ -32,7 +32,7 @@ pick.
 
 ## With FiatLife
 
-With FiatLife on the same server, a business or project lists the payments linked to it there. Each person connects the two once: in both apps, open **Settings**, then **Connected apps**, make a key, and paste it into the other. If either app says it doesn't know where the other is, restart it.
+With FiatLife on the same server, a business or project lists the payments linked to it there. Each person connects the two once: in both apps, open **Settings**, then **Connected apps**, make a key, and paste it into the other. If either app says it doesn't know where the other is, restart it. Add a receipt to any payment listed. It is kept in CypherLog only, and seen only by you and by people FiatLife shows that payment to.
 
 ## Locked out
 

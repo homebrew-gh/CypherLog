@@ -1765,11 +1765,76 @@
     "/api/v1/households/{slug}/payments": {
       "get": {
         "operationId": "get_households_slug_payments",
-        "summary": "The payments FiatLife links to a business or project (?ref), asked with the viewer's own key and never kept",
+        "summary": "The payments FiatLife links to a business or project (?ref), asked with the viewer's own key and never kept, each with its receipts",
         "x-access": "session",
         "parameters": [
           {
             "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/households/{slug}/payments/receipts": {
+      "post": {
+        "operationId": "post_households_slug_payments_receipts",
+        "summary": "Keep an uploaded file as the receipt of a payment FiatLife shows the caller for a record",
+        "x-access": "session",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/households/{slug}/payments/receipts/{id}": {
+      "delete": {
+        "operationId": "delete_households_slug_payments_receipts_id",
+        "summary": "Remove a receipt: who added it, or a household owner who can see it",
+        "x-access": "session",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "get": {
+        "operationId": "get_households_slug_payments_receipts_id",
+        "summary": "A payment's receipt, for who added it or whoever FiatLife shows that payment for ?ref",
+        "x-access": "session",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
             "in": "path",
             "required": true,
             "schema": {

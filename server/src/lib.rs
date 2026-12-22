@@ -18,6 +18,7 @@ pub mod files;
 pub mod jobs;
 pub mod mcp;
 pub mod payments;
+pub mod receipts;
 pub mod routes;
 pub mod rules;
 pub mod schema;
@@ -33,12 +34,13 @@ pub fn app() -> App {
         routes::register(t);
         files::register(t);
         payments::register(t);
+        receipts::register(t);
     }));
     a.jobs = vec![("due_scan", jobs::due_scan_handler())];
     a.events = vec![jobs::MAINTENANCE_DUE, jobs::WARRANTY_EXPIRING];
     a.mcp_tools = mcp::tools();
     a.scheduler = vec![jobs::producer()];
-    a.file_refs = vec![("record_files", "sha256")];
+    a.file_refs = vec![("record_files", "sha256"), ("payment_receipts", "sha256")];
     a.checks = vec![Arc::new(check::due_dates)];
     a.card_url = Some(Arc::new(|_slug, rt, rec| page_of(rt.name, rec)));
     a

@@ -104,10 +104,17 @@ import run. No importer (PROPOSALS P1).
 - FiatLife's key lists the names of businesses and projects its person can see, and reaches no other route.
 - Payments are asked for with the signed-in person's own key, never another member's, and only for a record
   they can see. Agents' keys can't ask.
-- Nothing FiatLife answers is stored. With FiatLife missing, stopped or refusing, the page says so and the
+- Nothing FiatLife answers is stored, but the id of a payment someone keeps a receipt for (C11). With FiatLife missing, stopped or refusing, the page says so and the
   rest works.
 - Tests: `TestInvLinkTargetsShowOnlyWhatTheirPersonSees`, `TestInvPaymentsUseTheViewersOwnKey`,
   `payments_when_fiatlife_is_not_itself` (`server/tests/payments.rs`), `src/components/payments/PaymentsCard.test.tsx`.
+
+### C11. A receipt never shows someone a payment FiatLife wouldn't
+- A payment's receipt is seen by who added it, and by others only while FiatLife shows them that payment with
+  their own key and they can see the record it was added to.
+- It is stored in CypherLog only, with the payment's id and nothing else about it. Agents' keys can't reach it.
+- It is kept while its record is: unlinking the payment or losing FiatLife doesn't delete it.
+- Test: `TestInvReceiptsFollowTheirPayment` (`server/tests/payments.rs`).
 
 ## Which tests enforce which rule
 
@@ -140,6 +147,7 @@ All tests are in `server/tests/`. Run them with `cargo test` in `server/`; the t
 | C6 | `TestInvDueDatesMatchTheRule`, `TestInvCheckFindsNoDrift` (schedules.rs) | Pass; 600 random operations checked against a separate oracle |
 | C7 | `TestInvNotificationsCarryNoContent`, `TestInvDueNoticesSentOnce` (schedules.rs) | Pass |
 | C10 | `TestInvLinkTargetsShowOnlyWhatTheirPersonSees`, `TestInvPaymentsUseTheViewersOwnKey`, `payments_when_fiatlife_is_not_itself` (payments.rs), `PaymentsCard.test.tsx` (web) | Pass (22 Dec 2026) |
+| C11 | `TestInvReceiptsFollowTheirPayment` (payments.rs), `PaymentsCard.test.tsx` (web) | Pass (22 Dec 2026) |
 
 Also in M2: `TestListsPageCompletely` (paging.rs, lists page fully when sort values tie; found by
 the kill drill), `TestCheckOnEmptyDatabase` and `TestCheckOnGeneratedHousehold` (check.rs, 2,000+

@@ -774,16 +774,55 @@ caller can see.
 
 FiatLife keeps which payment was for which business or project (its SCHEMA §2.19). CypherLog gives it the
 names to choose from, and shows a person the payments FiatLife lets them see. Nothing FiatLife answers is
-stored, logged or searchable here, and agents don't get it.
+stored, logged or searchable here, except the id of a payment someone keeps a receipt for (§4.2), and
+agents don't get it.
 
 | Route | Needs | Answers |
 |---|---|---|
 | `GET /api/v1/link-targets?type=company\|project&q=` | `peer` | For FiatLife: live, unarchived businesses or projects the key's person can see, by name, at most 100: `{targets: [{ref, type, name, detail, visibility, url}]}`. `?refs=` (at most 100) answers the names behind refs instead, archived ones included, leaving out what the person can't see |
-| `GET /households/{slug}/payments?ref=` | session | `{status: "ok", payments: [{id, date, payee, amount, pending, url}], total, count, first_date, budget: {amount, currency} \| null, left}`, asked of FiatLife with the caller's own key. Else `{status}`: `not_connected`, `refused` or `unavailable`. `404` for a record the caller can't see |
+| `GET /households/{slug}/payments?ref=` | session | `{status: "ok", payments: [{id, date, payee, amount, pending, url, receipts}], total, count, first_date, budget: {amount, currency} \| null, left, other_receipts}`, asked of FiatLife with the caller's own key. Else `{status, other_receipts}`: `not_connected`, `refused` or `unavailable`. `404` for a record the caller can't see |
 
 `left` is the project's budget less `total`, or `null` when the budget isn't in US dollars, which FiatLife
 counts in. A budget with no currency is in the household's own, so the page hides `left` when that isn't
 dollars. Costs typed on a project or a work log are never added to payments.
+
+### 4.2 Receipts on payments
+
+A receipt is attached to a payment here, on a business's or project's page. The file is kept in CypherLog
+only; FiatLife is told nothing (Sam, 22 Dec 2026).
+
+```sql
+CREATE TABLE payment_receipts (
+  id            TEXT PRIMARY KEY,
+  household_id  TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+  payment_id    TEXT NOT NULL,          -- FiatLife's id; nothing else of the payment is kept
+  record_type   TEXT NOT NULL CHECK (record_type IN ('company', 'project')),
+  record_id     TEXT NOT NULL,          -- where it was added
+  sha256        TEXT NOT NULL REFERENCES files(sha256),
+  name          TEXT,
+  created_utc   TEXT NOT NULL,
+  created_by    TEXT NOT NULL
+);
+```
+
+It isn't a `record_files` row, because those are seen by everyone who sees the record, and a receipt for a
+payment on someone's private account would give that payment away.
+
+- **Who sees one:** the person who added it, always. Anyone else, only while FiatLife shows them that
+  payment with their own key, and only if they can see the record it was added to.
+- It shows on its payment wherever that payment is listed: on the project too, when added on the business.
+- **When the payment isn't listed** (unlinked, or FiatLife stopped or gone), the person who added it finds it
+  in `other_receipts` on the record it was added to.
+- Hard-deleting that record deletes its receipts. In the trash it keeps them.
+- Receipts aren't records: no change feed, search, MCP or drafts.
+
+| Route | Needs | Does |
+|---|---|---|
+| `POST /households/{slug}/payments/receipts` | session, not a reader | `{ref, payment_id, sha256, name?}`, after `POST /files` (§3.3). `201 {id}`, or `200` when it is already there. `404` unless FiatLife shows the caller that payment for `ref` now; `409` when FiatLife can't be asked |
+| `GET /households/{slug}/payments/receipts/{id}?ref=` | session | The file, with §3.3's headers. `ref` is the page it is opened from, needed by anyone but who added it. One identical `404` for missing and hidden |
+| `DELETE /households/{slug}/payments/receipts/{id}?ref=` | session | `204`. Who added it, or a household `owner` who can see it; `403` for others who can see it |
+
+A receipt is `{id, name, mime, bytes, can_remove}`.
 
 ## 5. MCP
 

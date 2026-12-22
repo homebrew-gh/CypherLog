@@ -525,6 +525,7 @@ impl RecordHooks for Hooks {
 
     fn after_hard_delete(&self, tx: &Transaction<'_>, st: &State, rec: &Record) -> ApiResult<()> {
         tx.execute("DELETE FROM record_files WHERE record_id = ?1", [&rec.id])?;
+        tx.execute("DELETE FROM payment_receipts WHERE record_id = ?1", [&rec.id])?;
         if self.t == "completion" {
             if let Some(mid) = rec.str("maintenance_id") {
                 // The completion's row is still there; recompute without it.

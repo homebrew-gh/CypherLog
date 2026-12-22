@@ -181,6 +181,7 @@ const EXCLUDED: &[(&str, &str)] = &[
     ("/api/v1/me/notifications/channels/{id}", "the caller's own channels"),
     ("/api/v1/me/notifications/channels/{id}/test", "the caller's own channels"),
     ("/api/v1/me/notifications/channels/{id}/verify", "the caller's own channels"),
+    ("/api/v1/households/{slug}/payments/receipts/{id}", "receipts on payments, TestInvReceiptsFollowTheirPayment (payments.rs)"),
     ("/api/v1/me/peer-tokens/{id}", "the caller's own peer tokens"),
     ("/api/v1/admin/credentials/{id}", "server credentials, admin only"),
 ];

@@ -5,12 +5,18 @@
 import { useServerRecords, useRecordWriter } from './server/useRecords';
 import type { ServerRecord } from '@/lib/api/records';
 import { createdAt, num, str, textOrNull } from '@/lib/api/convert';
+import { getPropertyWifiNetworks, normalizeWifiNetworks, parseWifiNetworks } from '@/lib/propertyWifi';
 import type { Property } from '@/lib/types';
+
+export { getPropertyWifiNetworks, parseWifiNetworks };
 
 type PropertyData = Omit<Property, 'id' | 'pubkey' | 'createdAt'>;
 
 export function toProperty(r: ServerRecord): Property {
   const ext = (r.extensions && typeof r.extensions === 'object' ? r.extensions : {}) as Record<string, unknown>;
+  const legacyWifiNetwork = str(r.wifi_network ?? ext.wifi_network);
+  const legacyWifiPassword = str(r.wifi_password ?? ext.wifi_password);
+  const wifiNetworks = parseWifiNetworks(r.wifi_networks ?? ext.wifi_networks, legacyWifiNetwork, legacyWifiPassword);
   return {
     id: r.id,
     name: String(r.name ?? ''),
@@ -29,8 +35,9 @@ export function toProperty(r: ServerRecord): Property {
     waterShutoff: str(r.water_shutoff ?? ext.water_shutoff),
     gasShutoff: str(r.gas_shutoff ?? ext.gas_shutoff),
     breakerPanel: str(r.breaker_panel ?? ext.breaker_panel),
-    wifiNetwork: str(r.wifi_network ?? ext.wifi_network),
-    wifiPassword: str(r.wifi_password ?? ext.wifi_password),
+    wifiNetwork: wifiNetworks?.[0]?.ssid ?? legacyWifiNetwork,
+    wifiPassword: wifiNetworks?.[0]?.password ?? (wifiNetworks ? undefined : legacyWifiPassword),
+    wifiNetworks,
     trashSchedule: str(r.trash_schedule ?? ext.trash_schedule),
     entryNotes: str(r.entry_notes ?? ext.entry_notes),
     emergencyContacts: str(r.emergency_contacts ?? ext.emergency_contacts),
@@ -41,6 +48,8 @@ export function toProperty(r: ServerRecord): Property {
 }
 
 function fields(d: PropertyData): Record<string, unknown> {
+  const normalizedWifi = normalizeWifiNetworks(d.wifiNetworks, d.wifiNetwork, d.wifiPassword);
+  const primaryWifi = normalizedWifi[0];
   return {
     name: d.name.trim(),
     address: textOrNull(d.address),
@@ -58,8 +67,9 @@ function fields(d: PropertyData): Record<string, unknown> {
     water_shutoff: textOrNull(d.waterShutoff),
     gas_shutoff: textOrNull(d.gasShutoff),
     breaker_panel: textOrNull(d.breakerPanel),
-    wifi_network: textOrNull(d.wifiNetwork),
-    wifi_password: textOrNull(d.wifiPassword),
+    wifi_networks: normalizedWifi.length > 0 ? normalizedWifi : null,
+    wifi_network: textOrNull(primaryWifi?.ssid),
+    wifi_password: textOrNull(primaryWifi?.password),
     trash_schedule: textOrNull(d.trashSchedule),
     entry_notes: textOrNull(d.entryNotes),
     emergency_contacts: textOrNull(d.emergencyContacts),

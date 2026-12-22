@@ -392,6 +392,14 @@ export interface WarrantyDocument {
   uploadedAt?: string;
 }
 
+export interface PropertyWifiNetwork {
+  id: string;
+  label?: string; // e.g. "Main", "Guest", "IoT"
+  ssid: string;
+  password?: string;
+  notes?: string;
+}
+
 /** Single property profile (e.g. primary home). For multi-property, see docs/MULTI_PROPERTY_PLAN.md */
 export interface Property {
   id: string; // d-tag; use "default" for single-property mode
@@ -414,6 +422,7 @@ export interface Property {
   breakerPanel?: string;
   wifiNetwork?: string;
   wifiPassword?: string;
+  wifiNetworks?: PropertyWifiNetwork[];
   trashSchedule?: string;
   entryNotes?: string;
   emergencyContacts?: string;

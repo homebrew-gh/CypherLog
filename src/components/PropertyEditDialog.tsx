@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, Plus, Trash2, Wifi } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -21,8 +21,9 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { useProperty, usePropertyActions } from '@/hooks/useProperty';
+import { getPropertyWifiNetworks, normalizeWifiNetworks } from '@/lib/propertyWifi';
 import { toast } from '@/hooks/useToast';
-import type { Property } from '@/lib/types';
+import type { Property, PropertyWifiNetwork } from '@/lib/types';
 
 const WATER_SOURCE_OPTIONS = [
   { value: 'municipal', label: 'Municipal' },
@@ -38,7 +39,9 @@ const SEWER_OPTIONS = [
 
 const DEFAULT_PROPERTY_ID = 'default';
 
-type PropertyForm = Omit<Property, 'id' | 'pubkey' | 'createdAt'>;
+type PropertyForm = Omit<Property, 'id' | 'pubkey' | 'createdAt' | 'wifiNetworks'> & {
+  wifiNetworks: PropertyWifiNetwork[];
+};
 
 function emptyForm(): PropertyForm {
   return {
@@ -60,6 +63,7 @@ function emptyForm(): PropertyForm {
     breakerPanel: '',
     wifiNetwork: '',
     wifiPassword: '',
+    wifiNetworks: [],
     trashSchedule: '',
     entryNotes: '',
     emergencyContacts: '',
@@ -88,6 +92,13 @@ function formFromProperty(property: Property | null): PropertyForm {
     breakerPanel: property.breakerPanel ?? '',
     wifiNetwork: property.wifiNetwork ?? '',
     wifiPassword: property.wifiPassword ?? '',
+    wifiNetworks: getPropertyWifiNetworks(property).map((net) => ({
+      id: net.id,
+      label: net.label ?? '',
+      ssid: net.ssid,
+      password: net.password ?? '',
+      notes: net.notes ?? '',
+    })),
     trashSchedule: property.trashSchedule ?? '',
     entryNotes: property.entryNotes ?? '',
     emergencyContacts: property.emergencyContacts ?? '',
@@ -110,16 +121,57 @@ export function PropertyEditDialog({
   const { createOrUpdateProperty } = usePropertyActions();
   const [tab, setTab] = useState<'details' | 'essentials'>(defaultTab);
   const [saving, setSaving] = useState(false);
-  const [showWifiPassword, setShowWifiPassword] = useState(false);
+  const [shownWifiIds, setShownWifiIds] = useState<Set<string>>(() => new Set());
   const [form, setForm] = useState<PropertyForm>(emptyForm);
 
   useEffect(() => {
     if (open) {
       setForm(formFromProperty(property));
       setTab(defaultTab);
-      setShowWifiPassword(false);
+      setShownWifiIds(new Set());
     }
   }, [open, property, defaultTab]);
+
+  const toggleWifiPassword = (id: string) => {
+    setShownWifiIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const addWifiNetwork = () => {
+    const id = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `wifi-${Date.now()}`;
+    setForm((p) => ({
+      ...p,
+      wifiNetworks: [
+        ...p.wifiNetworks,
+        { id, label: '', ssid: '', password: '', notes: '' },
+      ],
+    }));
+  };
+
+  const updateWifiNetwork = (id: string, patch: Partial<PropertyWifiNetwork>) => {
+    setForm((p) => ({
+      ...p,
+      wifiNetworks: p.wifiNetworks.map((net) => (net.id === id ? { ...net, ...patch } : net)),
+    }));
+  };
+
+  const removeWifiNetwork = (id: string) => {
+    setForm((p) => ({
+      ...p,
+      wifiNetworks: p.wifiNetworks.filter((net) => net.id !== id),
+    }));
+    setShownWifiIds((prev) => {
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+  };
 
   const handleSave = async () => {
     if (!form.name.trim()) {
@@ -131,6 +183,7 @@ export function PropertyEditDialog({
       });
       return;
     }
+    const cleanedWifi = normalizeWifiNetworks(form.wifiNetworks);
     setSaving(true);
     try {
       await createOrUpdateProperty(DEFAULT_PROPERTY_ID, {
@@ -151,8 +204,9 @@ export function PropertyEditDialog({
         waterShutoff: (form.waterShutoff ?? '').trim() || undefined,
         gasShutoff: (form.gasShutoff ?? '').trim() || undefined,
         breakerPanel: (form.breakerPanel ?? '').trim() || undefined,
-        wifiNetwork: (form.wifiNetwork ?? '').trim() || undefined,
-        wifiPassword: (form.wifiPassword ?? '').trim() || undefined,
+        wifiNetworks: cleanedWifi,
+        wifiNetwork: cleanedWifi[0]?.ssid,
+        wifiPassword: cleanedWifi[0]?.password,
         trashSchedule: (form.trashSchedule ?? '').trim() || undefined,
         entryNotes: (form.entryNotes ?? '').trim() || undefined,
         emergencyContacts: (form.emergencyContacts ?? '').trim() || undefined,
@@ -410,37 +464,119 @@ export function PropertyEditDialog({
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label htmlFor="prop-wifi-network">Wi-Fi network</Label>
-                <Input
-                  id="prop-wifi-network"
-                  value={form.wifiNetwork}
-                  onChange={(e) => setForm((p) => ({ ...p, wifiNetwork: e.target.value }))}
-                  placeholder="e.g. HomeWiFi"
-                />
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <Label className="flex items-center gap-1.5">
+                  <Wifi className="h-4 w-4 text-primary" />
+                  Wi-Fi networks
+                </Label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={addWifiNetwork}
+                  className="h-8 gap-1 text-xs"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add network
+                </Button>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="prop-wifi-password">Wi-Fi password</Label>
-                <div className="relative">
-                  <Input
-                    id="prop-wifi-password"
-                    type={showWifiPassword ? 'text' : 'password'}
-                    value={form.wifiPassword}
-                    onChange={(e) => setForm((p) => ({ ...p, wifiPassword: e.target.value }))}
-                    placeholder="Optional"
-                    className="pr-9"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowWifiPassword((v) => !v)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                    aria-label={showWifiPassword ? 'Hide Wi-Fi password' : 'Show Wi-Fi password'}
-                  >
-                    {showWifiPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
+
+              {form.wifiNetworks.length === 0 ? (
+                <p className="text-xs text-muted-foreground rounded-lg border border-dashed border-border/80 px-3 py-3">
+                  No Wi-Fi networks added yet. Add your primary, guest, or IoT networks.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {form.wifiNetworks.map((net, idx) => {
+                    const isShown = shownWifiIds.has(net.id);
+                    return (
+                      <div
+                        key={net.id}
+                        className="rounded-lg border border-border/70 p-3 space-y-2.5 bg-muted/20"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-medium text-muted-foreground">
+                            {idx === 0 ? 'Primary network' : `Network #${idx + 1}`}
+                          </span>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => removeWifiNetwork(net.id)}
+                            aria-label="Remove Wi-Fi network"
+                            className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div className="space-y-1.5">
+                            <Label htmlFor={`prop-wifi-label-${net.id}`} className="text-xs">
+                              Label
+                            </Label>
+                            <Input
+                              id={`prop-wifi-label-${net.id}`}
+                              value={net.label ?? ''}
+                              onChange={(e) => updateWifiNetwork(net.id, { label: e.target.value })}
+                              placeholder="e.g. Main, Guest, IoT"
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label htmlFor={`prop-wifi-ssid-${net.id}`} className="text-xs">
+                              Network name (SSID)
+                            </Label>
+                            <Input
+                              id={`prop-wifi-ssid-${net.id}`}
+                              value={net.ssid}
+                              onChange={(e) => updateWifiNetwork(net.id, { ssid: e.target.value })}
+                              placeholder="e.g. HomeWiFi"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div className="space-y-1.5">
+                            <Label htmlFor={`prop-wifi-password-${net.id}`} className="text-xs">
+                              Password
+                            </Label>
+                            <div className="relative">
+                              <Input
+                                id={`prop-wifi-password-${net.id}`}
+                                type={isShown ? 'text' : 'password'}
+                                value={net.password ?? ''}
+                                onChange={(e) => updateWifiNetwork(net.id, { password: e.target.value })}
+                                placeholder="Optional"
+                                className="pr-9"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => toggleWifiPassword(net.id)}
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                                aria-label={isShown ? 'Hide Wi-Fi password' : 'Show Wi-Fi password'}
+                              >
+                                {isShown ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                              </button>
+                            </div>
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label htmlFor={`prop-wifi-notes-${net.id}`} className="text-xs">
+                              Note (optional)
+                            </Label>
+                            <Input
+                              id={`prop-wifi-notes-${net.id}`}
+                              value={net.notes ?? ''}
+                              onChange={(e) => updateWifiNetwork(net.id, { notes: e.target.value })}
+                              placeholder="e.g. 5 GHz only, guest VLAN"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              </div>
+              )}
             </div>
 
             <div className="space-y-2">

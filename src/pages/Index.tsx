@@ -1,7 +1,28 @@
 import { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
-import { Bell, Bot, HelpCircle, ListChecks, Menu, Palette, RefreshCw, ShieldAlert, ShieldCheck, Users } from 'lucide-react';
+import {
+  Bell,
+  Bot,
+  CalendarPlus,
+  Car,
+  ChevronDown,
+  FolderKanban,
+  HelpCircle,
+  ListChecks,
+  Menu,
+  Package,
+  Palette,
+  PawPrint,
+  Plus,
+  RefreshCw,
+  Search,
+  Shield,
+  ShieldAlert,
+  ShieldCheck,
+  Users,
+  Wrench,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuLabel } from '@/components/ui/dropdown-menu';
 import { OfflineBanner } from '@/components/server/OfflineBanner';
@@ -12,6 +33,7 @@ import { isNativeApp } from '@/lib/api/server';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Logo } from '@/components/Logo';
 import { AppFooter } from '@/components/AppFooter';
+import { DesktopSidebar } from '@/components/layout/DesktopSidebar';
 import { SettingsDialog, type SettingsSection } from '@/components/settings/SettingsDialog';
 import { TabNavigation } from '@/components/TabNavigation';
 import { AddTabDialog } from '@/components/AddTabDialog';
@@ -22,10 +44,12 @@ import { MaintenanceDialog } from '@/components/MaintenanceDialog';
 import { ApplianceDialog } from '@/components/ApplianceDialog';
 import { VehicleDialog } from '@/components/VehicleDialog';
 import { LogHomeMaintenanceDialog } from '@/components/LogHomeMaintenanceDialog';
+import { LogMaintenanceDialog } from '@/components/LogMaintenanceDialog';
 import { CompanyDialog } from '@/components/CompanyDialog';
 import { WarrantyDialog } from '@/components/WarrantyDialog';
 import { PetDialog } from '@/components/PetDialog';
 import { ProjectDialog } from '@/components/ProjectDialog';
+import { cn } from '@/lib/utils';
 import type { MaintenanceSchedule } from '@/lib/types';
 import {
   HomeTab,
@@ -39,8 +63,11 @@ import {
 } from '@/components/tabs';
 import { useTabPreferences, AVAILABLE_TABS, type TabId } from '@/hooks/useTabPreferences';
 import { useDataSyncStatus } from '@/hooks/useDataSyncStatus';
+import { useIsDesktop } from '@/hooks/useIsDesktop';
 
 const VALID_TAB_IDS = new Set<string>(['home', ...AVAILABLE_TABS.map(t => t.id)]);
+
+type IndexQuickAddAction = QuickAddAction | 'log-vehicle-maintenance';
 
 const Index = () => {
   useSeoMeta({
@@ -50,9 +77,10 @@ const Index = () => {
 
   const [searchParams, setSearchParams] = useSearchParams();
   const session = useServerSession();
+  const isDesktop = useIsDesktop();
   // The app's data screens need a server session and a household (ServerGate handles the rest).
   const ready = session.status === 'signed-in' && !!session.household;
-  const { preferences, setActiveTab, isLoading: _isPreferencesLoading } = useTabPreferences();
+  const { preferences, setActiveTab, getTabDefinition, isLoading: _isPreferencesLoading } = useTabPreferences();
   const { isSynced: isDataSynced } = useDataSyncStatus();
 
   // Wire ?tab=<validTabId> query parameter to activate the requested tab and clear it
@@ -81,7 +109,7 @@ const Index = () => {
   
   // Global search state
   const [searchOpen, setSearchOpen] = useState(false);
-  const [quickAddAction, setQuickAddAction] = useState<QuickAddAction | null>(null);
+  const [quickAddAction, setQuickAddAction] = useState<IndexQuickAddAction | null>(null);
   const [viewingMaintenance, setViewingMaintenance] = useState<MaintenanceSchedule | undefined>();
   const [editingMaintenance, setEditingMaintenance] = useState<MaintenanceSchedule | undefined>();
   
@@ -129,6 +157,216 @@ const Index = () => {
         );
     }
   };
+
+  const sharedDialogs = (
+    <>
+      <SettingsDialog
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        initialSection={settingsSection}
+      />
+
+      <AddTabDialog
+        isOpen={addTabDialogOpen}
+        onClose={() => setAddTabDialogOpen(false)}
+      />
+
+      {/* Global Search */}
+      {ready && (
+        <GlobalSearchDialog
+          open={searchOpen}
+          onOpenChange={setSearchOpen}
+          onSelectMaintenance={setViewingMaintenance}
+          onQuickAdd={(action) => setQuickAddAction(action)}
+        />
+      )}
+
+      {/* Quick-add dialogs triggered from command palette or desktop top bar */}
+      {quickAddAction === 'appliance' && (
+        <ApplianceDialog isOpen onClose={() => setQuickAddAction(null)} />
+      )}
+      {quickAddAction === 'vehicle' && (
+        <VehicleDialog isOpen onClose={() => setQuickAddAction(null)} />
+      )}
+      {quickAddAction === 'maintenance' && (
+        <MaintenanceDialog isOpen onClose={() => setQuickAddAction(null)} mode="appliance" />
+      )}
+      {quickAddAction === 'log-home-maintenance' && (
+        <LogHomeMaintenanceDialog isOpen onClose={() => setQuickAddAction(null)} />
+      )}
+      {quickAddAction === 'log-vehicle-maintenance' && (
+        <LogMaintenanceDialog isOpen onClose={() => setQuickAddAction(null)} />
+      )}
+      {quickAddAction === 'company' && (
+        <CompanyDialog isOpen onClose={() => setQuickAddAction(null)} />
+      )}
+      {quickAddAction === 'warranty' && (
+        <WarrantyDialog isOpen onClose={() => setQuickAddAction(null)} />
+      )}
+      {quickAddAction === 'pet' && (
+        <PetDialog isOpen onClose={() => setQuickAddAction(null)} />
+      )}
+      {quickAddAction === 'project' && (
+        <ProjectDialog isOpen onClose={() => setQuickAddAction(null)} />
+      )}
+
+      {/* Detail dialogs opened from search */}
+      {viewingMaintenance && (
+        <MaintenanceDetailDialog
+          isOpen={!!viewingMaintenance}
+          onClose={() => setViewingMaintenance(undefined)}
+          maintenance={viewingMaintenance}
+          onEdit={() => {
+            const target = viewingMaintenance;
+            setViewingMaintenance(undefined);
+            setEditingMaintenance(target);
+          }}
+        />
+      )}
+
+      {editingMaintenance && (
+        <MaintenanceDialog
+          isOpen={!!editingMaintenance}
+          onClose={() => setEditingMaintenance(undefined)}
+          maintenance={editingMaintenance}
+          mode={editingMaintenance.vehicleId ? 'vehicle' : 'appliance'}
+        />
+      )}
+    </>
+  );
+
+  // Desktop Command Center shell (>= 1024px when signed in)
+  if (ready && isDesktop) {
+    const isHomeTab = preferences.activeTab === 'home';
+    const activeTabDef = isHomeTab ? null : getTabDefinition(preferences.activeTab);
+    const todayLabel = new Date().toLocaleDateString('en-US', {
+      weekday: 'long',
+      month: 'short',
+      day: 'numeric',
+    });
+    const headerTitle = isHomeTab ? 'Home Command Center' : (activeTabDef?.label ?? 'Home');
+    const headerSubtitle = isHomeTab
+      ? [session.household?.title, todayLabel].filter(Boolean).join(' · ')
+      : activeTabDef?.description;
+
+    return (
+      <div className="min-h-screen flex bg-theme-gradient tool-pattern-bg">
+        <DesktopSidebar
+          onAddTabClick={() => setAddTabDialogOpen(true)}
+          onOpenSettings={openSettings}
+        />
+
+        <div className="flex-1 flex flex-col min-w-0 min-h-screen">
+          {/* Slim sticky desktop top bar */}
+          <header className="sticky top-0 z-40 h-14 border-b border-border bg-card/85 backdrop-blur-md px-6 flex items-center justify-between gap-4 shrink-0">
+            <div className="min-w-0">
+              <h1 className="text-base font-bold text-foreground truncate leading-tight">
+                {headerTitle}
+              </h1>
+              {headerSubtitle && (
+                <p className="text-xs text-muted-foreground truncate">{headerSubtitle}</p>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setSearchOpen(true)}
+                className="relative h-9 w-64 xl:w-80 justify-start px-3 text-sm font-normal text-muted-foreground bg-background/60"
+                aria-label="Search"
+              >
+                <Search className="h-4 w-4 mr-2 shrink-0" />
+                <span className="truncate">Search home, logs, contacts...</span>
+                <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-5 select-none items-center gap-0.5 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
+                  <span>⌘</span>K
+                </kbd>
+              </Button>
+
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="sm" className="h-9 gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground">
+                    <Plus className="h-4 w-4" />
+                    <span>Quick Log</span>
+                    <ChevronDown className="h-3.5 w-3.5 opacity-80" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuLabel>Log Service</DropdownMenuLabel>
+                  <DropdownMenuItem onClick={() => setQuickAddAction('log-home-maintenance')}>
+                    <Wrench className="h-4 w-4 mr-2" />
+                    Log Home Maintenance
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setQuickAddAction('log-vehicle-maintenance')}>
+                    <Car className="h-4 w-4 mr-2" />
+                    Log Vehicle Maintenance
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel>Quick Add</DropdownMenuLabel>
+                  <DropdownMenuItem onClick={() => setQuickAddAction('maintenance')}>
+                    <CalendarPlus className="h-4 w-4 mr-2" />
+                    Schedule Maintenance
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setQuickAddAction('appliance')}>
+                    <Package className="h-4 w-4 mr-2" />
+                    Add Item / Appliance
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setQuickAddAction('vehicle')}>
+                    <Car className="h-4 w-4 mr-2" />
+                    Add Vehicle
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setQuickAddAction('warranty')}>
+                    <Shield className="h-4 w-4 mr-2" />
+                    Add Warranty
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setQuickAddAction('company')}>
+                    <Users className="h-4 w-4 mr-2" />
+                    Add Company / Service
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setQuickAddAction('pet')}>
+                    <PawPrint className="h-4 w-4 mr-2" />
+                    Add Pet
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setQuickAddAction('project')}>
+                    <FolderKanban className="h-4 w-4 mr-2" />
+                    Add Project
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+
+              <ThemeToggle />
+              <ServerAccountMenu />
+            </div>
+          </header>
+
+          {/* Banners */}
+          <div className={cn(isHomeTab ? 'px-6 empty:hidden' : 'px-6 pt-4 max-w-6xl mx-auto w-full empty:hidden')}>
+            <OfflineBanner />
+            {isBackgroundSyncing && (
+              <div className="flex items-center justify-center gap-2 py-2 px-4 my-2 bg-primary/10 rounded-lg text-sm text-primary animate-pulse">
+                <RefreshCw className="h-4 w-4 animate-spin" />
+                <span>Loading from your server...</span>
+              </div>
+            )}
+          </div>
+
+          {/* Main content */}
+          <main
+            className={cn(
+              'flex-1 flex flex-col min-h-0',
+              !isHomeTab && 'px-6 py-6 max-w-6xl mx-auto w-full',
+            )}
+          >
+            {renderTabContent()}
+          </main>
+
+          <AppFooter compact className="border-t border-border/60 bg-card/40" />
+        </div>
+
+        {sharedDialogs}
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-theme-gradient tool-pattern-bg">
@@ -253,76 +491,7 @@ const Index = () => {
 
       <AppFooter />
 
-      {/* Dialogs */}
-      <SettingsDialog
-        open={settingsOpen}
-        onOpenChange={setSettingsOpen}
-        initialSection={settingsSection}
-      />
-
-      <AddTabDialog
-        isOpen={addTabDialogOpen}
-        onClose={() => setAddTabDialogOpen(false)}
-      />
-
-      {/* Global Search */}
-      {ready && (
-        <GlobalSearchDialog
-          open={searchOpen}
-          onOpenChange={setSearchOpen}
-          onSelectMaintenance={setViewingMaintenance}
-          onQuickAdd={setQuickAddAction}
-        />
-      )}
-
-      {/* Quick-add dialogs triggered from command palette */}
-      {quickAddAction === 'appliance' && (
-        <ApplianceDialog isOpen onClose={() => setQuickAddAction(null)} />
-      )}
-      {quickAddAction === 'vehicle' && (
-        <VehicleDialog isOpen onClose={() => setQuickAddAction(null)} />
-      )}
-      {quickAddAction === 'maintenance' && (
-        <MaintenanceDialog isOpen onClose={() => setQuickAddAction(null)} mode="appliance" />
-      )}
-      {quickAddAction === 'log-home-maintenance' && (
-        <LogHomeMaintenanceDialog isOpen onClose={() => setQuickAddAction(null)} />
-      )}
-      {quickAddAction === 'company' && (
-        <CompanyDialog isOpen onClose={() => setQuickAddAction(null)} />
-      )}
-      {quickAddAction === 'warranty' && (
-        <WarrantyDialog isOpen onClose={() => setQuickAddAction(null)} />
-      )}
-      {quickAddAction === 'pet' && (
-        <PetDialog isOpen onClose={() => setQuickAddAction(null)} />
-      )}
-      {quickAddAction === 'project' && (
-        <ProjectDialog isOpen onClose={() => setQuickAddAction(null)} />
-      )}
-
-      {/* Detail dialogs opened from search */}
-      {viewingMaintenance && (
-        <MaintenanceDetailDialog
-          isOpen={!!viewingMaintenance}
-          onClose={() => setViewingMaintenance(undefined)}
-          maintenance={viewingMaintenance}
-          onEdit={() => {
-            const target = viewingMaintenance;
-            setViewingMaintenance(undefined);
-            setEditingMaintenance(target);
-          }}
-        />
-      )}
-
-      {editingMaintenance && (
-        <MaintenanceDialog
-          isOpen={!!editingMaintenance}
-          onClose={() => setEditingMaintenance(undefined)}
-          maintenance={editingMaintenance}
-          mode={editingMaintenance.vehicleId ? 'vehicle' : 'appliance'}
-        />
-      )}
+      {sharedDialogs}
     </div>
   );
 };

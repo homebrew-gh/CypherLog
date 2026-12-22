@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
-import { Home, ArrowLeft, Scale, FileText, Code, Users, GitBranch } from 'lucide-react';
+import { ArrowLeft, Scale, FileText, Code, Users, GitBranch } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { Logo } from '@/components/Logo';
+import { AppFooter } from '@/components/AppFooter';
 
 export function License() {
   useSeoMeta({
@@ -13,45 +14,45 @@ export function License() {
   });
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-sky-50 to-sky-100 dark:from-slate-900 dark:to-slate-800 tool-pattern-bg">
+    <div className="min-h-screen flex flex-col bg-theme-gradient tool-pattern-bg">
       {/* Header */}
-      <header className="sticky top-0 z-50 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-sky-200 dark:border-slate-700">
+      <header className="sticky top-0 z-50 bg-card/80 backdrop-blur-md border-b border-border">
         <div className="container mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Link to="/">
-              <Button variant="ghost" size="icon" className="rounded-full">
+              <Button variant="ghost" size="icon" className="rounded-full" aria-label="Back to Home">
                 <ArrowLeft className="h-5 w-5" />
               </Button>
             </Link>
-            <div className="flex items-center gap-2">
-              <Home className="h-6 w-6 text-sky-600 dark:text-sky-400" />
-              <span className="font-bold text-xl text-sky-700 dark:text-sky-300">Cypher Log</span>
-            </div>
+            <Link to="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
+              <Logo className="h-8 w-8" />
+              <span className="font-bold text-xl text-theme-heading">Cypher Log</span>
+            </Link>
           </div>
           <ThemeToggle />
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="container mx-auto px-4 py-8 max-w-3xl">
+      <main className="flex-1 container mx-auto px-4 py-8 max-w-3xl">
         {/* Page Title */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-sky-200 dark:bg-sky-800 mb-4">
-            <Scale className="h-8 w-8 text-sky-600 dark:text-sky-300" />
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/15 mb-4">
+            <Scale className="h-8 w-8 text-primary" />
           </div>
-          <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100 mb-2">
+          <h1 className="text-3xl font-bold text-foreground mb-2">
             MIT License
           </h1>
-          <p className="text-slate-600 dark:text-slate-400">
+          <p className="text-muted-foreground">
             Open Source Software License
           </p>
         </div>
 
         {/* Quick Summary */}
-        <Card className="bg-white dark:bg-slate-800 border-sky-200 dark:border-slate-700 mb-6">
+        <Card className="bg-card border-border mb-6">
           <CardContent className="pt-6">
-            <p className="text-slate-600 dark:text-slate-400 mb-4">
-              Cypher Log is open-source software released under the MIT License. This means you're free to use, modify, and distribute the software with minimal restrictions.
+            <p className="text-muted-foreground mb-4 text-sm leading-relaxed">
+              Cypher Log is open-source software released under the MIT License. This means you&apos;re free to use, modify, and distribute the software with minimal restrictions.
             </p>
             <div className="grid sm:grid-cols-2 gap-4 mt-6">
               <div className="flex items-start gap-3 p-3 rounded-lg bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800">
@@ -87,35 +88,35 @@ export function License() {
         </Card>
 
         {/* Full License Text */}
-        <Card className="bg-white dark:bg-slate-800 border-sky-200 dark:border-slate-700 mb-6">
+        <Card className="bg-card border-border mb-6">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <FileText className="h-5 w-5 text-sky-600" />
+            <CardTitle className="flex items-center gap-2 text-lg text-foreground">
+              <FileText className="h-5 w-5 text-primary shrink-0" />
               Full License Text
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="bg-slate-50 dark:bg-slate-900 rounded-lg p-6 font-mono text-sm text-slate-700 dark:text-slate-300 space-y-4 overflow-x-auto">
+            <div className="bg-muted/50 rounded-lg p-6 font-mono text-sm text-foreground space-y-4 overflow-x-auto">
               <p className="font-bold text-center text-base">MIT License</p>
-              
+
               <p>Copyright (c) 2026 homebrew-gh</p>
-              
+
               <p>
                 Permission is hereby granted, free of charge, to any person obtaining a copy
-                of this software and associated documentation files (the "Software"), to deal
+                of this software and associated documentation files (the &quot;Software&quot;), to deal
                 in the Software without restriction, including without limitation the rights
                 to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
                 copies of the Software, and to permit persons to whom the Software is
                 furnished to do so, subject to the following conditions:
               </p>
-              
+
               <p>
                 The above copyright notice and this permission notice shall be included in all
                 copies or substantial portions of the Software.
               </p>
-              
+
               <p className="uppercase text-xs leading-relaxed">
-                THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+                THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
                 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
                 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
                 AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
@@ -128,16 +129,16 @@ export function License() {
         </Card>
 
         {/* What This Means */}
-        <Card className="bg-white dark:bg-slate-800 border-sky-200 dark:border-slate-700 mb-6">
+        <Card className="bg-card border-border mb-6">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <Scale className="h-5 w-5 text-sky-600" />
+            <CardTitle className="flex items-center gap-2 text-lg text-foreground">
+              <Scale className="h-5 w-5 text-primary shrink-0" />
               What This Means for You
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4 text-sm text-slate-600 dark:text-slate-400">
+          <CardContent className="space-y-4 text-sm text-muted-foreground">
             <div className="space-y-3">
-              <p className="font-medium text-slate-800 dark:text-slate-200">You CAN:</p>
+              <p className="font-medium text-foreground">You CAN:</p>
               <ul className="list-disc list-inside space-y-2 ml-2">
                 <li>Use Cypher Log for personal or commercial purposes</li>
                 <li>Modify the source code to fit your needs</li>
@@ -146,17 +147,17 @@ export function License() {
                 <li>Sell products that include Cypher Log</li>
               </ul>
             </div>
-            
+
             <div className="space-y-3">
-              <p className="font-medium text-slate-800 dark:text-slate-200">You MUST:</p>
+              <p className="font-medium text-foreground">You MUST:</p>
               <ul className="list-disc list-inside space-y-2 ml-2">
                 <li>Include the original copyright notice in any copies</li>
                 <li>Include the license text when distributing</li>
               </ul>
             </div>
-            
+
             <div className="space-y-3">
-              <p className="font-medium text-slate-800 dark:text-slate-200">You CANNOT:</p>
+              <p className="font-medium text-foreground">You CANNOT:</p>
               <ul className="list-disc list-inside space-y-2 ml-2">
                 <li>Hold the authors liable for any issues</li>
                 <li>Expect any warranty or guarantee</li>
@@ -166,57 +167,33 @@ export function License() {
         </Card>
 
         {/* Source Code */}
-        <Card className="bg-white dark:bg-slate-800 border-sky-200 dark:border-slate-700">
+        <Card className="bg-card border-border">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <Code className="h-5 w-5 text-sky-600" />
+            <CardTitle className="flex items-center gap-2 text-lg text-foreground">
+              <Code className="h-5 w-5 text-primary shrink-0" />
               Source Code
             </CardTitle>
           </CardHeader>
-          <CardContent className="text-sm text-slate-600 dark:text-slate-400">
+          <CardContent className="text-sm text-muted-foreground">
             <p className="mb-4">
               Cypher Log is open source and the complete source code is available on GitHub:
             </p>
-            <a 
-              href="https://github.com/homebrew-gh/CypherLog.git" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 dark:bg-slate-700 text-white rounded-lg hover:bg-slate-800 dark:hover:bg-slate-600 transition-colors"
-            >
-              <GitBranch className="h-4 w-4" />
-              View on GitHub
-            </a>
+            <Button asChild>
+              <a
+                href="https://github.com/homebrew-gh/CypherLog"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="gap-2"
+              >
+                <GitBranch className="h-4 w-4" />
+                View on GitHub
+              </a>
+            </Button>
           </CardContent>
         </Card>
-
-        <Separator className="my-8" />
-
-        {/* Footer Links */}
-        <div className="text-center space-y-4">
-          <p className="text-sm text-slate-500 dark:text-slate-400 flex items-center justify-center gap-3">
-            <Link to="/faq" className="hover:text-sky-600 dark:hover:text-sky-400 transition-colors">
-              FAQ
-            </Link>
-            <span className="text-slate-300 dark:text-slate-600">•</span>
-            <Link to="/privacy" className="hover:text-sky-600 dark:hover:text-sky-400 transition-colors">
-              Privacy Policy
-            </Link>
-            <span className="text-slate-300 dark:text-slate-600">•</span>
-            <Link to="/terms" className="hover:text-sky-600 dark:hover:text-sky-400 transition-colors">
-              Terms of Use
-            </Link>
-            <span className="text-slate-300 dark:text-slate-600">•</span>
-            <Link to="/" className="hover:text-sky-600 dark:hover:text-sky-400 transition-colors">
-              Back to Cypher Log
-            </Link>
-          </p>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            <a href="https://shakespeare.diy" target="_blank" rel="noopener noreferrer" className="hover:text-sky-600 dark:hover:text-sky-400 transition-colors">
-              Vibed with Shakespeare
-            </a>
-          </p>
-        </div>
       </main>
+
+      <AppFooter />
     </div>
   );
 }

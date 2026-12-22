@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { cachedRecord, useRecordWriter, useServerRecords } from './server/useRecords';
 import { fromServerParts, getTodayFormatted, toServerParts } from './useMaintenance';
-import type { ServerRecord } from '@/lib/api/records';
+import type { FileInput, ServerRecord } from '@/lib/api/records';
 import { createdAt, fromServerDate, num, str, textOrNull, toServerDate, toServerMoney } from '@/lib/api/convert';
 import { filesForSave, roleUrl } from '@/lib/api/fileRefs';
 import { parseImetaRow } from '@/lib/maintenanceReceipt';
@@ -121,6 +121,10 @@ export interface UpdateCompletionPatch {
   notes?: string;
   cost?: string;
   recommendations?: MaintenanceRecommendation[];
+  /** Newly uploaded receipt imeta row (from useReceiptPicker.uploadSelectedReceipt). */
+  receiptImetaRow?: string[];
+  /** Explicit receipt URL override; pass `null` to remove the existing receipt. */
+  receiptUrl?: string | null;
 }
 
 export function useMaintenanceCompletions() {
@@ -180,7 +184,14 @@ export function useMaintenanceCompletionActions() {
     if ('recommendations' in patch) {
       fields.recommendations = serializeRecommendations(patch.recommendations);
     }
-    await w.update(id, fields, { expectedVersion: existing.version });
+    let files: FileInput[] | undefined;
+    if (patch.receiptImetaRow?.length) {
+      const receipt = parseImetaRow(patch.receiptImetaRow).url;
+      files = filesForSave(existing, { receipt: [receipt] });
+    } else if ('receiptUrl' in patch) {
+      files = filesForSave(existing, { receipt: patch.receiptUrl ? [patch.receiptUrl] : [] });
+    }
+    await w.update(id, fields, { expectedVersion: existing.version, files });
     return id;
   };
 

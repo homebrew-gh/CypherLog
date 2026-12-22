@@ -11,6 +11,8 @@ import {
   ClipboardList,
   Package,
   DollarSign,
+  Pencil,
+  ImagePlus,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -27,6 +29,7 @@ import {
 import { useMaintenance, useHomeFeatureMaintenance, formatDueDate, resolveMaintenanceDueStatus } from '@/hooks/useMaintenance';
 import { useMaintenanceCompletions } from '@/hooks/useMaintenanceCompletions';
 import { useCurrency } from '@/hooks/useCurrency';
+import { useCanUploadFiles } from '@/hooks/useUploadFile';
 import { MaintenanceDialog } from '@/components/MaintenanceDialog';
 import { MaintenanceDetailDialog } from '@/components/MaintenanceDetailDialog';
 import { LogHomeMaintenanceDialog } from '@/components/LogHomeMaintenanceDialog';
@@ -46,6 +49,7 @@ function HomeFeatureMaintenanceContent() {
   const allHomeFeatureMaintenance = useHomeFeatureMaintenance();
   const { data: allCompletions = [] } = useMaintenanceCompletions();
   const { formatForDisplay } = useCurrency();
+  const canUploadReceipt = useCanUploadFiles();
 
   // Filter maintenance for this specific home feature
   const maintenance = useMemo(() => {
@@ -56,7 +60,13 @@ function HomeFeatureMaintenanceContent() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingMaintenance, setEditingMaintenance] = useState<MaintenanceSchedule | undefined>();
   const [viewingMaintenance, setViewingMaintenance] = useState<MaintenanceSchedule | undefined>();
+  const [initialEditCompletionId, setInitialEditCompletionId] = useState<string | null>(null);
   const [logDialogOpen, setLogDialogOpen] = useState(false);
+
+  const handleOpenCompletion = (maint: MaintenanceSchedule, editCompletionId: string | null = null) => {
+    setInitialEditCompletionId(editCompletionId);
+    setViewingMaintenance(maint);
+  };
 
   // Active tab
   const [activeTab, setActiveTab] = useState<'scheduled' | 'log-only'>('scheduled');
@@ -193,9 +203,9 @@ function HomeFeatureMaintenanceContent() {
       <div>
 
         {/* Main Content */}
-        <div className="grid lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left Column - Maintenance Schedules */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className="lg:col-span-2 min-w-0 space-y-6">
             <OpenRecommendationsCard homeFeature={featureName} />
             <Card>
               <CardHeader className="pb-3">
@@ -250,7 +260,7 @@ function HomeFeatureMaintenanceContent() {
                           >
                             <button
                               type="button"
-                              onClick={() => setViewingMaintenance(m)}
+                              onClick={() => handleOpenCompletion(m)}
                               className="flex items-start justify-between gap-4 flex-1 min-w-0 text-left hover:opacity-80"
                             >
                               <div className="flex-1 min-w-0">
@@ -320,7 +330,7 @@ function HomeFeatureMaintenanceContent() {
                           return (
                             <button
                               key={m.id}
-                              onClick={() => setViewingMaintenance(m)}
+                              onClick={() => handleOpenCompletion(m)}
                               className="w-full p-4 rounded-lg border bg-blue-50 dark:bg-blue-950/30 border-blue-200 dark:border-blue-900 hover:bg-blue-100 dark:hover:bg-blue-950/50 text-left transition-colors"
                             >
                               <div className="flex items-start justify-between gap-4">
@@ -354,7 +364,7 @@ function HomeFeatureMaintenanceContent() {
           </div>
 
           {/* Right Column - Completion History */}
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-6">
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2">
@@ -383,12 +393,37 @@ function HomeFeatureMaintenanceContent() {
                             className="p-3 rounded-lg bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-900"
                           >
                             <div className="flex items-start justify-between gap-2 mb-1">
-                              <h4 className="font-medium text-sm text-green-800 dark:text-green-200 truncate">
-                                {maint?.description || 'Unknown Task'}
-                              </h4>
-                              <Badge variant="outline" className="shrink-0 text-xs border-green-300 text-green-700">
-                                {completion.completedDate}
-                              </Badge>
+                              {maint ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenCompletion(maint)}
+                                  className="font-medium text-sm text-green-800 dark:text-green-200 truncate text-left hover:underline cursor-pointer"
+                                >
+                                  {maint.description}
+                                </button>
+                              ) : (
+                                <h4 className="font-medium text-sm text-green-800 dark:text-green-200 truncate">
+                                  Unknown Task
+                                </h4>
+                              )}
+                              <div className="flex items-center gap-1 shrink-0">
+                                <Badge variant="outline" className="text-xs border-green-300 text-green-700">
+                                  {completion.completedDate}
+                                </Badge>
+                                {maint && (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-6 w-6 text-green-800 dark:text-green-200 hover:bg-green-200/60 dark:hover:bg-green-900/60"
+                                    onClick={() => handleOpenCompletion(maint, completion.id)}
+                                    aria-label={`Edit completion from ${completion.completedDate}`}
+                                    title="Edit completion or add receipt"
+                                  >
+                                    <Pencil className="h-3 w-3" />
+                                  </Button>
+                                )}
+                              </div>
                             </div>
                             <div className="flex flex-wrap gap-2 text-xs text-green-700 dark:text-green-300">
                               {completion.cost && (
@@ -428,7 +463,18 @@ function HomeFeatureMaintenanceContent() {
                                 })}
                               </div>
                             )}
-                            <MaintenanceReceiptThumb completion={completion} compact={false} />
+                            {completion.receiptUrl ? (
+                              <MaintenanceReceiptThumb completion={completion} compact={false} className="mt-1.5" />
+                            ) : maint && canUploadReceipt ? (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenCompletion(maint, completion.id)}
+                                className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline cursor-pointer"
+                              >
+                                <ImagePlus className="h-3.5 w-3.5 shrink-0" />
+                                Add receipt
+                              </button>
+                            ) : null}
                           </div>
                         );
                       })}
@@ -490,9 +536,13 @@ function HomeFeatureMaintenanceContent() {
       {viewingMaintenance && (
         <MaintenanceDetailDialog
           isOpen={!!viewingMaintenance}
-          onClose={() => setViewingMaintenance(undefined)}
+          onClose={() => {
+            setViewingMaintenance(undefined);
+            setInitialEditCompletionId(null);
+          }}
           maintenance={viewingMaintenance}
           onEdit={() => handleEditMaintenance(viewingMaintenance)}
+          initialEditCompletionId={initialEditCompletionId}
         />
       )}
 

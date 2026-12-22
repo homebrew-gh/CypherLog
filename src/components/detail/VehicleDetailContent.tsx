@@ -397,7 +397,7 @@ export function VehicleDetailContent({ id }: { id: string }) {
       {/* Maintenance Section */}
       <section>
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0">
+          <CardHeader className="flex flex-row items-center justify-between flex-wrap gap-2 sm:gap-4 space-y-0">
             <div>
               <CardTitle className="flex items-center gap-2">
                 <Wrench className="h-5 w-5 text-primary" />

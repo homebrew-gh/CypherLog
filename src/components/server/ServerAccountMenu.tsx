@@ -35,7 +35,7 @@ export function ServerAccountMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="relative gap-2 rounded-full pl-1 pr-3 h-9" aria-label="Account menu">
+        <Button variant="ghost" className="relative gap-1 sm:gap-2 rounded-full pl-1 pr-1.5 sm:pr-3 h-9 shrink-0" aria-label="Account menu">
           <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-primary/15 text-primary text-sm font-semibold">
             {initial}
             {hasDrafts && (

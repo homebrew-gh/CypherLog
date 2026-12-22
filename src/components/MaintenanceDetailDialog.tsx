@@ -74,9 +74,17 @@ interface MaintenanceDetailDialogProps {
   onClose: () => void;
   maintenance: MaintenanceSchedule;
   onEdit: () => void;
+  /** Optional completion ID to open directly in inline edit mode when the dialog opens. */
+  initialEditCompletionId?: string | null;
 }
 
-export function MaintenanceDetailDialog({ isOpen, onClose, maintenance, onEdit }: MaintenanceDetailDialogProps) {
+export function MaintenanceDetailDialog({
+  isOpen,
+  onClose,
+  maintenance,
+  onEdit,
+  initialEditCompletionId,
+}: MaintenanceDetailDialogProps) {
   const { deleteMaintenance, archiveMaintenance } = useMaintenanceActions();
   const { updateCompletion, updateRecommendationStatus } = useMaintenanceCompletionActions();
   const { completeMaintenance } = useQuickCompleteMaintenance();
@@ -86,11 +94,14 @@ export function MaintenanceDetailDialog({ isOpen, onClose, maintenance, onEdit }
   const completions = useCompletionsByMaintenance(maintenance.id);
   const receipt = useReceiptPicker();
   const { isAndroidApp, resetReceipt } = receipt;
+  const editReceipt = useReceiptPicker();
+  const { resetReceipt: resetEditReceipt } = editReceipt;
   const recDrafts = useRecommendationDrafts();
   const { reset: resetRecommendations } = recDrafts;
   const editRecDrafts = useRecommendationDrafts();
   const { reset: resetEditRecommendations } = editRecDrafts;
   const prevIsOpenRef = useRef(false);
+  const editCardRef = useRef<HTMLDivElement>(null);
 
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -119,6 +130,8 @@ export function MaintenanceDetailDialog({ isOpen, onClose, maintenance, onEdit }
   const [editingCompletionId, setEditingCompletionId] = useState<string | null>(null);
   const [editNotes, setEditNotes] = useState('');
   const [editCost, setEditCost] = useState('');
+  const [editRemoveReceipt, setEditRemoveReceipt] = useState(false);
+  const [editSaveStep, setEditSaveStep] = useState<'upload' | 'save' | null>(null);
   const [isSavingCompletionEdit, setIsSavingCompletionEdit] = useState(false);
   const [busyRecKeys, setBusyRecKeys] = useState<Set<string>>(() => new Set());
 
@@ -135,13 +148,40 @@ export function MaintenanceDetailDialog({ isOpen, onClose, maintenance, onEdit }
     setCompletionParts([]);
     setShowAddPart(false);
     setNewPart({ name: '', partNumber: '', cost: '' });
-    setEditingCompletionId(null);
-    setEditNotes('');
-    setEditCost('');
     resetReceipt();
+    resetEditReceipt();
+    setEditRemoveReceipt(false);
+    setEditSaveStep(null);
     resetRecommendations();
-    resetEditRecommendations();
-  }, [isOpen, resetReceipt, resetRecommendations, resetEditRecommendations]);
+    const target = initialEditCompletionId
+      ? completions.find((c) => c.id === initialEditCompletionId)
+      : undefined;
+    if (target) {
+      setEditingCompletionId(target.id);
+      setEditNotes(target.notes || '');
+      setEditCost(target.cost || '');
+      resetEditRecommendations(target.recommendations);
+    } else {
+      setEditingCompletionId(null);
+      setEditNotes('');
+      setEditCost('');
+      resetEditRecommendations();
+    }
+  }, [
+    isOpen,
+    initialEditCompletionId,
+    completions,
+    resetReceipt,
+    resetEditReceipt,
+    resetRecommendations,
+    resetEditRecommendations,
+  ]);
+
+  useEffect(() => {
+    if (editingCompletionId) {
+      editCardRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  }, [editingCompletionId]);
 
   const purchaseDate = isVehicleMaintenance ? (vehicle?.purchaseDate || '') : (appliance?.purchaseDate || '');
 
@@ -290,32 +330,60 @@ export function MaintenanceDetailDialog({ isOpen, onClose, maintenance, onEdit }
     }
   };
 
-  const handleStartEditCompletion = (completion: MaintenanceCompletion) => {
+  const handleStartEditCompletion = (
+    completion: MaintenanceCompletion,
+    options?: { triggerReceiptPicker?: boolean },
+  ) => {
     setEditingCompletionId(completion.id);
     setEditNotes(completion.notes || '');
     setEditCost(completion.cost || '');
+    setEditRemoveReceipt(false);
+    setEditSaveStep(null);
+    resetEditReceipt();
     resetEditRecommendations(completion.recommendations);
+    if (options?.triggerReceiptPicker) {
+      void editReceipt.handleChooseReceipt();
+    }
   };
 
   const handleCancelEditCompletion = () => {
     setEditingCompletionId(null);
     setEditNotes('');
     setEditCost('');
+    setEditRemoveReceipt(false);
+    setEditSaveStep(null);
+    resetEditReceipt();
     resetEditRecommendations();
   };
 
-  const handleSaveCompletionEdit = async (completionId: string) => {
+  const handleSaveCompletionEdit = async (completion: MaintenanceCompletion) => {
     setIsSavingCompletionEdit(true);
+    setEditSaveStep(editReceipt.receiptFile ? 'upload' : 'save');
     try {
+      let receiptImetaRow: string[] | undefined;
+      if (editReceipt.receiptFile) {
+        try {
+          receiptImetaRow = await editReceipt.uploadSelectedReceipt();
+          setEditSaveStep('save');
+        } catch {
+          return;
+        }
+      }
+      const removingReceipt = !receiptImetaRow && editRemoveReceipt && !!completion.receiptUrl;
       const finalRecommendations = editRecDrafts.getFinalItems();
-      await updateCompletion(completionId, {
+      await updateCompletion(completion.id, {
         notes: editNotes.trim() || undefined,
         cost: editCost.trim() || undefined,
         recommendations: finalRecommendations,
+        ...(receiptImetaRow ? { receiptImetaRow } : removingReceipt ? { receiptUrl: null } : {}),
       });
       toast({
         title: 'Completion updated',
-        description: 'Service notes and recommendations saved.',
+        description: receiptImetaRow
+          ? 'Receipt and completion details saved.'
+          : removingReceipt
+            ? 'Receipt removed and completion details saved.'
+            : 'Service notes and recommendations saved.',
       });
       handleCancelEditCompletion();
     } catch {
@@ -326,6 +394,7 @@ export function MaintenanceDetailDialog({ isOpen, onClose, maintenance, onEdit }
       });
     } finally {
       setIsSavingCompletionEdit(false);
+      setEditSaveStep(null);
     }
   };
 
@@ -381,7 +450,12 @@ export function MaintenanceDetailDialog({ isOpen, onClose, maintenance, onEdit }
     setCompletionParts(prev => prev.filter((_, i) => i !== index));
   };
 
-  const guardAndroidOutside = isAndroidApp && (showCompletionForm || receipt.isPickingReceipt);
+  const guardAndroidOutside =
+    isAndroidApp &&
+    (showCompletionForm ||
+      editingCompletionId !== null ||
+      receipt.isPickingReceipt ||
+      editReceipt.isPickingReceipt);
 
   return (
     <>
@@ -393,6 +467,16 @@ export function MaintenanceDetailDialog({ isOpen, onClose, maintenance, onEdit }
           className="sr-only"
           tabIndex={-1}
           onChange={receipt.handleReceiptChange}
+        />
+      )}
+      {!isAndroidApp && (
+        <input
+          ref={editReceipt.receiptInputRef}
+          type="file"
+          accept={RECEIPT_FILE_ACCEPT}
+          className="sr-only"
+          tabIndex={-1}
+          onChange={editReceipt.handleReceiptChange}
         />
       )}
 
@@ -689,6 +773,7 @@ export function MaintenanceDetailDialog({ isOpen, onClose, maintenance, onEdit }
                       return (
                         <div
                           key={completion.id}
+                          ref={isEditingThis ? editCardRef : undefined}
                           className="p-3 rounded-lg bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-900 text-sm"
                         >
                           <div className="flex items-start justify-between gap-2 mb-1">
@@ -705,7 +790,7 @@ export function MaintenanceDetailDialog({ isOpen, onClose, maintenance, onEdit }
                                   className="h-6 w-6 text-green-800 dark:text-green-200 hover:bg-green-200/60 dark:hover:bg-green-900/60"
                                   onClick={() => handleStartEditCompletion(completion)}
                                   aria-label={`Edit completion from ${completion.completedDate}`}
-                                  title="Edit notes & recommendations"
+                                  title="Edit notes, receipt & recommendations"
                                 >
                                   <Pencil className="h-3 w-3" />
                                 </Button>
@@ -775,6 +860,87 @@ export function MaintenanceDetailDialog({ isOpen, onClose, maintenance, onEdit }
                                   disabled={isSavingCompletionEdit}
                                 />
                               </div>
+                              <div className="space-y-1">
+                                <Label className="text-xs flex items-center gap-1.5">
+                                  <Receipt className="h-3.5 w-3.5" />
+                                  Receipt (optional)
+                                </Label>
+                                {!editReceipt.canUploadReceipt ? (
+                                  <p className="text-xs text-muted-foreground">
+                                    File uploads are only available to household owners and contributors.
+                                  </p>
+                                ) : editReceipt.receiptFile ? (
+                                  <div className="flex items-center gap-2 flex-wrap rounded-md border p-2 bg-background">
+                                    <span className="text-xs truncate flex-1 min-w-0">
+                                      {editReceipt.receiptFile.name}
+                                    </span>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-7 px-2 shrink-0"
+                                      disabled={isSavingCompletionEdit}
+                                      onClick={() => editReceipt.setReceiptFile(null)}
+                                    >
+                                      Remove
+                                    </Button>
+                                  </div>
+                                ) : completion.receiptUrl && !editRemoveReceipt ? (
+                                  <div className="flex items-center justify-between gap-2 flex-wrap rounded-md border p-2 bg-background">
+                                    <MaintenanceReceiptThumb completion={completion} compact />
+                                    <div className="flex items-center gap-1 shrink-0">
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-7 px-2 text-xs"
+                                        disabled={isSavingCompletionEdit || editReceipt.isPickingReceipt}
+                                        onClick={editReceipt.handleChooseReceipt}
+                                      >
+                                        Replace
+                                      </Button>
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-7 px-2 text-xs"
+                                        disabled={isSavingCompletionEdit}
+                                        onClick={() => setEditRemoveReceipt(true)}
+                                      >
+                                        Remove
+                                      </Button>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      className="w-full sm:w-auto"
+                                      onClick={editReceipt.handleChooseReceipt}
+                                      disabled={isSavingCompletionEdit || editReceipt.isPickingReceipt}
+                                    >
+                                      <ImagePlus className="h-4 w-4 mr-2" />
+                                      {editReceipt.isPickingReceipt
+                                        ? 'Opening picker...'
+                                        : 'Add receipt (image or PDF)'}
+                                    </Button>
+                                    {editRemoveReceipt && completion.receiptUrl && (
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-8 px-2 text-xs"
+                                        disabled={isSavingCompletionEdit}
+                                        onClick={() => setEditRemoveReceipt(false)}
+                                      >
+                                        Undo remove
+                                      </Button>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
                               <RecommendationDraftEditor
                                 draftState={editRecDrafts}
                                 isVehicle={isVehicleMaintenance}
@@ -788,9 +954,13 @@ export function MaintenanceDetailDialog({ isOpen, onClose, maintenance, onEdit }
                                   type="button"
                                   size="sm"
                                   disabled={isSavingCompletionEdit}
-                                  onClick={() => void handleSaveCompletionEdit(completion.id)}
+                                  onClick={() => void handleSaveCompletionEdit(completion)}
                                 >
-                                  {isSavingCompletionEdit ? 'Saving...' : 'Save Changes'}
+                                  {isSavingCompletionEdit
+                                    ? editSaveStep === 'upload'
+                                      ? 'Uploading receipt...'
+                                      : 'Saving...'
+                                    : 'Save Changes'}
                                 </Button>
                                 <Button
                                   type="button"
@@ -865,9 +1035,20 @@ export function MaintenanceDetailDialog({ isOpen, onClose, maintenance, onEdit }
                                   })}
                                 </div>
                               )}
+                              {completion.receiptUrl ? (
+                                <MaintenanceReceiptThumb completion={completion} compact={false} className="mt-2" />
+                              ) : editReceipt.canUploadReceipt ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleStartEditCompletion(completion, { triggerReceiptPicker: true })}
+                                  className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline cursor-pointer"
+                                >
+                                  <ImagePlus className="h-3.5 w-3.5 shrink-0" />
+                                  Add receipt
+                                </button>
+                              ) : null}
                             </>
                           )}
-                          <MaintenanceReceiptThumb completion={completion} compact={false} className="mt-2" />
                         </div>
                       );
                     })}

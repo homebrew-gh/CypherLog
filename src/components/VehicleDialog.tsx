@@ -455,7 +455,7 @@ export function VehicleDialog({ isOpen, onClose, vehicle }: VehicleDialogProps) 
             <>
               {/* Make/Model/Year row */}
               {(visibleFields.includes('make') || visibleFields.includes('model') || visibleFields.includes('year')) && (
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {visibleFields.includes('make') && (
                     <div className="space-y-2">
                       <Label htmlFor="make">Make</Label>

@@ -72,6 +72,7 @@ const SCOPE_LABELS: Record<TokenScope, string> = {
   draft: 'Propose drafts',
   write: 'Direct write (bypasses Drafts)',
   backlink: 'Cross-app backlinks',
+  peer: 'Connected app: list businesses and projects',
 };
 
 const EXPIRY_OPTIONS = [

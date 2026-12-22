@@ -1,6 +1,7 @@
 import { DollarSign, TrendingUp, TrendingDown, PieChart } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
+import { usePayments } from '@/hooks/server/useFiatLife';
 import { useBudgetSummary } from '@/hooks/useProjectMaterials';
 import { useCurrency } from '@/hooks/useCurrency';
 import { EXPENSE_CATEGORIES } from '@/lib/types';
@@ -39,6 +40,9 @@ export function BudgetTracker({ projectId, originalBudget }: BudgetTrackerProps)
     isOverBudget,
   } = useBudgetSummary(projectId, originalBudget);
   const { formatForDisplay } = useCurrency();
+  const paid = usePayments('project', projectId).data;
+  // Beside FiatLife's payments, say that these costs are separate: the two are never added up.
+  const beside = paid != null && paid.status !== 'not_connected';
 
   const hasBudget = budgetAmount > 0;
   const hasExpenses = totalPlanned > 0;
@@ -50,11 +54,12 @@ export function BudgetTracker({ projectId, originalBudget }: BudgetTrackerProps)
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-lg">
           <DollarSign className="h-5 w-5 text-primary" />
-          Budget Tracker
+          {beside ? 'Entered by hand' : 'Budget Tracker'}
         </CardTitle>
-        {hasBudget && (
+        {(hasBudget || beside) && (
           <CardDescription>
-            Tracking against {formatForDisplay(budgetAmount)} budget
+            {beside && 'Costs typed here, kept apart from payments. '}
+            {hasBudget && `Tracking against ${formatForDisplay(budgetAmount)} budget`}
           </CardDescription>
         )}
       </CardHeader>

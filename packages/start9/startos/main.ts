@@ -1,3 +1,4 @@
+import { fiatlifeUrl } from './fiatlife'
 import { storeJson } from './fileModels/store.json'
 import { i18n } from './i18n'
 import { sdk } from './sdk'
@@ -15,6 +16,8 @@ export const main = sdk.setupMain(async ({ effects }) => {
   const also = addresses.filter((a) => a !== publicUrl)
   console.info(`Link address: ${publicUrl}; also answering at: ${also.join(', ') || 'none'}`)
 
+  const fiatlife = await fiatlifeUrl(effects)
+
   const subcontainer = await sdk.SubContainer.of(
     effects,
     { imageId: 'main' },
@@ -29,6 +32,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
       env: {
         CYPHERLOG_PUBLIC_URL: publicUrl,
         CYPHERLOG_ALSO_URLS: also.join(','),
+        // The server refuses private addresses unless they are listed.
+        ...(fiatlife
+          ? { CYPHERLOG_PEER_FIATLIFE_URL: fiatlife, CYPHERLOG_OUTBOUND_ALLOW: new URL(fiatlife).hostname }
+          : {}),
       },
     },
     ready: {

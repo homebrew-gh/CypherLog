@@ -50,6 +50,7 @@ import {
   DetailNotFound,
   DetailPageShell,
 } from '@/components/detail/DetailPageShell';
+import { PaymentsCard } from '@/components/payments/PaymentsCard';
 import { MaintenanceSection, WarrantySection } from '@/components/detail/AssetRelatedSections';
 import { useCompanies, useCompanyById, useCompanyActions } from '@/hooks/useCompanies';
 import { useCompanyWorkLogsByCompanyId, useCompanyWorkLogActions } from '@/hooks/useCompanyWorkLogs';
@@ -346,6 +347,8 @@ export function CompanyDetailContent({ id }: { id: string }) {
           </CardContent>
         </Card>
       </section>
+
+      <PaymentsCard type="company" id={company.id} />
 
       {/* Work History */}
       <section>

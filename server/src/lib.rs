@@ -9,6 +9,7 @@
 
 use std::sync::Arc;
 
+use homebrew_server::records::Record;
 use homebrew_server::App;
 
 pub mod cards;
@@ -16,6 +17,7 @@ pub mod check;
 pub mod files;
 pub mod jobs;
 pub mod mcp;
+pub mod payments;
 pub mod routes;
 pub mod rules;
 pub mod schema;
@@ -30,6 +32,7 @@ pub fn app() -> App {
     a.routes = Some(Arc::new(|t| {
         routes::register(t);
         files::register(t);
+        payments::register(t);
     }));
     a.jobs = vec![("due_scan", jobs::due_scan_handler())];
     a.events = vec![jobs::MAINTENANCE_DUE, jobs::WARRANTY_EXPIRING];
@@ -37,21 +40,23 @@ pub fn app() -> App {
     a.scheduler = vec![jobs::producer()];
     a.file_refs = vec![("record_files", "sha256")];
     a.checks = vec![Arc::new(check::due_dates)];
-    // A child's card opens its parent's page (SCHEMA §4).
-    a.card_url = Some(Arc::new(|_slug, rt, rec| match &rt.parent {
-        Some(p) => format!("/{}/{}", parent_plural(p.rtype), rec.str(p.field).unwrap_or("")),
-        None => format!("/{}/{}", rt.plural, rec.id),
-    }));
+    a.card_url = Some(Arc::new(|_slug, rt, rec| page_of(rt.name, rec)));
     a
 }
 
-fn parent_plural(t: &str) -> &'static str {
+/// The page of the web app that shows a record (`src/AppRouter.tsx`). A child opens its parent's; what
+/// has no page of its own opens the page it is listed on.
+pub fn page_of(t: &str, rec: &Record) -> String {
+    let of = |field: &str| rec.str(field).unwrap_or("");
     match t {
-        "property" => "properties",
-        "company" => "companies",
-        "maintenance" => "maintenance",
-        "pet" => "pets",
-        "project" => "projects",
-        _ => "records",
+        "item" => format!("/asset/appliance/{}", rec.id),
+        "vehicle" | "company" | "warranty" => format!("/asset/{t}/{}", rec.id),
+        "pet" | "project" => format!("/{t}/{}", rec.id),
+        "work_log" => format!("/asset/company/{}", of("company_id")),
+        "vet_visit" => format!("/pet/{}", of("pet_id")),
+        "project_entry" | "task" | "material" | "research_note" => format!("/project/{}", of("project_id")),
+        "maintenance" if !of("item_id").is_empty() => format!("/appliance/{}/maintenance", of("item_id")),
+        "maintenance" if !of("vehicle_id").is_empty() => format!("/vehicle/{}/maintenance", of("vehicle_id")),
+        _ => "/".into(),
     }
 }

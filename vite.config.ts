@@ -36,6 +36,8 @@ export default defineConfig(() => ({
   test: {
     globals: true,
     environment: 'jsdom',
+    // The StartOS package has its own tests (`npm test` there).
+    include: ['src/**/*.test.{ts,tsx}'],
     setupFiles: './src/test/setup.ts',
     onConsoleLog(log) {
       return !log.includes("React Router Future Flag Warning");

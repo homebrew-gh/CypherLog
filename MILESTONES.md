@@ -14,7 +14,7 @@ step 3. Rule names (`B1`, `C3`) are in [`INVARIANTS.md`](INVARIANTS.md).
 | M2 | CypherLog server core | this repo, `server/` | Complete (confirmed by Sam, 20 Dec 2026) |
 | M3 | ~~Importer~~ | — | Withdrawn 19 Dec 2026 (no importer, P1) |
 | M4 | Web and Android apps on the server | this repo | Complete (confirmed by Sam, 20 Dec 2026) |
-| M5 | Cards and links across apps | this repo (+ peers) | Not started; deferred until FiatLife moves to its server (Sam, 20 Dec 2026) |
+| M5 | Cards and links across apps | this repo (+ peers) | First step built (payments from FiatLife); the rest not started |
 | M6 | Start9 package | `packages/start9/` | Complete (confirmed by Sam, 20 Dec 2026) |
 
 Every milestone's bar also includes: `npm run test` passes (for anything touching the app),
@@ -101,8 +101,10 @@ references don't shift.
 **Bar:**
 - CypherLog's cards (SCHEMA §4) are served for every type, and `POST /cards` batches them; hidden
   and missing are identical (B1).
-- A CypherLog project links a TimeStamp shared event and a FiatLife budget ref, and shows their
-  cards through `GET /peer-cards` with a `peer_app` token the person granted in each app; an app
+- First step (Sam, 22 Dec 2026): a business or project shows the payments linked to it in FiatLife
+  (SCHEMA §4.1). Built; the bar for it is a real payment linked on Sam's server.
+- A CypherLog project links a TimeStamp shared event, and shows its
+  card through `GET /peer-cards` with a `peer_app` token the person granted in each app; an app
   that is down shows a plain reference.
 - Backlink notices are sent to and accepted from peers as B §6 and TS §8 Interop describe.
 - The interop conformance test (`homebrew-transition/conformance/`) passes, if it exists by then;

@@ -517,10 +517,9 @@ CREATE TABLE projects (
 );
 ```
 
-Contractors are links `contractor` to companies. The FiatLife budget is a link `budget` to a
-`fiatlife:budget:<id>` ref, and the project's story a link `timeline` to a `timestamp:event:<id>`
-ref (PLAN, first thin slice). `budget_amount` stays as CypherLog's own planning figure until a
-FiatLife budget is linked; the card then shows FiatLife's figures (§4).
+Contractors are links `contractor` to companies. The project's story is a link `timeline` to a
+`timestamp:event:<id>` ref (PLAN, first thin slice). `budget_amount` is the project's budget, and
+CypherLog's own (Sam, 22 Dec 2026); what was paid against it comes from FiatLife (§4.1).
 
 ### 2.15 Project children
 
@@ -634,7 +633,7 @@ CREATE INDEX idx_record_links_to ON record_links (to_ref);
 
 Relations CypherLog uses: `serviced_by` (maintenance → company), `covers` (warranty → item,
 vehicle, feature), `provider` (warranty → company), `contractor` (project → company), `vet` (pet or vet visit → company),
-`budget` (project → FiatLife), `bill` (item, vehicle or feature → a FiatLife bill, [D1]), `timeline` (project →
+`bill` (item, vehicle or feature → a FiatLife bill, [D1]), `timeline` (project →
 TimeStamp), `related` (anything else, and the default). A relation is trimmed, at most 64
 characters, no control characters (TS §12.4).
 
@@ -765,11 +764,26 @@ caller can see.
 | warranty | name | `"until <end date>"`, `"lifetime"` or `"no end date"` · covered title | `end_date` | Ends, Extended until (when set) |
 | pet | name | `pet_type · breed` | `birth_date` | Last vet visit, Next follow-up |
 | vet_visit | `"<visit type> · <pet name>"` | reason | `visit_date` | Cost (when set) |
-| project | name | `status` · `"<done>/<all> tasks"` | `start_date` | Budget, Spent, Left (CypherLog's own figures; a linked FiatLife budget card is the app's to show, PLAN) |
+| project | name | `status` · `"<done>/<all> tasks"` | `start_date` | Budget, Spent, Left (costs typed here; payments from FiatLife are never added in, §4.1) |
 | project_entry | title, else entry date | first line of body | `entry_date` | `[]` |
 | task | description | `"done"` or `"due <date>"` or `"open"` · project name | `due_date` | `[]` |
 | material | name | category · amount · `"bought"` or `"planned"` | `purchased_date` | `[]` |
 | research_note | title | first line of body | `created_utc` date | `[]` |
+
+### 4.1 Links with FiatLife
+
+FiatLife keeps which payment was for which business or project (its SCHEMA §2.19). CypherLog gives it the
+names to choose from, and shows a person the payments FiatLife lets them see. Nothing FiatLife answers is
+stored, logged or searchable here, and agents don't get it.
+
+| Route | Needs | Answers |
+|---|---|---|
+| `GET /api/v1/link-targets?type=company\|project&q=` | `peer` | For FiatLife: live, unarchived businesses or projects the key's person can see, by name, at most 100: `{targets: [{ref, type, name, detail, visibility, url}]}`. `?refs=` (at most 100) answers the names behind refs instead, archived ones included, leaving out what the person can't see |
+| `GET /households/{slug}/payments?ref=` | session | `{status: "ok", payments: [{id, date, payee, amount, pending, url}], total, count, first_date, budget: {amount, currency} \| null, left}`, asked of FiatLife with the caller's own key. Else `{status}`: `not_connected`, `refused` or `unavailable`. `404` for a record the caller can't see |
+
+`left` is the project's budget less `total`, or `null` when the budget isn't in US dollars, which FiatLife
+counts in. A budget with no currency is in the household's own, so the page hides `left` when that isn't
+dollars. Costs typed on a project or a work log are never added to payments.
 
 ## 5. MCP
 

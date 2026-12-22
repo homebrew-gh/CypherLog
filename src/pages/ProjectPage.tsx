@@ -37,6 +37,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { BlossomImage } from '@/components/BlossomMedia';
 import { TaskList, MaterialsList, BudgetTracker, ResearchPlanningCard } from '@/components/project';
+import { PaymentsCard } from '@/components/payments/PaymentsCard';
 import {
   DetailLoadingSkeleton,
   DetailNotFound,
@@ -983,6 +984,8 @@ function ProjectContent() {
             </CardContent>
           </Card>
         )}
+
+        <PaymentsCard type="project" id={projectId!} />
 
         {/* Budget Tracker */}
         <BudgetTracker projectId={projectId!} originalBudget={project.budget} />

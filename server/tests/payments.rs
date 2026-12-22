@@ -1,0 +1,261 @@
+//! [C10] Links with FiatLife: its key reads names and nothing else, and a business's or project's
+//! payments are asked for with the viewer's own key, shown only to who can see the record, and
+//! never kept (SCHEMA §4.1).
+#![allow(non_snake_case)]
+
+mod common;
+use common::*;
+use std::sync::{Arc, Mutex};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+const P: &str = "/api/v1/households/home";
+
+/// FiatLife, as far as this server knows it: what each key is answered, and what was asked.
+#[derive(Default)]
+struct Bank {
+    answers: Vec<(String, String)>,
+    asked: Vec<(String, String)>,
+}
+
+async fn bank() -> (u16, Arc<Mutex<Bank>>) {
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = l.local_addr().unwrap().port();
+    let b: Arc<Mutex<Bank>> = Default::default();
+    let b2 = b.clone();
+    tokio::spawn(async move {
+        while let Ok((mut c, _)) = l.accept().await {
+            let mut buf = vec![0u8; 16384];
+            let n = c.read(&mut buf).await.unwrap_or(0);
+            let req = String::from_utf8_lossy(&buf[..n]).to_string();
+            let path = req.split_whitespace().nth(1).unwrap_or("").to_string();
+            let key = req.lines().find_map(|l| l.to_lowercase().starts_with("authorization: bearer ").then(|| l[22..].trim().to_string())).unwrap_or_default();
+            let answer = {
+                let mut b = b2.lock().unwrap();
+                b.asked.push((key.clone(), path));
+                b.answers.iter().find(|(k, _)| *k == key).map(|(_, a)| a.clone())
+            };
+            let (status, body) = answer.map_or(("401 Unauthorized", "{}".to_string()), |a| ("200 OK", a));
+            let _ = c.write_all(format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).as_bytes()).await;
+        }
+    });
+    (port, b)
+}
+
+struct X {
+    ts: TestServer,
+    owner: Person,
+    member: Person,
+    reader: Person,
+    stranger: Person,
+    bank: Arc<Mutex<Bank>>,
+}
+
+async fn setup() -> X {
+    let (port, bank) = bank().await;
+    let ts = TestServer::with_config(cypherlog::app(), |c| {
+        c.peers.insert("fiatlife".into(), format!("http://127.0.0.1:{port}"));
+        c.outbound_allow = vec!["127.0.0.1".into()];
+    });
+    let [owner, member, reader, stranger] = ["olive", "max", "rita", "sam"].map(|n| ts.person(n, false));
+    let home = ts.household("home", &owner);
+    ts.join(&home, &member, "contributor");
+    ts.join(&home, &reader, "reader");
+    ts.household("away", &stranger);
+    X { ts, owner, member, reader, stranger, bank }
+}
+
+impl X {
+    async fn connect(&self, p: &Person, key: &str, answer: Value) {
+        self.bank.lock().unwrap().answers.push((key.into(), answer.to_string()));
+        assert_eq!(self.ts.post("/api/v1/me/peer-tokens", b(p), &json!({"app": "fiatlife", "token": key})).await.code(), 201);
+    }
+    async fn make(&self, p: &Person, pl: &str, name: &str, vis: &str, more: Value) -> String {
+        let mut v = json!({"name": name, "visibility": vis});
+        v.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        id(&self.ts.create(b(p), "home", pl, v).await)
+    }
+    fn peer_key(&self, p: &Person, vis: &[&str]) -> String {
+        self.ts.mint(p, "peer_app", &["peer"], &["*"], vis).1
+    }
+    async fn targets(&self, key: &str, q: &str) -> Vec<Value> {
+        let r = self.ts.get(&format!("/api/v1/link-targets?{q}"), Cred::Bearer(key)).await;
+        assert_eq!(r.code(), 200, "{q}: {}", r.json);
+        r.json["targets"].as_array().unwrap().clone()
+    }
+}
+
+fn names(l: &[Value]) -> Vec<&str> {
+    l.iter().map(|t| t["name"].as_str().unwrap()).collect()
+}
+
+fn paid(n: usize, total: &str) -> Value {
+    let list: Vec<Value> = (0..n).map(|i| json!({"id": format!("t{i}"), "date": "2026-05-04", "payee": "Acme Plumbing", "amount": "100.00", "pending": false, "url": format!("https://money.example/app/spending?txn=t{i}"), "account_name": "ZZSECRET CHECKING"})).collect();
+    json!({"payments": list, "total": total, "count": n, "first_date": "2026-01-02"})
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn TestInvLinkTargetsShowOnlyWhatTheirPersonSees() {
+    let x = setup().await;
+    let plumber = x.make(&x.owner, "companies", "Acme Plumbing", "household", json!({"service_type": "Plumber"})).await;
+    let doctor = x.make(&x.owner, "companies", "ZZ Private Clinic", "private", json!({"service_type": "Doctor"})).await;
+    let old = x.make(&x.owner, "companies", "Acme Roofing", "household", json!({"service_type": "Roofer", "is_archived": true})).await;
+    let deck = x.make(&x.owner, "projects", "Deck", "household", json!({})).await;
+    x.ts.create(b(&x.stranger), "away", "companies", json!({"name": "ZZ Away Co", "service_type": "x"})).await;
+    let (mine, his) = (x.peer_key(&x.owner, &["private", "household"]), x.peer_key(&x.member, &["private", "household"]));
+
+    let l = x.targets(&mine, "type=company").await;
+    assert_eq!(names(&l), ["Acme Plumbing", "ZZ Private Clinic"], "archived ones aren't offered");
+    assert_eq!(l[0]["ref"], format!("cypherlog:company:{plumber}"));
+    assert_eq!((&l[0]["visibility"], &l[0]["detail"], &l[1]["visibility"]), (&json!("household"), &json!("Plumber"), &json!("private")));
+    assert!(l[0]["url"].as_str().unwrap().ends_with(&format!("/asset/company/{plumber}")), "{}", l[0]["url"]);
+    // Names and what a picker needs, nothing else of the record.
+    let mut keys: Vec<&str> = l[0].as_object().unwrap().keys().map(String::as_str).collect();
+    keys.sort();
+    assert_eq!(keys, ["detail", "name", "ref", "type", "url", "visibility"]);
+    assert_eq!(names(&x.targets(&mine, "type=company&q=PLUMB").await), ["Acme Plumbing"]);
+    assert_eq!(names(&x.targets(&mine, "type=company&q=%25").await), Vec::<&str>::new(), "a wildcard is a letter like any other");
+    let p = x.targets(&mine, "type=project").await;
+    assert_eq!(names(&p), ["Deck"]);
+    assert!(p[0]["url"].as_str().unwrap().ends_with(&format!("/project/{deck}")));
+
+    // [C10] Someone else's private business is not there, asked for by name or by ref.
+    assert_eq!(names(&x.targets(&his, "type=company").await), ["Acme Plumbing"], "[C10]");
+    let refs = [&plumber, &doctor, &old].map(|i| format!("cypherlog:company:{i}")).join(",");
+    assert_eq!(names(&x.targets(&his, &format!("refs={refs}")).await), ["Acme Plumbing", "Acme Roofing"], "[C10] a name it already links stays readable once archived");
+    assert_eq!(x.targets(&mine, &format!("refs={refs}")).await.len(), 3);
+    let narrow = x.peer_key(&x.owner, &["household"]);
+    assert_eq!(names(&x.targets(&narrow, "type=company").await), ["Acme Plumbing"]);
+
+    for q in ["", "type=pet", "type=", "refs=", "refs=nonsense", &format!("refs={}", vec!["cypherlog:company:x"; 101].join(","))] {
+        assert_eq!(x.ts.get(&format!("/api/v1/link-targets?{q}"), Cred::Bearer(&mine)).await.code(), 400, "{q}");
+    }
+    // Other kinds of record are never a target, whoever asks.
+    let pet = x.make(&x.owner, "pets", "Rex", "household", json!({"pet_type": "Dog"})).await;
+    assert_eq!(x.targets(&mine, &format!("refs=cypherlog:pet:{pet},fiatlife:bill:{pet}")).await.len(), 0);
+    // [C10] The key opens this and nothing else, and nobody without it gets in.
+    for path in ["companies", "projects", "search?q=acme", "changes", "history?ref=x"] {
+        assert_eq!(x.ts.get(&format!("{P}/{path}"), Cred::Bearer(&mine)).await.code(), 403, "[C10] {path}");
+    }
+    assert_eq!(x.ts.get(&format!("/api/v1/cards/cypherlog:company:{plumber}"), Cred::Bearer(&mine)).await.code(), 403);
+    assert_eq!(x.ts.get("/api/v1/link-targets?type=company", b(&x.owner)).await.code(), 403);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn TestInvPaymentsUseTheViewersOwnKey() {
+    let x = setup().await;
+    let ts = &x.ts;
+    let deck = x.make(&x.owner, "projects", "Deck", "household", json!({"budget_amount": "1000", "currency": "USD"})).await;
+    let secret = x.make(&x.owner, "projects", "ZZ Surprise", "private", json!({})).await;
+    let at = |i: &str| format!("{P}/payments?ref=cypherlog:project:{i}");
+
+    // Not connected: said so, and nothing is asked.
+    let r = ts.get(&at(&deck), b(&x.owner)).await;
+    assert_eq!((r.code(), &r.json["status"]), (200, &json!("not_connected")), "{}", r.json);
+    x.connect(&x.owner, "olives", paid(3, "300.10")).await;
+    assert_eq!(ts.get(&at(&deck), b(&x.member)).await.json["status"], "not_connected", "[C10] answered with another's key");
+    assert!(x.bank.lock().unwrap().asked.is_empty());
+    x.connect(&x.member, "maxs", paid(1, "100.00")).await;
+
+    let (o, m) = (ts.get(&at(&deck), b(&x.owner)).await.json, ts.get(&at(&deck), b(&x.member)).await.json);
+    assert_eq!((&o["status"], &o["count"], &o["total"], &o["left"], &o["first_date"]), (&json!("ok"), &json!(3), &json!("300.10"), &json!("699.90"), &json!("2026-01-02")));
+    assert_eq!((&m["count"], &m["total"], &m["left"]), (&json!(1), &json!("100.00"), &json!("900.00")), "[C10] each person's own total");
+    assert_eq!(o["payments"][0], json!({"id": "t0", "date": "2026-05-04", "payee": "Acme Plumbing", "amount": "100.00", "pending": false, "url": "https://money.example/app/spending?txn=t0"}), "[C10] only what is shown is passed on");
+    let asked = x.bank.lock().unwrap().asked.clone();
+    assert_eq!(asked.iter().map(|a| a.0.as_str()).collect::<Vec<_>>(), ["olives", "maxs"]);
+    assert_eq!(asked[0].1, format!("/api/v1/linked-payments?ref=cypherlog%3Aproject%3A{deck}"));
+
+    // [C10] A record someone can't see answers as a missing one does, before FiatLife is asked.
+    let missing = homebrew_server::util::new_id();
+    let (hidden, none) = (ts.get(&at(&secret), b(&x.member)).await, ts.get(&at(&missing), b(&x.member)).await);
+    assert_eq!((hidden.code(), &hidden.body), (404, &none.body), "[B1]");
+    assert_eq!(ts.get(&at(&deck), b(&x.stranger)).await.code(), 404);
+    assert_eq!(x.bank.lock().unwrap().asked.len(), 2, "[C10] asked about a record the viewer can't see");
+    for bad in ["", "?ref=nonsense", &format!("?ref=cypherlog:pet:{missing}"), &format!("?ref=fiatlife:bill:{missing}")] {
+        let c = ts.get(&format!("{P}/payments{bad}"), b(&x.owner)).await.code();
+        assert!(c == 400 || c == 404, "{bad}: {c}");
+    }
+    // [C10] People only: no agent, script or app gets payments through here.
+    for (kind, scopes) in [("mcp", vec!["read", "draft"]), ("api", vec!["read", "draft", "write"]), ("peer_app", vec!["read", "backlink", "peer"])] {
+        let key = ts.mint(&x.owner, kind, &scopes, &["*"], &["private", "household"]).1;
+        assert_eq!(ts.get(&at(&deck), Cred::Bearer(&key)).await.code(), 401, "[C10] {kind}");
+    }
+    // [C10] Nothing is kept: no table, search or export holds a payee.
+    let kept: i64 = ts.sql(|c| {
+        let tables: Vec<String> = c.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").unwrap().query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+        tables.iter().map(|t| {
+            let mut st = c.prepare(&format!("SELECT * FROM \"{t}\"")).unwrap();
+            let n = st.column_count();
+            let rows: Vec<String> = st.query_map([], |r| Ok((0..n).map(|i| format!("{:?}", r.get_ref(i).unwrap())).collect::<String>())).unwrap().filter_map(Result::ok).collect();
+            rows.iter().filter(|r| r.contains("Acme Plumbing") || r.contains("300.10")).count() as i64
+        }).sum()
+    });
+    assert_eq!(kept, 0, "[C10]");
+    // A reader sees them too, with their own key.
+    x.connect(&x.reader, "ritas", paid(2, "5.00")).await;
+    assert_eq!(ts.get(&at(&deck), b(&x.reader)).await.json["count"], 2);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn payments_when_fiatlife_is_not_itself() {
+    let x = setup().await;
+    let ts = &x.ts;
+    let biz = x.make(&x.owner, "companies", "Acme", "household", json!({"service_type": "x"})).await;
+    let euro = x.make(&x.owner, "projects", "Villa", "household", json!({"budget_amount": "1000", "currency": "EUR"})).await;
+    let plain = x.make(&x.owner, "projects", "Shed", "household", json!({"budget_amount": "50"})).await;
+    let at = |r: String| format!("{P}/payments?ref=cypherlog:{r}");
+    x.connect(&x.owner, "olives", paid(1, "100.00")).await;
+    let r = ts.get(&at(format!("company:{biz}")), b(&x.owner)).await.json;
+    assert_eq!((&r["total"], &r["budget"], &r["left"]), (&json!("100.00"), &Value::Null, &Value::Null));
+    // FiatLife counts dollars: against another currency nothing is left over or short.
+    let r = ts.get(&at(format!("project:{euro}")), b(&x.owner)).await.json;
+    assert_eq!((&r["budget"], &r["left"]), (&json!({"amount": "1000", "currency": "EUR"}), &Value::Null));
+    assert_eq!(ts.get(&at(format!("project:{plain}")), b(&x.owner)).await.json["left"], "-50.00", "no currency is the household's own");
+
+    // An address that isn't a web page's is never handed to the browser, and junk is no answer.
+    let mut odd = paid(1, "100.00");
+    odd["payments"][0]["url"] = json!("javascript:alert(1)");
+    for (key, answer, status) in [("odd", odd, "ok"), ("junk", json!({"payments": "x"}), "unavailable"), ("money", json!({"payments": [], "total": "lots", "count": 0}), "unavailable")] {
+        x.connect(&x.owner, key, answer).await;
+        let r = ts.get(&at(format!("company:{biz}")), b(&x.owner)).await.json;
+        assert_eq!(r["status"], status, "{key}: {r}");
+        assert!(!r.to_string().contains("javascript"));
+    }
+    // A key FiatLife no longer takes, and a FiatLife that isn't running.
+    assert_eq!(ts.post("/api/v1/me/peer-tokens", b(&x.owner), &json!({"app": "fiatlife", "token": "gone"})).await.code(), 201);
+    let r = ts.get(&at(format!("company:{biz}")), b(&x.owner)).await;
+    assert_eq!((r.code(), &r.json["status"], &r.json["payments"]), (200, &json!("refused"), &Value::Null));
+    let down = TestServer::with_config(cypherlog::app(), |c| {
+        c.peers.insert("fiatlife".into(), "http://127.0.0.1:9".into());
+        c.outbound_allow = vec!["127.0.0.1".into()];
+    });
+    let o = down.person("olive", false);
+    down.household("home", &o);
+    let biz = id(&down.create(b(&o), "home", "companies", json!({"name": "Acme", "service_type": "x"})).await);
+    down.post("/api/v1/me/peer-tokens", b(&o), &json!({"app": "fiatlife", "token": "k"})).await;
+    assert_eq!(down.get(&at(format!("company:{biz}")), b(&o)).await.json["status"], "unavailable");
+}
+
+/// Every card opens a page the web app has (`src/AppRouter.tsx`).
+#[tokio::test]
+async fn cards_open_pages_that_exist() {
+    let w = world();
+    let made = make_all(&w.ts, b(&w.owner), "home", "household", 1).await;
+    let router = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/AppRouter.tsx")).unwrap();
+    let pages: Vec<Vec<&str>> = router.lines().filter_map(|l| l.split("path=\"").nth(1)?.split('"').next()).filter(|p| *p != "*").map(|p| p.split('/').collect()).collect();
+    assert!(pages.len() > 10, "[B19]");
+    for (t, i) in &made {
+        let card = w.ts.get(&format!("/api/v1/cards/cypherlog:{t}:{i}"), b(&w.owner)).await.json;
+        let url = url::Url::parse(card["url"].as_str().unwrap()).unwrap();
+        let parts: Vec<&str> = url.path().split('/').collect();
+        let fits = pages.iter().any(|p| p.len() == parts.len() && p.iter().zip(&parts).all(|(a, b)| a.starts_with(':') || a == b));
+        assert!(fits, "{t}'s card opens {url}, which no page answers");
+    }
+    let path = |t: &str| format!("/{}", of(&made, t));
+    let url = |t: &str| {
+        let (ts, o, r) = (&w.ts, &w.owner, format!("/api/v1/cards/cypherlog:{t}:{}", of(&made, t)));
+        async move { ts.get(&r, b(o)).await.json["url"].as_str().unwrap().to_string() }
+    };
+    assert!(url("company").await.ends_with(&format!("/asset/company{}", path("company"))));
+    assert!(url("work_log").await.ends_with(&format!("/asset/company{}", path("company"))));
+    assert!(url("task").await.ends_with(&format!("/project{}", path("project"))));
+}

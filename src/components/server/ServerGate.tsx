@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Logo } from '@/components/Logo';
+import { AppFooter } from '@/components/AppFooter';
 import { LoginArea } from '@/components/auth/LoginArea';
 import { LoadingAnimation } from '@/components/LoadingAnimation';
 import { useServerSession } from '@/contexts/ServerSessionContext';
@@ -308,6 +309,15 @@ function Unreachable() {
  * `/reset-password#token=…`: the one-time link from "Reset an Account" (StartOS) or
  * `cypherlog reclaim`. Sets a new password; every session of the account was already ended.
  */
+function StandalonePage({ children }: { children: ReactNode }) {
+  return (
+    <div className="min-h-screen flex flex-col bg-theme-gradient tool-pattern-bg">
+      <main className="flex-1 container mx-auto px-4">{children}</main>
+      <AppFooter compact />
+    </div>
+  );
+}
+
 export function ResetPasswordPage() {
   const token = new URLSearchParams(window.location.hash.slice(1)).get('token') ?? '';
   const [password, setPassword] = useState('');
@@ -334,35 +344,41 @@ export function ResetPasswordPage() {
 
   if (!token) {
     return (
-      <Shell icon={<LockKeyhole className="h-5 w-5 text-primary" />} title="Reset link incomplete" description="Open the whole link you were given, including everything after the #.">
-        <Button className="w-full" onClick={() => window.location.assign('/')}>Go to sign-in</Button>
-      </Shell>
+      <StandalonePage>
+        <Shell icon={<LockKeyhole className="h-5 w-5 text-primary" />} title="Reset link incomplete" description="Open the whole link you were given, including everything after the #.">
+          <Button className="w-full" onClick={() => window.location.assign('/')}>Go to sign-in</Button>
+        </Shell>
+      </StandalonePage>
     );
   }
   if (done) {
     return (
-      <Shell icon={<LockKeyhole className="h-5 w-5 text-primary" />} title="Password set" description="Sign in with your username and the new password.">
-        <Button className="w-full" onClick={() => window.location.assign('/')}>Go to sign-in</Button>
-      </Shell>
+      <StandalonePage>
+        <Shell icon={<LockKeyhole className="h-5 w-5 text-primary" />} title="Password set" description="Sign in with your username and the new password.">
+          <Button className="w-full" onClick={() => window.location.assign('/')}>Go to sign-in</Button>
+        </Shell>
+      </StandalonePage>
     );
   }
   return (
-    <Shell icon={<LockKeyhole className="h-5 w-5 text-primary" />} title="Set a new password" description="This link works once. Your account was signed out everywhere when it was made.">
-      <form onSubmit={submit} className="space-y-3">
-        <div className="space-y-2">
-          <Label htmlFor="new-password">New password</Label>
-          <Input id="new-password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="new-password-again">Again</Label>
-          <Input id="new-password-again" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
-        </div>
-        <ErrorLine text={error} />
-        <Button type="submit" className="w-full" disabled={busy || !password}>
-          {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Set password
-        </Button>
-      </form>
-    </Shell>
+    <StandalonePage>
+      <Shell icon={<LockKeyhole className="h-5 w-5 text-primary" />} title="Set a new password" description="This link works once. Your account was signed out everywhere when it was made.">
+        <form onSubmit={submit} className="space-y-3">
+          <div className="space-y-2">
+            <Label htmlFor="new-password">New password</Label>
+            <Input id="new-password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="new-password-again">Again</Label>
+            <Input id="new-password-again" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
+          </div>
+          <ErrorLine text={error} />
+          <Button type="submit" className="w-full" disabled={busy || !password}>
+            {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Set password
+          </Button>
+        </form>
+      </Shell>
+    </StandalonePage>
   );
 }
 
@@ -383,22 +399,36 @@ export function AcceptInvitePage() {
 
   if (!token) {
     return (
-      <Shell icon={<UserPlus className="h-5 w-5 text-primary" />} title="Invitation link incomplete" description="Open the full invitation link you were given, including everything after the #.">
-        <Button className="w-full" onClick={() => navigate('/')}>Go to Cypher Log</Button>
-      </Shell>
+      <StandalonePage>
+        <Shell icon={<UserPlus className="h-5 w-5 text-primary" />} title="Invitation link incomplete" description="Open the full invitation link you were given, including everything after the #.">
+          <Button className="w-full" onClick={() => navigate('/')}>Go to Cypher Log</Button>
+        </Shell>
+      </StandalonePage>
     );
   }
 
   if (session.status === 'no-server') {
-    return <ServerAddress />;
+    return (
+      <StandalonePage>
+        <ServerAddress />
+      </StandalonePage>
+    );
   }
 
   if (session.status === 'loading') {
-    return <LoadingAnimation size="md" message="Checking invitation..." />;
+    return (
+      <StandalonePage>
+        <LoadingAnimation size="md" message="Checking invitation..." />
+      </StandalonePage>
+    );
   }
 
   if (session.status === 'unreachable') {
-    return <Unreachable />;
+    return (
+      <StandalonePage>
+        <Unreachable />
+      </StandalonePage>
+    );
   }
 
   if (session.status === 'signed-in') {
@@ -424,20 +454,22 @@ export function AcceptInvitePage() {
     };
 
     return (
-      <Shell
-        icon={<UserPlus className="h-5 w-5 text-primary" />}
-        title="Accept Household Invitation"
-        description={`Signed in as ${session.profile?.display_name || session.profile?.username}. Join this household to access its shared records.`}
-      >
-        <ErrorLine text={error} />
-        <Button className="w-full" onClick={() => void handleJoin()} disabled={busy}>
-          {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-          Accept &amp; Join Household
-        </Button>
-        <Button variant="ghost" className="w-full" onClick={() => navigate('/')} disabled={busy}>
-          Cancel
-        </Button>
-      </Shell>
+      <StandalonePage>
+        <Shell
+          icon={<UserPlus className="h-5 w-5 text-primary" />}
+          title="Accept Household Invitation"
+          description={`Signed in as ${session.profile?.display_name || session.profile?.username}. Join this household to access its shared records.`}
+        >
+          <ErrorLine text={error} />
+          <Button className="w-full" onClick={() => void handleJoin()} disabled={busy}>
+            {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+            Accept &amp; Join Household
+          </Button>
+          <Button variant="ghost" className="w-full" onClick={() => navigate('/')} disabled={busy}>
+            Cancel
+          </Button>
+        </Shell>
+      </StandalonePage>
     );
   }
 
@@ -472,62 +504,64 @@ export function AcceptInvitePage() {
   };
 
   return (
-    <Shell
-      icon={<UserPlus className="h-5 w-5 text-primary" />}
-      title="Accept Invitation"
-      description="Create your account to join the household."
-    >
-      <form onSubmit={(e) => void handleSignup(e)} className="space-y-3">
-        <div className="space-y-2">
-          <Label htmlFor="invite-username">Username</Label>
-          <Input
-            id="invite-username"
-            autoCapitalize="none"
-            autoComplete="username"
-            placeholder="lowercase letters, digits, - or _"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            disabled={busy}
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="invite-display-name">Display name</Label>
-          <Input
-            id="invite-display-name"
-            value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
-            disabled={busy}
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="invite-password">Password</Label>
-          <Input
-            id="invite-password"
-            type="password"
-            autoComplete="new-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            disabled={busy}
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="invite-password-again">Confirm password</Label>
-          <Input
-            id="invite-password-again"
-            type="password"
-            autoComplete="new-password"
-            value={again}
-            onChange={(e) => setAgain(e.target.value)}
-            disabled={busy}
-          />
-        </div>
-        <ErrorLine text={error} />
-        <Button type="submit" className="w-full" disabled={busy || !username || !password}>
-          {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-          Create Account &amp; Join
-        </Button>
-      </form>
-    </Shell>
+    <StandalonePage>
+      <Shell
+        icon={<UserPlus className="h-5 w-5 text-primary" />}
+        title="Accept Invitation"
+        description="Create your account to join the household."
+      >
+        <form onSubmit={(e) => void handleSignup(e)} className="space-y-3">
+          <div className="space-y-2">
+            <Label htmlFor="invite-username">Username</Label>
+            <Input
+              id="invite-username"
+              autoCapitalize="none"
+              autoComplete="username"
+              placeholder="lowercase letters, digits, - or _"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              disabled={busy}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="invite-display-name">Display name</Label>
+            <Input
+              id="invite-display-name"
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              disabled={busy}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="invite-password">Password</Label>
+            <Input
+              id="invite-password"
+              type="password"
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              disabled={busy}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="invite-password-again">Confirm password</Label>
+            <Input
+              id="invite-password-again"
+              type="password"
+              autoComplete="new-password"
+              value={again}
+              onChange={(e) => setAgain(e.target.value)}
+              disabled={busy}
+            />
+          </div>
+          <ErrorLine text={error} />
+          <Button type="submit" className="w-full" disabled={busy || !username || !password}>
+            {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+            Create Account &amp; Join
+          </Button>
+        </form>
+      </Shell>
+    </StandalonePage>
   );
 }
 

@@ -207,9 +207,7 @@ function parseBtcPriceUsd(data: unknown): number {
 
 async function fetchBtcPriceUsdFromCoinGecko(): Promise<number> {
   const url = 'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd';
-  const res = await fetch(
-    `https://proxy.shakespeare.diy/?url=${encodeURIComponent(url)}`
-  );
+  const res = await fetch(url);
   if (!res.ok) return 0;
   const data = await res.json();
   return parseBtcPriceUsd(data);
@@ -218,9 +216,7 @@ async function fetchBtcPriceUsdFromCoinGecko(): Promise<number> {
 async function fetchBtcPriceUsdFromCoinbase(): Promise<number> {
   // Coinbase public API: https://api.coinbase.com/v2/prices/BTC-USD/spot
   const url = 'https://api.coinbase.com/v2/prices/BTC-USD/spot';
-  const res = await fetch(
-    `https://proxy.shakespeare.diy/?url=${encodeURIComponent(url)}`
-  );
+  const res = await fetch(url);
   if (!res.ok) return 0;
   const data = await res.json();
   const amount = (data as { data?: { amount?: string } })?.data?.amount;
@@ -233,10 +229,9 @@ async function fetchBtcPriceUsdFromCoinbase(): Promise<number> {
 // Fetch current exchange rates from a free API
 export async function fetchExchangeRates(baseCurrency: string = 'USD'): Promise<ExchangeRates> {
   try {
-    // Use exchangerate-api (free tier) for fiat rates
-    // We'll use a CORS proxy since we're in the browser
+    // Use exchangerate-api (free tier, CORS-enabled) for fiat rates
     const fiatResponse = await fetch(
-      `https://proxy.shakespeare.diy/?url=${encodeURIComponent(`https://api.exchangerate-api.com/v4/latest/${baseCurrency}`)}`
+      `https://api.exchangerate-api.com/v4/latest/${encodeURIComponent(baseCurrency)}`
     );
     
     if (!fiatResponse.ok) {

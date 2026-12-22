@@ -1,0 +1,46 @@
+import { Fragment } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { APP_VERSION } from '@/lib/appVersion';
+import { cn } from '@/lib/utils';
+
+interface AppFooterProps {
+  compact?: boolean;
+  className?: string;
+}
+
+const FOOTER_LINKS = [
+  { to: '/faq', label: 'FAQ' },
+  { to: '/privacy', label: 'Privacy Policy' },
+  { to: '/terms', label: 'Terms of Use' },
+  { to: '/license', label: 'MIT License' },
+] as const;
+
+export function AppFooter({ compact = false, className }: AppFooterProps) {
+  const { pathname } = useLocation();
+  const links = [
+    ...FOOTER_LINKS.filter((link) => link.to !== pathname),
+    ...(pathname !== '/' ? [{ to: '/', label: 'Back to Cypher Log' }] : []),
+  ];
+
+  return (
+    <footer
+      className={cn(
+        'text-center text-sm text-muted-foreground space-y-2 print:hidden',
+        compact ? 'py-5' : 'py-8',
+        className,
+      )}
+    >
+      <p className="flex items-center justify-center gap-3 flex-wrap">
+        {links.map((link, index) => (
+          <Fragment key={link.to}>
+            {index > 0 && <span className="text-border">•</span>}
+            <Link to={link.to} className="hover:text-primary transition-colors">
+              {link.label}
+            </Link>
+          </Fragment>
+        ))}
+      </p>
+      <p className="text-xs text-muted-foreground/80">Cypher Log v{APP_VERSION}</p>
+    </footer>
+  );
+}

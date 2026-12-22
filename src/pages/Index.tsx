@@ -11,6 +11,7 @@ import { useServerSession } from '@/contexts/ServerSessionContext';
 import { isNativeApp } from '@/lib/api/server';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Logo } from '@/components/Logo';
+import { AppFooter } from '@/components/AppFooter';
 import { SettingsDialog, type SettingsSection } from '@/components/settings/SettingsDialog';
 import { TabNavigation } from '@/components/TabNavigation';
 import { AddTabDialog } from '@/components/AddTabDialog';
@@ -130,7 +131,7 @@ const Index = () => {
   };
 
   return (
-    <div className="min-h-screen bg-theme-gradient tool-pattern-bg">
+    <div className="min-h-screen flex flex-col bg-theme-gradient tool-pattern-bg">
       {/* Header + Tab Navigation - Combined sticky container */}
       <div className="sticky top-0 z-50 bg-card/80 backdrop-blur-md border-b border-border">
         <header>
@@ -193,7 +194,7 @@ const Index = () => {
                     <DropdownMenuItem asChild>
                       <Link to="/faq">
                         <HelpCircle className="h-4 w-4 mr-2" />
-                        FAQ &amp; Data Info
+                        FAQ
                       </Link>
                     </DropdownMenuItem>
                   </DropdownMenuContent>
@@ -208,7 +209,7 @@ const Index = () => {
               </button>
             </div>
 
-            {/* Right - Search, Theme Toggle (logged-in only), House Key Tip & Login */}
+            {/* Right - Search, Theme Toggle & Account Menu */}
             <div className="flex items-center gap-2">
               {ready && (
                 <SearchButton onClick={() => setSearchOpen(true)} />
@@ -226,7 +227,7 @@ const Index = () => {
       </div>
 
       {/* Main Content */}
-      <main className="container mx-auto px-4 py-8">
+      <main className="flex-1 container mx-auto px-4 py-8">
         {!ready ? (
           // No server, not signed in, or no household yet
           <ServerGate>{null}</ServerGate>
@@ -246,30 +247,11 @@ const Index = () => {
             
             {/* Tab Content */}
             {renderTabContent()}
-
-            {/* Footer */}
-            <footer className="text-center py-8 text-sm text-muted-foreground space-y-2">
-              <p className="flex items-center justify-center gap-3 flex-wrap">
-                <Link to="/faq" className="hover:text-primary transition-colors">
-                  FAQ
-                </Link>
-                <span className="text-border">•</span>
-                <Link to="/privacy" className="hover:text-primary transition-colors">
-                  Privacy Policy
-                </Link>
-                <span className="text-border">•</span>
-                <Link to="/terms" className="hover:text-primary transition-colors">
-                  Terms of Use
-                </Link>
-                <span className="text-border">•</span>
-                <Link to="/license" className="hover:text-primary transition-colors">
-                  MIT License
-                </Link>
-              </p>
-            </footer>
           </div>
         )}
       </main>
+
+      <AppFooter />
 
       {/* Dialogs */}
       <SettingsDialog

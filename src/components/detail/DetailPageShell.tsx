@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { OfflineBanner } from '@/components/server/OfflineBanner';
 import { ServerGate } from '@/components/server/ServerGate';
+import { AppFooter } from '@/components/AppFooter';
 import { useServerSession } from '@/contexts/ServerSessionContext';
 import { useSafeBack } from '@/hooks/useSafeBack';
 import { cn } from '@/lib/utils';
@@ -24,10 +25,11 @@ export function DetailPageGate({ children }: DetailPageGateProps) {
 
   if (!ready) {
     return (
-      <div className="min-h-screen bg-theme-gradient tool-pattern-bg">
-        <main className="container mx-auto px-4 py-8">
+      <div className="min-h-screen flex flex-col bg-theme-gradient tool-pattern-bg">
+        <main className="flex-1 container mx-auto px-4 py-8">
           <ServerGate>{null}</ServerGate>
         </main>
+        <AppFooter compact />
       </div>
     );
   }
@@ -61,7 +63,7 @@ export function DetailPageShell({
   const handleBack = useSafeBack(backTo);
 
   return (
-    <div className="min-h-screen bg-theme-gradient tool-pattern-bg print:bg-none print:bg-white">
+    <div className="min-h-screen flex flex-col bg-theme-gradient tool-pattern-bg print:bg-none print:bg-white">
       <header className="sticky top-0 z-50 bg-card/80 backdrop-blur-md border-b border-border print:hidden">
         <div className={cn('container mx-auto px-4 py-3 sm:py-4', maxWidthClass)}>
           <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
@@ -101,17 +103,18 @@ export function DetailPageShell({
         </div>
       </header>
 
-      <main className={cn('container mx-auto px-4 py-6 sm:py-8 space-y-6 print:p-0 print:max-w-none', maxWidthClass)}>
+      <main className={cn('flex-1 container mx-auto px-4 py-6 sm:py-8 space-y-6 print:p-0 print:max-w-none', maxWidthClass)}>
         <OfflineBanner />
         {children}
       </main>
+      <AppFooter compact />
     </div>
   );
 }
 
 export function DetailLoadingSkeleton({ maxWidthClass = 'max-w-5xl' }: { maxWidthClass?: string }) {
   return (
-    <div className="min-h-screen bg-theme-gradient tool-pattern-bg">
+    <div className="min-h-screen flex flex-col bg-theme-gradient tool-pattern-bg">
       <header className="sticky top-0 z-50 bg-card/80 backdrop-blur-md border-b border-border">
         <div className={cn('container mx-auto px-4 py-3 sm:py-4', maxWidthClass)}>
           <div className="flex items-center gap-4">
@@ -124,7 +127,7 @@ export function DetailLoadingSkeleton({ maxWidthClass = 'max-w-5xl' }: { maxWidt
           </div>
         </div>
       </header>
-      <main className={cn('container mx-auto px-4 py-6 sm:py-8 space-y-6', maxWidthClass)}>
+      <main className={cn('flex-1 container mx-auto px-4 py-6 sm:py-8 space-y-6', maxWidthClass)}>
         {[1, 2, 3].map((i) => (
           <Card key={i}>
             <CardHeader>
@@ -138,6 +141,7 @@ export function DetailLoadingSkeleton({ maxWidthClass = 'max-w-5xl' }: { maxWidt
           </Card>
         ))}
       </main>
+      <AppFooter compact />
     </div>
   );
 }
@@ -150,23 +154,26 @@ interface DetailNotFoundProps {
 
 export function DetailNotFound({ entityName, backTo, backLabel }: DetailNotFoundProps) {
   return (
-    <div className="min-h-screen bg-theme-gradient tool-pattern-bg flex items-center justify-center p-4">
-      <Card className="max-w-md w-full border-border shadow-lg">
-        <CardContent className="py-12 text-center space-y-4">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-muted">
-            <SearchX className="h-7 w-7 text-muted-foreground" />
-          </div>
-          <div className="space-y-1">
-            <h1 className="text-xl font-semibold text-foreground">{entityName} not found</h1>
-            <p className="text-sm text-muted-foreground">
-              This {entityName.toLowerCase()} may have been deleted or the link is out of date.
-            </p>
-          </div>
-          <Button asChild>
-            <Link to={backTo}>{backLabel}</Link>
-          </Button>
-        </CardContent>
-      </Card>
+    <div className="min-h-screen flex flex-col bg-theme-gradient tool-pattern-bg">
+      <div className="flex-1 flex items-center justify-center p-4">
+        <Card className="max-w-md w-full border-border shadow-lg">
+          <CardContent className="py-12 text-center space-y-4">
+            <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-muted">
+              <SearchX className="h-7 w-7 text-muted-foreground" />
+            </div>
+            <div className="space-y-1">
+              <h1 className="text-xl font-semibold text-foreground">{entityName} not found</h1>
+              <p className="text-sm text-muted-foreground">
+                This {entityName.toLowerCase()} may have been deleted or the link is out of date.
+              </p>
+            </div>
+            <Button asChild>
+              <Link to={backTo}>{backLabel}</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+      <AppFooter compact />
     </div>
   );
 }

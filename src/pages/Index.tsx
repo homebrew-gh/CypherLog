@@ -66,6 +66,7 @@ import { useDataSyncStatus } from '@/hooks/useDataSyncStatus';
 import { useIsDesktop } from '@/hooks/useIsDesktop';
 
 const VALID_TAB_IDS = new Set<string>(['home', ...AVAILABLE_TABS.map(t => t.id)]);
+const FULL_BLEED_DESKTOP_TABS = new Set<TabId>(['home', 'appliances', 'vehicles', 'maintenance']);
 
 type IndexQuickAddAction = QuickAddAction | 'log-vehicle-maintenance';
 
@@ -238,6 +239,7 @@ const Index = () => {
   // Desktop Command Center shell (>= 1024px when signed in)
   if (ready && isDesktop) {
     const isHomeTab = preferences.activeTab === 'home';
+    const isFullBleed = FULL_BLEED_DESKTOP_TABS.has(preferences.activeTab);
     const activeTabDef = isHomeTab ? null : getTabDefinition(preferences.activeTab);
     const todayLabel = new Date().toLocaleDateString('en-US', {
       weekday: 'long',
@@ -340,7 +342,7 @@ const Index = () => {
           </header>
 
           {/* Banners */}
-          <div className={cn(isHomeTab ? 'px-6 empty:hidden' : 'px-6 pt-4 max-w-6xl mx-auto w-full empty:hidden')}>
+          <div className={cn(isFullBleed ? 'px-6 empty:hidden' : 'px-6 pt-4 max-w-6xl mx-auto w-full empty:hidden')}>
             <OfflineBanner />
             {isBackgroundSyncing && (
               <div className="flex items-center justify-center gap-2 py-2 px-4 my-2 bg-primary/10 rounded-lg text-sm text-primary animate-pulse">
@@ -354,7 +356,7 @@ const Index = () => {
           <main
             className={cn(
               'flex-1 flex flex-col min-h-0',
-              !isHomeTab && 'px-6 py-6 max-w-6xl mx-auto w-full',
+              !isFullBleed && 'px-6 py-6 max-w-6xl mx-auto w-full',
             )}
           >
             {renderTabContent()}

@@ -78,7 +78,7 @@ const FULL_BLEED_DESKTOP_TABS = new Set<TabId>([
   'companies',
   'pets',
 ]);
-const MOBILE_FULL_BLEED_TABS = new Set<TabId>(['home']);
+const MOBILE_FULL_BLEED_TABS = new Set<TabId>(['home', 'maintenance']);
 
 type IndexQuickAddAction = QuickAddAction | 'log-vehicle-maintenance';
 

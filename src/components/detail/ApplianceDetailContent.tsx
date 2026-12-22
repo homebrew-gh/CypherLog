@@ -6,8 +6,6 @@ import {
   ArchiveRestore,
   Building2,
   Calendar,
-  Check,
-  Copy,
   DollarSign,
   Edit,
   Factory,
@@ -76,7 +74,6 @@ export function ApplianceDetailContent({ id }: { id: string }) {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
-  const [copiedSerial, setCopiedSerial] = useState(false);
   const { isLoading: isAppliancesLoading } = useAppliances();
   const { archiveAppliance, deleteAppliance } = useApplianceActions();
   const appliance = useApplianceById(id);
@@ -114,18 +111,6 @@ export function ApplianceDetailContent({ id }: { id: string }) {
 
   const startDate = getStartDateForMaintenance(appliance.purchaseDate);
   const maintenanceUrl = `/appliance/${encodeURIComponent(appliance.id)}/maintenance`;
-
-  const handleCopySerial = async () => {
-    if (!appliance.serialNumber) return;
-    try {
-      await navigator.clipboard.writeText(appliance.serialNumber);
-      setCopiedSerial(true);
-      toast({ title: 'Copied', description: 'Serial number copied to clipboard.' });
-      setTimeout(() => setCopiedSerial(false), 2000);
-    } catch {
-      toast({ title: 'Copy failed', description: 'Could not copy serial number.', variant: 'destructive' });
-    }
-  };
 
   const handleRestore = async () => {
     setIsRestoring(true);
@@ -223,29 +208,23 @@ export function ApplianceDetailContent({ id }: { id: string }) {
               </DetailField>
             )}
             {appliance.modelNumber && (
-              <DetailField icon={<Hash className="h-5 w-5" />} label="Model Number">
-                <span className="font-mono text-sm">{appliance.modelNumber}</span>
+              <DetailField
+                icon={<Hash className="h-5 w-5" />}
+                label="Model Number"
+                mono
+                copyValue={appliance.modelNumber}
+              >
+                {appliance.modelNumber}
               </DetailField>
             )}
             {appliance.serialNumber && (
-              <DetailField icon={<Hash className="h-5 w-5" />} label="Serial Number">
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-sm break-all">{appliance.serialNumber}</span>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7 shrink-0"
-                    aria-label="Copy serial number"
-                    onClick={() => void handleCopySerial()}
-                  >
-                    {copiedSerial ? (
-                      <Check className="h-3.5 w-3.5 text-green-600" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" />
-                    )}
-                  </Button>
-                </div>
+              <DetailField
+                icon={<Hash className="h-5 w-5" />}
+                label="Serial Number"
+                mono
+                copyValue={appliance.serialNumber}
+              >
+                {appliance.serialNumber}
               </DetailField>
             )}
             {appliance.room && (

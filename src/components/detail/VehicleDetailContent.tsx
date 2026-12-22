@@ -235,22 +235,42 @@ export function VehicleDetailContent({ id }: { id: string }) {
               </DetailField>
             )}
             {vehicle.licensePlate && (
-              <DetailField icon={<CreditCard className="h-5 w-5" />} label="License Plate">
+              <DetailField
+                icon={<CreditCard className="h-5 w-5" />}
+                label="License Plate"
+                mono
+                copyValue={vehicle.licensePlate}
+              >
                 {vehicle.licensePlate}
               </DetailField>
             )}
             {vehicle.serialNumber && (
-              <DetailField icon={<Hash className="h-5 w-5" />} label="Serial Number" mono>
+              <DetailField
+                icon={<Hash className="h-5 w-5" />}
+                label="Serial Number"
+                mono
+                copyValue={vehicle.serialNumber}
+              >
                 {vehicle.serialNumber}
               </DetailField>
             )}
             {vehicle.hullId && (
-              <DetailField icon={<Hash className="h-5 w-5" />} label="Hull ID (HIN)" mono>
+              <DetailField
+                icon={<Hash className="h-5 w-5" />}
+                label="Hull ID (HIN)"
+                mono
+                copyValue={vehicle.hullId}
+              >
                 {vehicle.hullId}
               </DetailField>
             )}
             {vehicle.tailNumber && (
-              <DetailField icon={<Plane className="h-5 w-5" />} label="Tail Number" mono>
+              <DetailField
+                icon={<Plane className="h-5 w-5" />}
+                label="Tail Number"
+                mono
+                copyValue={vehicle.tailNumber}
+              >
                 {vehicle.tailNumber}
               </DetailField>
             )}
@@ -313,7 +333,12 @@ export function VehicleDetailContent({ id }: { id: string }) {
             </CardHeader>
             <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {vehicle.registrationNumber && (
-                <DetailField icon={<Hash className="h-5 w-5" />} label="Registration Number" mono>
+                <DetailField
+                  icon={<Hash className="h-5 w-5" />}
+                  label="Registration Number"
+                  mono
+                  copyValue={vehicle.registrationNumber}
+                >
                   {vehicle.registrationNumber}
                 </DetailField>
               )}

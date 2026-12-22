@@ -18,7 +18,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   DetailLoadingSkeleton,
@@ -382,7 +381,6 @@ function HomeFeatureMaintenanceContent() {
                     <p>No completed maintenance yet.</p>
                   </div>
                 ) : (
-                  <ScrollArea className="h-[400px] pr-4">
                     <div className="space-y-3">
                       {featureCompletions.map(completion => {
                         const maint = maintenance.find(m => m.id === completion.maintenanceId);
@@ -479,7 +477,6 @@ function HomeFeatureMaintenanceContent() {
                         );
                       })}
                     </div>
-                  </ScrollArea>
                 )}
               </CardContent>
             </Card>

@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, SearchX } from 'lucide-react';
+import { ArrowLeft, Check, Copy, SearchX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -9,6 +9,7 @@ import { ServerGate } from '@/components/server/ServerGate';
 import { AppFooter } from '@/components/AppFooter';
 import { useServerSession } from '@/contexts/ServerSessionContext';
 import { useSafeBack } from '@/hooks/useSafeBack';
+import { toast } from '@/hooks/useToast';
 import { cn } from '@/lib/utils';
 
 interface DetailPageGateProps {
@@ -178,20 +179,104 @@ export function DetailNotFound({ entityName, backTo, backLabel }: DetailNotFound
   );
 }
 
+interface CopyValueButtonProps {
+  value: string;
+  label: string;
+  className?: string;
+  variant?: 'ghost' | 'outline';
+}
+
+export function CopyValueButton({
+  value,
+  label,
+  className,
+  variant = 'ghost',
+}: CopyValueButtonProps) {
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
+    };
+  }, []);
+
+  const handleCopy = async (e: MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      toast({ title: 'Copied', description: `${label} copied to clipboard.` });
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
+      timerRef.current = window.setTimeout(() => {
+        setCopied(false);
+        timerRef.current = null;
+      }, 2000);
+    } catch {
+      toast({
+        title: 'Copy failed',
+        description: `Could not copy ${label.toLowerCase()}.`,
+        variant: 'destructive',
+      });
+    }
+  };
+
+  return (
+    <Button
+      type="button"
+      variant={variant}
+      size="icon"
+      className={cn('h-7 w-7 shrink-0', className)}
+      aria-label={`Copy ${label.toLowerCase()}`}
+      title={`Copy ${label.toLowerCase()}`}
+      onClick={(e) => void handleCopy(e)}
+    >
+      {copied ? (
+        <Check className="h-3.5 w-3.5 text-green-600" />
+      ) : (
+        <Copy className="h-3.5 w-3.5" />
+      )}
+    </Button>
+  );
+}
+
 interface DetailFieldProps {
   icon: ReactNode;
   label: string;
   children: ReactNode;
   mono?: boolean;
+  copyValue?: string;
+  copyLabel?: string;
 }
 
-export function DetailField({ icon, label, children, mono = false }: DetailFieldProps) {
+export function DetailField({
+  icon,
+  label,
+  children,
+  mono = false,
+  copyValue,
+  copyLabel,
+}: DetailFieldProps) {
   return (
     <div className="flex items-start gap-3">
       <div className="text-muted-foreground shrink-0 mt-0.5">{icon}</div>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium text-muted-foreground">{label}</p>
-        <div className={cn('break-words', mono && 'font-mono text-sm')}>{children}</div>
+        {copyValue ? (
+          <div className="flex items-start justify-between gap-2">
+            <div className={cn('min-w-0 flex-1 break-words', mono && 'font-mono text-sm break-all')}>
+              {children}
+            </div>
+            <CopyValueButton value={copyValue} label={copyLabel ?? label} />
+          </div>
+        ) : (
+          <div className={cn('break-words', mono && 'font-mono text-sm break-all')}>{children}</div>
+        )}
       </div>
     </div>
   );

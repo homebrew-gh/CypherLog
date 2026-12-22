@@ -272,15 +272,15 @@ export function CompanyDetailContent({ id }: { id: string }) {
                 </DetailField>
               )}
               {company.phone && (
-                <DetailField icon={<Phone className="h-5 w-5" />} label="Phone">
+                <DetailField icon={<Phone className="h-5 w-5" />} label="Phone" copyValue={company.phone}>
                   <a href={`tel:${company.phone}`} className="text-primary hover:underline">
                     {company.phone}
                   </a>
                 </DetailField>
               )}
               {company.email && (
-                <DetailField icon={<Mail className="h-5 w-5" />} label="Email">
-                  <a href={`mailto:${company.email}`} className="text-primary hover:underline">
+                <DetailField icon={<Mail className="h-5 w-5" />} label="Email" copyValue={company.email}>
+                  <a href={`mailto:${company.email}`} className="text-primary hover:underline break-all">
                     {company.email}
                   </a>
                 </DetailField>
@@ -299,14 +299,25 @@ export function CompanyDetailContent({ id }: { id: string }) {
                 </DetailField>
               )}
               {(company.address || company.city || company.state || company.zipCode) && (
-                <DetailField icon={<MapPin className="h-5 w-5" />} label="Address">
+                <DetailField
+                  icon={<MapPin className="h-5 w-5" />}
+                  label="Address"
+                  copyValue={[company.address, company.city, company.state, company.zipCode]
+                    .filter(Boolean)
+                    .join(', ')}
+                >
                   {[company.address, company.city, company.state, company.zipCode]
                     .filter(Boolean)
                     .join(', ')}
                 </DetailField>
               )}
               {company.licenseNumber && (
-                <DetailField icon={<Hash className="h-5 w-5" />} label="License Number" mono>
+                <DetailField
+                  icon={<Hash className="h-5 w-5" />}
+                  label="License Number"
+                  mono
+                  copyValue={company.licenseNumber}
+                >
                   {company.licenseNumber}
                 </DetailField>
               )}
@@ -353,7 +364,7 @@ export function CompanyDetailContent({ id }: { id: string }) {
       {/* Work History */}
       <section>
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0 pb-2">
+          <CardHeader className="flex flex-row items-center justify-between flex-wrap gap-2 sm:gap-4 space-y-0 pb-2">
             <div>
               <CardTitle className="flex items-center gap-2">
                 <ClipboardList className="h-5 w-5 text-primary" />

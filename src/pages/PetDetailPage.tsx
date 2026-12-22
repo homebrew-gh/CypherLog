@@ -34,13 +34,13 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { BlossomImage, BlossomDocumentLink } from '@/components/BlossomMedia';
 import { ArchiveConfirmDialog } from '@/components/ArchiveConfirmDialog';
 import { VetVisitDialog } from '@/components/VetVisitDialog';
 import { PetDialog } from '@/components/PetDialog';
 import {
+  CopyValueButton,
   DetailLoadingSkeleton,
   DetailNotFound,
   DetailPageGate,
@@ -400,21 +400,27 @@ function PetDetailContent() {
                     <Separator />
                     <div className="space-y-2">
                       {pet.microchipId && (
-                        <div className="flex items-start gap-2">
-                          <Tag className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
-                          <div className="min-w-0">
-                            <p className="text-xs font-medium text-muted-foreground">Microchip ID</p>
-                            <p className="text-sm font-mono break-all">{pet.microchipId}</p>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-start gap-2 min-w-0 flex-1">
+                            <Tag className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+                            <div className="min-w-0">
+                              <p className="text-xs font-medium text-muted-foreground">Microchip ID</p>
+                              <p className="text-sm font-mono break-all">{pet.microchipId}</p>
+                            </div>
                           </div>
+                          <CopyValueButton value={pet.microchipId} label="Microchip ID" />
                         </div>
                       )}
                       {pet.licenseNumber && (
-                        <div className="flex items-start gap-2">
-                          <Tag className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
-                          <div className="min-w-0">
-                            <p className="text-xs font-medium text-muted-foreground">License #</p>
-                            <p className="text-sm font-mono break-all">{pet.licenseNumber}</p>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-start gap-2 min-w-0 flex-1">
+                            <Tag className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+                            <div className="min-w-0">
+                              <p className="text-xs font-medium text-muted-foreground">License #</p>
+                              <p className="text-sm font-mono break-all">{pet.licenseNumber}</p>
+                            </div>
                           </div>
+                          <CopyValueButton value={pet.licenseNumber} label="License number" />
                         </div>
                       )}
                     </div>
@@ -487,14 +493,17 @@ function PetDetailContent() {
                             </div>
                           </div>
                           {linkedVet.phone && (
-                            <div className="flex items-start gap-2">
-                              <Phone className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
-                              <div>
-                                <p className="text-xs font-medium text-muted-foreground">Phone</p>
-                                <a href={`tel:${linkedVet.phone}`} className="text-sm text-primary hover:underline">
-                                  {linkedVet.phone}
-                                </a>
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-start gap-2 min-w-0 flex-1">
+                                <Phone className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+                                <div>
+                                  <p className="text-xs font-medium text-muted-foreground">Phone</p>
+                                  <a href={`tel:${linkedVet.phone}`} className="text-sm text-primary hover:underline">
+                                    {linkedVet.phone}
+                                  </a>
+                                </div>
                               </div>
+                              <CopyValueButton value={linkedVet.phone} label="Vet phone" />
                             </div>
                           )}
                         </>
@@ -510,14 +519,17 @@ function PetDetailContent() {
                             </div>
                           )}
                           {pet.vetPhone && (
-                            <div className="flex items-start gap-2">
-                              <Phone className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
-                              <div>
-                                <p className="text-xs font-medium text-muted-foreground">Phone</p>
-                                <a href={`tel:${pet.vetPhone}`} className="text-sm text-primary hover:underline">
-                                  {pet.vetPhone}
-                                </a>
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-start gap-2 min-w-0 flex-1">
+                                <Phone className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+                                <div>
+                                  <p className="text-xs font-medium text-muted-foreground">Phone</p>
+                                  <a href={`tel:${pet.vetPhone}`} className="text-sm text-primary hover:underline">
+                                    {pet.vetPhone}
+                                  </a>
+                                </div>
                               </div>
+                              <CopyValueButton value={pet.vetPhone} label="Vet phone" />
                             </div>
                           )}
                         </>
@@ -669,7 +681,6 @@ function PetDetailContent() {
                     </Button>
                   </div>
                 ) : (
-                  <ScrollArea className="h-[500px] pr-4">
                     <div className="space-y-4">
                       {pastVisits.map((visit) => (
                         <div
@@ -805,7 +816,6 @@ function PetDetailContent() {
                         </div>
                       ))}
                     </div>
-                  </ScrollArea>
                 )}
               </CardContent>
             </Card>

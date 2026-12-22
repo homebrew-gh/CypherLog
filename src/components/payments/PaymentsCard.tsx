@@ -13,7 +13,8 @@ const money = (amount: string, currency = 'USD') => {
 };
 
 /** What was paid to a business or for a project, from FiatLife. Only read here: links are made there. */
-export function PaymentsCard({ type, id }: { type: PaidFor; id: string }) {
+/** `flat` leaves the card's box out, for the desktop workspaces, which divide sections with lines. */
+export function PaymentsCard({ type, id, flat }: { type: PaidFor; id: string; flat?: boolean }) {
   const { data, isError } = usePayments(type, id);
   const { preferences } = useUserPreferences();
   // Nothing to say to a person who doesn't use FiatLife, or before the first answer.
@@ -21,7 +22,7 @@ export function PaymentsCard({ type, id }: { type: PaidFor; id: string }) {
 
   if (!data || data.status !== 'ok') {
     return (
-      <Shell>
+      <Shell flat={flat}>
         <p className="text-sm text-muted-foreground">
           {data?.status === 'refused'
             ? 'FiatLife no longer accepts the key. Connect it again in Settings, under Connected apps.'
@@ -38,7 +39,7 @@ export function PaymentsCard({ type, id }: { type: PaidFor; id: string }) {
   const over = left != null && Number(left) < 0;
 
   return (
-    <Shell note={first_date ? `Payments since ${day(first_date)}, where FiatLife's records begin.` : undefined}>
+    <Shell flat={flat} note={first_date ? `Payments since ${day(first_date)}, where FiatLife's records begin.` : undefined}>
       <dl className="flex flex-wrap gap-x-8 gap-y-3">
         {budget ? <Figure label="Budget" value={money(budget.amount, currency)} /> : null}
         <Figure label="Paid" value={money(total)} />
@@ -70,7 +71,19 @@ export function PaymentsCard({ type, id }: { type: PaidFor; id: string }) {
   );
 }
 
-function Shell({ note, children }: { note?: string; children: React.ReactNode }) {
+function Shell({ flat, note, children }: { flat?: boolean; note?: string; children: React.ReactNode }) {
+  if (flat) {
+    return (
+      <section className="px-6 py-4 space-y-3 text-xs">
+        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+          <Receipt className="h-3.5 w-3.5 text-primary" />
+          Payments from FiatLife
+        </h3>
+        {note ? <p className="text-muted-foreground">{note}</p> : null}
+        {children}
+      </section>
+    );
+  }
   return (
     <Card>
       <CardHeader className="pb-3">

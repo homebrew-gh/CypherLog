@@ -39,9 +39,15 @@ async fn TestInvMigrationsRerunnable() {
         assert!(err.contains(crash_at), "{err}");
         {
             let c = rusqlite::Connection::open(dir.path().join("cypherlog.db")).unwrap();
-            let applied: Vec<String> = c.prepare("SELECT id FROM schema_migrations ORDER BY id").unwrap().query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+            let applied: Vec<String> = c.prepare("SELECT id FROM schema_migrations ORDER BY rowid").unwrap().query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
             assert_eq!(applied, ids[..i].iter().map(|s| s.to_string()).collect::<Vec<_>>(), "[B16] after a crash in {crash_at}");
-            let has: i64 = c.query_row("SELECT count(*) FROM sqlite_master WHERE name IN ('properties', 'maintenance', 'record_files', 'due_notices')", [], |r| r.get(0)).unwrap();
+            let tables = match *crash_at {
+                "cypherlog_0001" => "'properties', 'maintenance', 'record_files', 'due_notices'",
+                "cypherlog_0002" => "'payment_receipts', 'idx_payment_receipts_once', 'idx_payment_receipts_record'",
+                other => panic!("[B19] say what {other} makes"),
+            };
+            assert!(want.iter().any(|w| w.contains(tables.split('\'').nth(1).unwrap())), "[B19]");
+            let has: i64 = c.query_row(&format!("SELECT count(*) FROM sqlite_master WHERE name IN ({tables})"), [], |r| r.get(0)).unwrap();
             assert_eq!(has, 0, "[B16] {crash_at} left tables behind");
         }
         let ts = TestServer::start(cypherlog::app(), cfg, dir, homebrew_server::clock::Clock::fake()).map_err(|e| e.0).expect("[B16] restart after the crash");

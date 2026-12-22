@@ -37,7 +37,9 @@ CREATE INDEX idx_", $t, "_list ON ", $t, " (household_id, deleted_utc, created_u
     };
 }
 
-pub const MIGRATIONS: &[Migration] = &[Migration {
+pub const MIGRATIONS: &[Migration] = &[INITIAL, PAYMENT_RECEIPTS];
+
+const INITIAL: Migration = Migration {
     id: "cypherlog_0001",
     sql: concat!(
         "CREATE TABLE properties (", record_columns!(), "
@@ -365,4 +367,24 @@ CREATE TABLE due_notices (
 CREATE UNIQUE INDEX idx_record_files_once ON record_files (record_id, role, sha256) WHERE sha256 IS NOT NULL;
 "
     ),
-}];
+};
+
+/// Receipts for payments FiatLife lists (SCHEMA §4.2). `payment_id` is FiatLife's own id, and all
+/// that is kept of a payment.
+const PAYMENT_RECEIPTS: Migration = Migration {
+    id: "cypherlog_0002",
+    sql: "CREATE TABLE payment_receipts (
+  id            TEXT PRIMARY KEY,
+  household_id  TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+  payment_id    TEXT NOT NULL,
+  record_type   TEXT NOT NULL CHECK (record_type IN ('company', 'project')),
+  record_id     TEXT NOT NULL,
+  sha256        TEXT NOT NULL REFERENCES files(sha256),
+  name          TEXT,
+  created_utc   TEXT NOT NULL,
+  created_by    TEXT NOT NULL
+);
+CREATE UNIQUE INDEX idx_payment_receipts_once ON payment_receipts (household_id, payment_id, record_id, created_by, sha256);
+CREATE INDEX idx_payment_receipts_record ON payment_receipts (record_id);
+",
+};

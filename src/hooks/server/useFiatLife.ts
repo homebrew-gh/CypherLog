@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerSession } from '@/contexts/ServerSessionContext';
-import { connect, disconnect, getConnection, getPayments, makeKey, removeKey, type PaidFor } from '@/lib/api/fiatlife';
+import { useUploadFile } from '@/hooks/useUploadFile';
+import { addReceipt, connect, disconnect, getConnection, getPayments, makeKey, removeKey, removeReceipt, type PaidFor } from '@/lib/api/fiatlife';
 
 const PAYMENTS = 'fiatlife-payments';
 const CONNECTION = ['fiatlife-connection'] as const;
@@ -16,6 +17,24 @@ export function usePayments(type: PaidFor, id: string | undefined) {
     staleTime: 0,
     refetchOnWindowFocus: true,
   });
+}
+
+/** Adding and removing the receipts of the payments on a business or project. */
+export function useReceipts(type: PaidFor, id: string) {
+  const { slug } = useServerSession();
+  const upload = useUploadFile();
+  const qc = useQueryClient();
+  const onSettled = () => qc.invalidateQueries({ queryKey: [PAYMENTS] });
+  return {
+    add: useMutation({
+      mutationFn: async ({ payment, file }: { payment: string; file: File }) => {
+        const sha256 = (await upload.mutateAsync(file)).find(([tag]) => tag === 'x')![1];
+        await addReceipt(slug!, type, id, { payment_id: payment, sha256, name: file.name.slice(0, 200) });
+      },
+      onSettled,
+    }),
+    remove: useMutation({ mutationFn: (receipt: string) => removeReceipt(slug!, type, id, receipt), onSettled }),
+  };
 }
 
 export function useFiatLifeConnection() {

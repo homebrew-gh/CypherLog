@@ -10,8 +10,10 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { PetDialog } from '@/components/PetDialog';
+import { DesktopPetsWorkspace } from '@/components/pets/DesktopPetsWorkspace';
 import { BlossomImage } from '@/components/BlossomMedia';
 import { usePets, usePetActions } from '@/hooks/usePets';
+import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { useUserPreferences } from '@/contexts/UserPreferencesContext';
 import { toast } from '@/hooks/useToast';
 import type { Pet } from '@/lib/types';
@@ -41,7 +43,15 @@ interface PetsTabProps {
   scrollTarget?: string;
 }
 
-export function PetsTab({ scrollTarget }: PetsTabProps) {
+export function PetsTab(props: PetsTabProps) {
+  const isDesktop = useIsDesktop();
+  if (isDesktop) {
+    return <DesktopPetsWorkspace {...props} />;
+  }
+  return <MobilePetsTab {...props} />;
+}
+
+function MobilePetsTab({ scrollTarget }: PetsTabProps) {
   const navigate = useNavigate();
   const { data: pets = [], isLoading } = usePets();
   const { archivePet, deletePet } = usePetActions();

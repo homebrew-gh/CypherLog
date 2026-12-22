@@ -66,7 +66,15 @@ import { useDataSyncStatus } from '@/hooks/useDataSyncStatus';
 import { useIsDesktop } from '@/hooks/useIsDesktop';
 
 const VALID_TAB_IDS = new Set<string>(['home', ...AVAILABLE_TABS.map(t => t.id)]);
-const FULL_BLEED_DESKTOP_TABS = new Set<TabId>(['home', 'appliances', 'vehicles', 'maintenance']);
+const FULL_BLEED_DESKTOP_TABS = new Set<TabId>([
+  'home',
+  'appliances',
+  'vehicles',
+  'maintenance',
+  'warranties',
+  'companies',
+  'pets',
+]);
 
 type IndexQuickAddAction = QuickAddAction | 'log-vehicle-maintenance';
 

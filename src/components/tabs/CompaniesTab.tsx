@@ -34,7 +34,9 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { CompanyDialog, parseVcf, type VcfData } from '@/components/CompanyDialog';
+import { DesktopCompaniesWorkspace } from '@/components/companies/DesktopCompaniesWorkspace';
 import { useCompanies } from '@/hooks/useCompanies';
+import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { useUserPreferences } from '@/contexts/UserPreferencesContext';
 import { toast } from '@/hooks/useToast';
 import type { Company } from '@/lib/types';
@@ -65,7 +67,15 @@ interface CompaniesTabProps {
   scrollTarget?: string;
 }
 
-export function CompaniesTab({ scrollTarget }: CompaniesTabProps) {
+export function CompaniesTab(props: CompaniesTabProps) {
+  const isDesktop = useIsDesktop();
+  if (isDesktop) {
+    return <DesktopCompaniesWorkspace {...props} />;
+  }
+  return <MobileCompaniesTab {...props} />;
+}
+
+function MobileCompaniesTab({ scrollTarget }: CompaniesTabProps) {
   const { data: companies = [], isLoading } = useCompanies();
   const { preferences, setCompaniesViewMode } = useUserPreferences();
   const viewMode = preferences.companiesViewMode;

@@ -30,6 +30,10 @@ on your home Wi-Fi. Edits made while the phone is away from home are sent when i
 reconnects; if someone changed the same record meanwhile, the app shows both versions and you
 pick.
 
+## With FiatLife
+
+With FiatLife on the same server, a business or project lists the payments linked to it there. Each person connects the two once: in both apps, open **Settings**, then **Connected apps**, make a key, and paste it into the other. If either app says it doesn't know where the other is, restart it.
+
 ## Locked out
 
 Stop the service and run **Reset an Account**. It signs that account out everywhere and gives a

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bell, ListChecks, Palette } from 'lucide-react';
+import { Bell, Link2, ListChecks, Palette } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -11,9 +11,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AppearanceSettingsPanel } from '@/components/settings/AppearanceSettingsPanel';
 import { ListsSettingsPanel } from '@/components/settings/ListsSettingsPanel';
 import { AndroidRemindersPanel } from '@/components/settings/AndroidRemindersPanel';
+import { ConnectedAppsPanel } from '@/components/settings/ConnectedAppsPanel';
 import { isNativeApp } from '@/lib/api/server';
 
-export type SettingsSection = 'appearance' | 'lists' | 'reminders';
+export type SettingsSection = 'appearance' | 'lists' | 'apps' | 'reminders';
 
 interface SettingsDialogProps {
   open: boolean;
@@ -44,8 +45,8 @@ export function SettingsDialog({
           <DialogTitle>Settings</DialogTitle>
           <DialogDescription>
             {showReminders
-              ? 'Customize appearance, units, categories, and Android daily reminders.'
-              : 'Customize appearance, units, and the categories used across your home records.'}
+              ? 'Customize appearance, units, categories, connected apps, and Android daily reminders.'
+              : 'Customize appearance, units, the categories used across your home records, and connected apps.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -55,7 +56,7 @@ export function SettingsDialog({
             onValueChange={(v) => setSection(v as SettingsSection)}
             className="space-y-4 pt-2"
           >
-            <TabsList className={`grid w-full h-auto ${showReminders ? 'grid-cols-3' : 'grid-cols-2'}`}>
+            <TabsList className={`grid w-full h-auto ${showReminders ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
               <TabsTrigger value="appearance" className="gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-1.5 text-xs sm:text-sm min-w-0">
                 <Palette className="h-4 w-4 shrink-0" />
                 <span className="sm:hidden truncate">Appearance</span>
@@ -65,6 +66,11 @@ export function SettingsDialog({
                 <ListChecks className="h-4 w-4 shrink-0" />
                 <span className="sm:hidden truncate">Lists</span>
                 <span className="hidden sm:inline truncate">Categories &amp; Lists</span>
+              </TabsTrigger>
+              <TabsTrigger value="apps" className="gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-1.5 text-xs sm:text-sm min-w-0">
+                <Link2 className="h-4 w-4 shrink-0" />
+                <span className="sm:hidden truncate">Apps</span>
+                <span className="hidden sm:inline truncate">Connected apps</span>
               </TabsTrigger>
               {showReminders && (
                 <TabsTrigger value="reminders" className="gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-1.5 text-xs sm:text-sm min-w-0">
@@ -79,6 +85,9 @@ export function SettingsDialog({
             </TabsContent>
             <TabsContent value="lists" className="mt-0">
               <ListsSettingsPanel />
+            </TabsContent>
+            <TabsContent value="apps" className="mt-0">
+              <ConnectedAppsPanel />
             </TabsContent>
             {showReminders && (
               <TabsContent value="reminders" className="mt-0">

@@ -81,6 +81,8 @@ fn describe(m: &str, path: &str) -> String {
         ("POST", "/cards", "Cards for many refs; hidden ones are left out"),
         ("GET", "/links", "A record's links and the records that link to it"),
         ("POST", "/backlinks", "Another suite app says one of its records links here"),
+        ("GET", "/link-targets", "Businesses or projects by name (?type, ?q) or by ref (?refs), for another app's key only"),
+        ("GET", "/households/{slug}/payments", "The payments FiatLife links to a business or project (?ref), asked with the viewer's own key and never kept"),
         ("GET", "/peer-cards", "Cards from the suite's other apps"),
         ("GET", "/me/peer-tokens", "Tokens for reaching the suite's other apps"),
         ("POST", "/me/peer-tokens", "Store a token for another suite app"),

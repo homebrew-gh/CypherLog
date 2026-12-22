@@ -4,7 +4,7 @@ import { serverBase } from './server';
 
 export type TokenKind = 'mcp' | 'api' | 'peer_app' | 'device';
 export type MintableTokenKind = 'mcp' | 'api' | 'peer_app';
-export type TokenScope = 'read' | 'draft' | 'write' | 'backlink';
+export type TokenScope = 'read' | 'draft' | 'write' | 'backlink' | 'peer';
 export type TokenVisibility = 'household' | 'private';
 
 export interface AuthToken {
@@ -27,7 +27,7 @@ export const ALLOWED_SCOPES_BY_KIND: Record<TokenKind, readonly TokenScope[]> = 
   mcp: ['read', 'draft'],
   api: ['read', 'draft', 'write'],
   device: ['read', 'draft', 'write'],
-  peer_app: ['read', 'backlink'],
+  peer_app: ['read', 'backlink', 'peer'],
 };
 
 export interface MintTokenInput {

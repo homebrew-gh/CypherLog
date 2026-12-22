@@ -100,6 +100,15 @@ Was: importing is exact and idempotent. Sam decided there is no relay importer (
 Were: nothing from the relays is silently dropped, and decrypted relay content never outlives its
 import run. No importer (PROPOSALS P1).
 
+### C10. Payments and names cross between the apps only as their person may see them
+- FiatLife's key lists the names of businesses and projects its person can see, and reaches no other route.
+- Payments are asked for with the signed-in person's own key, never another member's, and only for a record
+  they can see. Agents' keys can't ask.
+- Nothing FiatLife answers is stored. With FiatLife missing, stopped or refusing, the page says so and the
+  rest works.
+- Tests: `TestInvLinkTargetsShowOnlyWhatTheirPersonSees`, `TestInvPaymentsUseTheViewersOwnKey`,
+  `payments_when_fiatlife_is_not_itself` (`server/tests/payments.rs`), `src/components/payments/PaymentsCard.test.tsx`.
+
 ## Which tests enforce which rule
 
 Filled in as each test lands, as TimeStamp's `INVARIANTS.md` does: one row per rule, listing every
@@ -130,6 +139,7 @@ All tests are in `server/tests/`. Run them with `cargo test` in `server/`; the t
 | C5 | `TestInvFileHashMustMatch`, `TestInvFilesFollowTheirRecord` (app_rules.rs) | Pass |
 | C6 | `TestInvDueDatesMatchTheRule`, `TestInvCheckFindsNoDrift` (schedules.rs) | Pass; 600 random operations checked against a separate oracle |
 | C7 | `TestInvNotificationsCarryNoContent`, `TestInvDueNoticesSentOnce` (schedules.rs) | Pass |
+| C10 | `TestInvLinkTargetsShowOnlyWhatTheirPersonSees`, `TestInvPaymentsUseTheViewersOwnKey`, `payments_when_fiatlife_is_not_itself` (payments.rs), `PaymentsCard.test.tsx` (web) | Pass (22 Dec 2026) |
 
 Also in M2: `TestListsPageCompletely` (paging.rs, lists page fully when sort values tie; found by
 the kill drill), `TestCheckOnEmptyDatabase` and `TestCheckOnGeneratedHousehold` (check.rs, 2,000+

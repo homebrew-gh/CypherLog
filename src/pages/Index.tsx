@@ -20,6 +20,7 @@ import {
   Shield,
   ShieldAlert,
   ShieldCheck,
+  SlidersHorizontal,
   Users,
   Wrench,
 } from 'lucide-react';
@@ -34,8 +35,10 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import { Logo } from '@/components/Logo';
 import { AppFooter } from '@/components/AppFooter';
 import { DesktopSidebar } from '@/components/layout/DesktopSidebar';
+import { MobileBottomTabBar } from '@/components/layout/MobileBottomTabBar';
+import { MobileQuickLogFab } from '@/components/layout/MobileQuickLogFab';
+import { ManageSectionsDialog } from '@/components/layout/ManageSectionsDialog';
 import { SettingsDialog, type SettingsSection } from '@/components/settings/SettingsDialog';
-import { TabNavigation } from '@/components/TabNavigation';
 import { AddTabDialog } from '@/components/AddTabDialog';
 import { GlobalSearchDialog, type QuickAddAction } from '@/components/GlobalSearchDialog';
 import { SearchButton } from '@/components/SearchButton';
@@ -75,6 +78,7 @@ const FULL_BLEED_DESKTOP_TABS = new Set<TabId>([
   'companies',
   'pets',
 ]);
+const MOBILE_FULL_BLEED_TABS = new Set<TabId>(['home']);
 
 type IndexQuickAddAction = QuickAddAction | 'log-vehicle-maintenance';
 
@@ -110,6 +114,7 @@ const Index = () => {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection>('appearance');
   const [addTabDialogOpen, setAddTabDialogOpen] = useState(false);
+  const [manageSectionsOpen, setManageSectionsOpen] = useState(false);
 
   const openSettings = (section: SettingsSection) => {
     setSettingsSection(section);
@@ -178,6 +183,12 @@ const Index = () => {
       <AddTabDialog
         isOpen={addTabDialogOpen}
         onClose={() => setAddTabDialogOpen(false)}
+      />
+
+      <ManageSectionsDialog
+        isOpen={manageSectionsOpen}
+        onClose={() => setManageSectionsOpen(false)}
+        onAddTabClick={() => setAddTabDialogOpen(true)}
       />
 
       {/* Global Search */}
@@ -378,128 +389,144 @@ const Index = () => {
     );
   }
 
+  const isMobileFullBleed = ready && MOBILE_FULL_BLEED_TABS.has(preferences.activeTab);
+
   return (
     <div className="min-h-screen flex flex-col bg-theme-gradient tool-pattern-bg">
-      {/* Header + Tab Navigation - Combined sticky container */}
-      <div className="sticky top-0 z-50 bg-card/80 backdrop-blur-md border-b border-border">
-        <header>
-          <div className="container mx-auto px-3 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between gap-2 min-w-0">
-            {/* Left - Menu & Logo */}
-            <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
-              {ready && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-10 sm:w-10 rounded-full shrink-0">
-                      <Menu className="h-5 w-5" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-60">
-                    <DropdownMenuLabel>App Settings</DropdownMenuLabel>
-                    <DropdownMenuItem onClick={() => openSettings('appearance')}>
-                      <Palette className="h-4 w-4 mr-2" />
-                      Appearance &amp; Units
+      {/* Slim sticky mobile header */}
+      <header className="sticky top-0 z-40 h-14 bg-card/90 backdrop-blur-md border-b border-border flex items-center shrink-0">
+        <div className="container mx-auto px-3 sm:px-4 flex items-center justify-between gap-2 min-w-0">
+          {/* Left - Menu & Logo */}
+          <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
+            {ready && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-10 sm:w-10 rounded-full shrink-0" aria-label="Menu">
+                    <Menu className="h-5 w-5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-60">
+                  <DropdownMenuLabel>App Settings</DropdownMenuLabel>
+                  <DropdownMenuItem onClick={() => openSettings('appearance')}>
+                    <Palette className="h-4 w-4 mr-2" />
+                    Appearance &amp; Units
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => openSettings('lists')}>
+                    <ListChecks className="h-4 w-4 mr-2" />
+                    Categories &amp; Lists
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setManageSectionsOpen(true)}>
+                    <SlidersHorizontal className="h-4 w-4 mr-2" />
+                    Manage &amp; Reorder Sections
+                  </DropdownMenuItem>
+                  {isNativeApp() && (
+                    <DropdownMenuItem onClick={() => openSettings('reminders')}>
+                      <Bell className="h-4 w-4 mr-2" />
+                      Daily Reminders
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => openSettings('lists')}>
-                      <ListChecks className="h-4 w-4 mr-2" />
-                      Categories &amp; Lists
-                    </DropdownMenuItem>
-                    {isNativeApp() && (
-                      <DropdownMenuItem onClick={() => openSettings('reminders')}>
-                        <Bell className="h-4 w-4 mr-2" />
-                        Daily Reminders
-                      </DropdownMenuItem>
-                    )}
-                    <DropdownMenuSeparator />
-                    <DropdownMenuLabel>Quick Reference</DropdownMenuLabel>
-                    <DropdownMenuItem asChild>
-                      <Link to="/quick-reference">
-                        <ShieldAlert className="h-4 w-4 mr-2" />
-                        House &amp; Pet Sitter Sheet
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuLabel>Household &amp; AI</DropdownMenuLabel>
-                    <DropdownMenuItem asChild>
-                      <Link to="/household?tab=members">
-                        <Users className="h-4 w-4 mr-2" />
-                        Household &amp; Members
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <Link to="/household?tab=tokens">
-                        <Bot className="h-4 w-4 mr-2" />
-                        AI &amp; API Tokens
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <Link to="/household?tab=account">
-                        <ShieldCheck className="h-4 w-4 mr-2" />
-                        Account &amp; Security
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuLabel>Help</DropdownMenuLabel>
-                    <DropdownMenuItem asChild>
-                      <Link to="/faq">
-                        <HelpCircle className="h-4 w-4 mr-2" />
-                        FAQ
-                      </Link>
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-              <button 
-                onClick={() => setActiveTab('home')}
-                className="flex items-center gap-1.5 sm:gap-2 min-w-0 hover:opacity-80 transition-opacity"
-              >
-                <Logo className="h-8 w-8 sm:h-10 sm:w-10 shrink-0" />
-                <span className="font-bold text-lg sm:text-xl text-theme-heading truncate whitespace-nowrap">Cypher Log</span>
-              </button>
-            </div>
-
-            {/* Right - Search, Theme Toggle & Account Menu */}
-            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-              {ready && (
-                <SearchButton onClick={() => setSearchOpen(true)} />
-              )}
-              {ready && <ThemeToggle />}
-              {ready && <ServerAccountMenu />}
-            </div>
+                  )}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel>Quick Reference</DropdownMenuLabel>
+                  <DropdownMenuItem asChild>
+                    <Link to="/quick-reference">
+                      <ShieldAlert className="h-4 w-4 mr-2" />
+                      House &amp; Pet Sitter Sheet
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel>Household &amp; AI</DropdownMenuLabel>
+                  <DropdownMenuItem asChild>
+                    <Link to="/household?tab=members">
+                      <Users className="h-4 w-4 mr-2" />
+                      Household &amp; Members
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link to="/household?tab=tokens">
+                      <Bot className="h-4 w-4 mr-2" />
+                      AI &amp; API Tokens
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link to="/household?tab=account">
+                      <ShieldCheck className="h-4 w-4 mr-2" />
+                      Account &amp; Security
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel>Help</DropdownMenuLabel>
+                  <DropdownMenuItem asChild>
+                    <Link to="/faq">
+                      <HelpCircle className="h-4 w-4 mr-2" />
+                      FAQ
+                    </Link>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+            <button
+              onClick={() => setActiveTab('home')}
+              className="flex items-center gap-1.5 sm:gap-2 min-w-0 hover:opacity-80 transition-opacity"
+            >
+              <Logo className="h-8 w-8 sm:h-9 sm:w-9 shrink-0" />
+              <span className="font-bold text-lg text-theme-heading truncate whitespace-nowrap">Cypher Log</span>
+            </button>
           </div>
-        </header>
 
-        {/* Tab Navigation - Only shown when logged in and initial auth is complete */}
-        {ready && (
-          <TabNavigation onAddTabClick={() => setAddTabDialogOpen(true)} />
-        )}
-      </div>
+          {/* Right - Search, Theme Toggle & Account Menu */}
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+            {ready && (
+              <SearchButton onClick={() => setSearchOpen(true)} />
+            )}
+            {ready && <ThemeToggle />}
+            {ready && <ServerAccountMenu />}
+          </div>
+        </div>
+      </header>
 
       {/* Main Content */}
-      <main className="flex-1 container mx-auto px-3 sm:px-4 py-5 sm:py-8">
+      <main
+        className={cn(
+          'flex-1 flex flex-col min-w-0',
+          !isMobileFullBleed && 'container mx-auto px-3 sm:px-4 py-4 sm:py-6',
+        )}
+      >
         {!ready ? (
           // No server, not signed in, or no household yet
           <ServerGate>{null}</ServerGate>
+        ) : isMobileFullBleed ? (
+          <div className="flex-1 flex flex-col min-w-0">
+            <div className="px-3 empty:hidden">
+              <OfflineBanner />
+              {isBackgroundSyncing && (
+                <div className="flex items-center justify-center gap-2 py-2 px-4 my-2 bg-primary/10 rounded-lg text-sm text-primary animate-pulse">
+                  <RefreshCw className="h-4 w-4 animate-spin" />
+                  <span>Loading from your server...</span>
+                </div>
+              )}
+            </div>
+            {renderTabContent()}
+          </div>
         ) : (
-          // Logged in - Tab-based dashboard
-          <div className="space-y-8">
+          <div className="space-y-6">
             <OfflineBanner />
-
-            {/* Background sync indicator - subtle notification */}
             {isBackgroundSyncing && (
               <div className="flex items-center justify-center gap-2 py-2 px-4 bg-primary/10 rounded-lg text-sm text-primary animate-pulse">
                 <RefreshCw className="h-4 w-4 animate-spin" />
                 <span>Loading from your server...</span>
               </div>
             )}
-
-            
-            {/* Tab Content */}
             {renderTabContent()}
           </div>
         )}
       </main>
 
-      <AppFooter />
+      <div style={ready ? { paddingBottom: 'calc(5.5rem + env(safe-area-inset-bottom))' } : undefined}>
+        <AppFooter compact={ready} />
+      </div>
+
+      {ready && <MobileQuickLogFab onSelectAction={setQuickAddAction} />}
+      {ready && <MobileBottomTabBar onAddTabClick={() => setAddTabDialogOpen(true)} />}
 
       {sharedDialogs}
     </div>

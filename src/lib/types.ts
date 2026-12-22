@@ -136,13 +136,32 @@ export interface MaintenancePart {
   cost?: string;
 }
 
+export type RecommendationUrgency = 'watch' | 'soon' | 'urgent';
+export type RecommendationStatus = 'open' | 'done' | 'dismissed';
+
+export interface MaintenanceRecommendation {
+  id: string;
+  text: string;
+  urgency: RecommendationUrgency;
+  targetDate?: string; // MM/DD/YYYY
+  targetUsage?: number; // target mileage or engine hours (vehicles)
+  estimatedCost?: string;
+  status: RecommendationStatus;
+  resolvedDate?: string; // MM/DD/YYYY
+  resolvedMaintenanceId?: string;
+  resolvedProjectId?: string;
+}
+
 export interface MaintenanceCompletion {
   id: string;
   maintenanceId: string;
   completedDate: string; // MM/DD/YYYY format
   mileageAtCompletion?: string; // For vehicle maintenance tracking
+  cost?: string;
+  currency?: string;
   notes?: string;
   parts?: MaintenancePart[]; // Parts used in this maintenance
+  recommendations?: MaintenanceRecommendation[];
   /** Receipt image URL (Blossom / private media); from NIP-94 imeta or encrypted payload */
   receiptUrl?: string;
   receiptMime?: string;

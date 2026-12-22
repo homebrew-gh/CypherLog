@@ -14,6 +14,7 @@ import {
   Plus,
   Package,
   ClipboardList,
+  DollarSign,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -37,11 +38,15 @@ import {
   resolveCombinedMaintenanceStatus,
 } from '@/hooks/useMaintenance';
 import { useMaintenanceCompletions } from '@/hooks/useMaintenanceCompletions';
+import { useMaintenanceRecommendations } from '@/hooks/useMaintenanceRecommendations';
+import { useCurrency } from '@/hooks/useCurrency';
 import { MaintenanceDialog } from '@/components/MaintenanceDialog';
 import { MaintenanceDetailDialog } from '@/components/MaintenanceDetailDialog';
 import { LogMaintenanceDialog } from '@/components/LogMaintenanceDialog';
 import { MaintenanceReceiptThumb } from '@/components/MaintenanceReceiptThumb';
 import { QuickCompleteButton } from '@/components/maintenance/QuickCompleteButton';
+import { OpenRecommendationsCard } from '@/components/maintenance/OpenRecommendationsCard';
+import { RECOMMENDATION_URGENCY_META } from '@/hooks/useRecommendationDrafts';
 import type { MaintenanceSchedule } from '@/lib/types';
 
 // Get icon based on vehicle type
@@ -65,6 +70,8 @@ function VehicleMaintenanceContent() {
   const vehicle = useVehicleById(vehicleId);
   const maintenance = useMaintenanceByVehicle(vehicleId);
   const { data: allCompletions = [] } = useMaintenanceCompletions();
+  const { data: openRecommendations } = useMaintenanceRecommendations({ vehicleId, status: 'open' });
+  const { formatForDisplay } = useCurrency();
 
   // Dialog states
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -206,6 +213,7 @@ function VehicleMaintenanceContent() {
         <div className="grid lg:grid-cols-3 gap-6">
           {/* Left Column - Maintenance Schedules */}
           <div className="lg:col-span-2 space-y-6">
+            <OpenRecommendationsCard vehicleId={vehicleId} />
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2">
@@ -429,6 +437,12 @@ function VehicleMaintenanceContent() {
                                   {formatUsageReading(completion.mileageAtCompletion, getVehicleUsageUnit(vehicle, maint), true)}
                                 </span>
                               )}
+                              {completion.cost && (
+                                <span className="flex items-center gap-1 font-medium">
+                                  <DollarSign className="h-3 w-3" />
+                                  {formatForDisplay(completion.cost, completion.currency)}
+                                </span>
+                              )}
                               {completion.parts && completion.parts.length > 0 && (
                                 <span className="flex items-center gap-1">
                                   <Package className="h-3 w-3" />
@@ -440,6 +454,25 @@ function VehicleMaintenanceContent() {
                               <p className="text-xs text-green-600 dark:text-green-400 mt-1 line-clamp-2">
                                 {completion.notes}
                               </p>
+                            )}
+                            {completion.recommendations && completion.recommendations.length > 0 && (
+                              <div className="flex flex-wrap gap-1 mt-1.5">
+                                {completion.recommendations.map((rec) => {
+                                  const isOpen = rec.status === 'open';
+                                  const meta = RECOMMENDATION_URGENCY_META[rec.urgency];
+                                  return (
+                                    <Badge
+                                      key={rec.id}
+                                      variant="outline"
+                                      className={`text-[10px] px-1.5 py-0 max-w-full truncate ${
+                                        isOpen ? meta.badgeClass : 'opacity-60 line-through'
+                                      }`}
+                                    >
+                                      {isOpen ? `${meta.shortLabel}: ${rec.text}` : rec.text}
+                                    </Badge>
+                                  );
+                                })}
+                              </div>
                             )}
                             <MaintenanceReceiptThumb completion={completion} compact={false} />
                           </div>
@@ -481,6 +514,17 @@ function VehicleMaintenanceContent() {
                       {allMaintenanceWithDates.filter(m => m.dueSoon && !m.overdue).length}
                     </span>
                   </div>
+                  {openRecommendations.length > 0 && (
+                    <>
+                      <Separator />
+                      <div className="flex justify-between items-center">
+                        <span className="text-sm text-muted-foreground">Open Recommendations</span>
+                        <span className="font-semibold text-amber-600">
+                          {openRecommendations.length}
+                        </span>
+                      </div>
+                    </>
+                  )}
                 </div>
               </CardContent>
             </Card>

@@ -31,6 +31,7 @@ export function QuickCompleteButton({
   const { completeMaintenance, completingIds } = useQuickCompleteMaintenance();
   const [open, setOpen] = useState(false);
   const [reading, setReading] = useState('');
+  const [note, setNote] = useState('');
 
   if (maintenance.isLogOnly || maintenance.isArchived) {
     return null;
@@ -82,6 +83,7 @@ export function QuickCompleteButton({
     setOpen(nextOpen);
     if (nextOpen) {
       setReading('');
+      setNote('');
     }
   };
 
@@ -92,10 +94,12 @@ export function QuickCompleteButton({
       maintenance,
       vehicle,
       usageReading: reading.trim() || undefined,
+      notes: note.trim() || undefined,
     });
     if (ok) {
       setOpen(false);
       setReading('');
+      setNote('');
     }
   };
 
@@ -170,6 +174,19 @@ export function QuickCompleteButton({
                 )}
               </div>
             )}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor={`quick-note-${maintenance.id}`} className="text-xs">
+              Note (optional)
+            </Label>
+            <Input
+              id={`quick-note-${maintenance.id}`}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="e.g., Shop recommended new tires"
+              disabled={isCompleting}
+            />
           </div>
 
           <div className="flex items-center gap-2">

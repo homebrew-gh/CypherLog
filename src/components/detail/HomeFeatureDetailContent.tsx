@@ -16,6 +16,7 @@ import {
 import { useMaintenance } from '@/hooks/useMaintenance';
 import { useWarranties } from '@/hooks/useWarranties';
 import { useCompanies } from '@/hooks/useCompanies';
+import { OpenRecommendationsCard } from '@/components/maintenance/OpenRecommendationsCard';
 
 export function HomeFeatureDetailContent({ featureName }: { featureName: string }) {
   const { data: allMaintenance = [], isLoading: isMaintenanceLoading } = useMaintenance();
@@ -82,6 +83,9 @@ export function HomeFeatureDetailContent({ featureName }: { featureName: string 
           </CardContent>
         </Card>
       </section>
+
+      {/* Open Recommendations */}
+      <OpenRecommendationsCard homeFeature={featureName} />
 
       {/* Maintenance Section */}
       <section>

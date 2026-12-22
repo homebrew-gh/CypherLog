@@ -8,7 +8,12 @@ import {
   parseUsageReading,
 } from './useMaintenance';
 import { toast } from './useToast';
-import type { MaintenancePart, MaintenanceSchedule, Vehicle } from '@/lib/types';
+import type {
+  MaintenancePart,
+  MaintenanceRecommendation,
+  MaintenanceSchedule,
+  Vehicle,
+} from '@/lib/types';
 
 export interface CompleteMaintenanceParams {
   maintenance: MaintenanceSchedule;
@@ -16,7 +21,10 @@ export interface CompleteMaintenanceParams {
   completedDate?: string;
   usageReading?: string;
   notes?: string;
+  cost?: string;
   parts?: MaintenancePart[];
+  receiptImetaRow?: string[];
+  recommendations?: MaintenanceRecommendation[];
 }
 
 export function useQuickCompleteMaintenance() {
@@ -31,7 +39,10 @@ export function useQuickCompleteMaintenance() {
     completedDate,
     usageReading,
     notes,
+    cost,
     parts,
+    receiptImetaRow,
+    recommendations,
   }: CompleteMaintenanceParams): Promise<boolean> => {
     if (inFlightRef.current.has(maintenance.id)) return false;
 
@@ -54,6 +65,11 @@ export function useQuickCompleteMaintenance() {
         readingToSave,
         notes,
         parts && parts.length > 0 ? parts : undefined,
+        receiptImetaRow,
+        {
+          cost,
+          recommendations,
+        },
       );
 
       let usageLabel = '';

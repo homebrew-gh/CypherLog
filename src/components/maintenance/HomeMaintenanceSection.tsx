@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock,
+  DollarSign,
   Home,
   Package,
   Plus,
@@ -18,6 +19,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { MaintenanceDialog } from '@/components/MaintenanceDialog';
 import { LogHomeMaintenanceDialog } from '@/components/LogHomeMaintenanceDialog';
 import { MaintenanceReceiptThumb } from '@/components/MaintenanceReceiptThumb';
+import { useCurrency } from '@/hooks/useCurrency';
 import { useCustomHomeFeatures } from '@/hooks/useCustomHomeFeatures';
 import {
   formatDueDate,
@@ -25,6 +27,7 @@ import {
   resolveCombinedMaintenanceStatus,
 } from '@/hooks/useMaintenance';
 import { QuickCompleteButton } from './QuickCompleteButton';
+import { OpenRecommendationsCard } from './OpenRecommendationsCard';
 import { MaintenanceItem } from './MaintenanceRowItems';
 import { AddHomeMaintenanceDialog } from './MaintenanceAddDialogs';
 import { sortCompletionsNewestFirst } from './maintenanceHelpers';
@@ -40,6 +43,7 @@ interface HomeMaintenanceSectionProps {
 
 export const HomeMaintenanceSection = forwardRef<HTMLDivElement, HomeMaintenanceSectionProps>(
   ({ appliances, homeMaintenance, completions, showArchived, onViewMaintenance }, ref) => {
+    const { formatForDisplay } = useCurrency();
     const { allHomeFeatures } = useCustomHomeFeatures();
     const [addMaintenanceDialogOpen, setAddMaintenanceDialogOpen] = useState(false);
     const [logDialogOpen, setLogDialogOpen] = useState(false);
@@ -159,6 +163,12 @@ export const HomeMaintenanceSection = forwardRef<HTMLDivElement, HomeMaintenance
           </Button>
         </div>
 
+        <OpenRecommendationsCard
+          scope="home"
+          title="Open Home Recommendations"
+          compact
+        />
+
         <div className="grid lg:grid-cols-2 gap-4">
           <div className="space-y-4">
             <Card className="bg-card border-border">
@@ -251,6 +261,7 @@ export const HomeMaintenanceSection = forwardRef<HTMLDivElement, HomeMaintenance
                   <ScrollArea className="h-[180px]">
                     <div className="space-y-2 pr-4">
                       {recentlyCompleted.map(({ completion, maintenance: maint, appliance }) => {
+                        const openRecCount = completion.recommendations?.filter((r) => r.status === 'open').length ?? 0;
                         const rowBody = (
                           <>
                             <div className="flex items-start justify-between gap-2">
@@ -266,6 +277,29 @@ export const HomeMaintenanceSection = forwardRef<HTMLDivElement, HomeMaintenance
                                 <span className="text-xs text-green-700 dark:text-green-300">{completion.completedDate}</span>
                               </div>
                             </div>
+                            {(completion.cost || openRecCount > 0) && (
+                              <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                {completion.cost && (
+                                  <span className="text-[11px] font-medium text-green-700 dark:text-green-300 inline-flex items-center gap-0.5">
+                                    <DollarSign className="h-3 w-3" />
+                                    {formatForDisplay(completion.cost, completion.currency)}
+                                  </span>
+                                )}
+                                {openRecCount > 0 && (
+                                  <Badge
+                                    variant="outline"
+                                    className="text-[10px] px-1.5 py-0 bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-900/50 dark:text-amber-200 dark:border-amber-800"
+                                  >
+                                    {openRecCount} follow-up{openRecCount !== 1 ? 's' : ''}
+                                  </Badge>
+                                )}
+                              </div>
+                            )}
+                            {completion.notes && (
+                              <p className="text-xs text-green-700/80 dark:text-green-400/80 mt-1 truncate">
+                                {completion.notes}
+                              </p>
+                            )}
                             <MaintenanceReceiptThumb completion={completion} className="mt-1" />
                           </>
                         );

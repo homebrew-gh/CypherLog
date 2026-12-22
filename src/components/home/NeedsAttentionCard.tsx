@@ -6,6 +6,7 @@ import {
   Check,
   CheckCircle2,
   ChevronRight,
+  ClipboardList,
   FolderKanban,
   Loader2,
   PawPrint,
@@ -18,6 +19,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { useAttentionItems, type AttentionCategory, type AttentionItem } from '@/hooks/useAttentionItems';
+import { useMaintenanceCompletionActions } from '@/hooks/useMaintenanceCompletions';
 import { formatDueDate } from '@/hooks/useMaintenance';
 import { useProjectTaskActions } from '@/hooks/useProjectTasks';
 import { toast } from '@/hooks/useToast';
@@ -31,6 +33,7 @@ const DEFAULT_VISIBLE_COUNT = 6;
 const CATEGORY_ICONS: Record<AttentionCategory, React.ComponentType<{ className?: string }>> = {
   'home-maintenance': Wrench,
   'vehicle-maintenance': Car,
+  'maintenance-recommendation': ClipboardList,
   warranty: Shield,
   'vehicle-expiry': Car,
   'pet-followup': PawPrint,
@@ -45,7 +48,11 @@ function matchesFilter(item: AttentionItem, filter: FilterGroup): boolean {
     case 'overdue':
       return item.severity === 'overdue';
     case 'maintenance':
-      return item.category === 'home-maintenance' || item.category === 'vehicle-maintenance';
+      return (
+        item.category === 'home-maintenance' ||
+        item.category === 'vehicle-maintenance' ||
+        item.category === 'maintenance-recommendation'
+      );
     case 'expiries':
       return item.category === 'warranty' || item.category === 'vehicle-expiry';
     case 'pets':
@@ -62,9 +69,11 @@ interface NeedsAttentionCardProps {
 export function NeedsAttentionCard({ onViewMaintenance }: NeedsAttentionCardProps) {
   const { items, overdueCount, dueSoonCount, isLoading } = useAttentionItems();
   const { toggleTaskComplete } = useProjectTaskActions();
+  const { updateRecommendationStatus } = useMaintenanceCompletionActions();
   const [selectedFilter, setSelectedFilter] = useState<FilterGroup>('all');
   const [expanded, setExpanded] = useState(false);
   const [completingTaskIds, setCompletingTaskIds] = useState<Set<string>>(() => new Set());
+  const [completingRecKeys, setCompletingRecKeys] = useState<Set<string>>(() => new Set());
 
   const groupCounts = useMemo(() => ({
     maintenance: items.filter((i) => matchesFilter(i, 'maintenance')).length,
@@ -123,6 +132,35 @@ export function NeedsAttentionCard({ onViewMaintenance }: NeedsAttentionCardProp
       setCompletingTaskIds((prev) => {
         const next = new Set(prev);
         next.delete(task.id);
+        return next;
+      });
+    }
+  };
+
+  const handleCompleteRecommendation = async (rec: NonNullable<AttentionItem['recommendation']>) => {
+    const key = `${rec.completionId}:${rec.recommendationId}`;
+    if (completingRecKeys.has(key)) return;
+    setCompletingRecKeys((prev) => {
+      const next = new Set(prev);
+      next.add(key);
+      return next;
+    });
+    try {
+      await updateRecommendationStatus(rec.completionId, rec.recommendationId, 'done');
+      toast({
+        title: 'Recommendation completed',
+        description: `"${rec.text}" marked done.`,
+      });
+    } catch {
+      toast({
+        title: 'Error',
+        description: 'Failed to update recommendation. Please try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      setCompletingRecKeys((prev) => {
+        const next = new Set(prev);
+        next.delete(key);
         return next;
       });
     }
@@ -286,7 +324,7 @@ export function NeedsAttentionCard({ onViewMaintenance }: NeedsAttentionCardProp
                   className="flex items-center gap-2 flex-1 min-w-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring hover:opacity-90"
                 >
                   {body}
-                  {!item.task && (
+                  {!item.task && !item.recommendation && (
                     <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
                   )}
                 </Link>
@@ -321,6 +359,29 @@ export function NeedsAttentionCard({ onViewMaintenance }: NeedsAttentionCardProp
                   )}
                 </Button>
               )}
+
+              {item.recommendation && (() => {
+                const rec = item.recommendation;
+                const isRecCompleting = completingRecKeys.has(`${rec.completionId}:${rec.recommendationId}`);
+                return (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    disabled={isRecCompleting}
+                    aria-label={`Mark ${rec.text} done`}
+                    title="Mark recommendation done"
+                    onClick={() => void handleCompleteRecommendation(rec)}
+                    className="h-8 w-8 p-0 rounded-full shrink-0 border-green-600/30 text-green-700 hover:bg-green-600 hover:text-white hover:border-green-600 dark:border-green-500/40 dark:text-green-400 dark:hover:bg-green-600 dark:hover:text-white"
+                  >
+                    {isRecCompleting ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Check className="h-3.5 w-3.5" />
+                    )}
+                  </Button>
+                );
+              })()}
             </div>
           );
         })}

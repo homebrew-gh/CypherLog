@@ -1,11 +1,25 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { format } from 'date-fns';
-import { Home, Wrench, Plus, X, Package, Building2, TreePine } from 'lucide-react';
+import {
+  Home,
+  Wrench,
+  Plus,
+  X,
+  Package,
+  Building2,
+  TreePine,
+  Receipt,
+  ImagePlus,
+  Info,
+  DollarSign,
+  StickyNote,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DateInput } from '@/components/ui/date-input';
 import { useAppliances } from '@/hooks/useAppliances';
@@ -14,7 +28,11 @@ import { useCustomHomeFeatures } from '@/hooks/useCustomHomeFeatures';
 import { useMaintenanceActions } from '@/hooks/useMaintenance';
 import { useMaintenanceCompletionActions } from '@/hooks/useMaintenanceCompletions';
 import { useCurrency } from '@/hooks/useCurrency';
+import { RECEIPT_FILE_ACCEPT, useReceiptPicker } from '@/hooks/useReceiptPicker';
 import { toast } from '@/hooks/useToast';
+import { OpenRecommendationsBanner } from '@/components/maintenance/OpenRecommendationsBanner';
+import { RecommendationDraftEditor } from '@/components/maintenance/RecommendationDraftEditor';
+import { useRecommendationDrafts } from '@/hooks/useRecommendationDrafts';
 import type { MaintenancePart } from '@/lib/types';
 
 interface LogHomeMaintenanceDialogProps {
@@ -22,6 +40,9 @@ interface LogHomeMaintenanceDialogProps {
   onClose: () => void;
   preselectedApplianceId?: string;
   preselectedHomeFeature?: string;
+  initialDescription?: string;
+  initialCost?: string;
+  onLogged?: (maintenanceId: string, completionId: string) => void | Promise<void>;
 }
 
 // Special value for "Add custom feature" option
@@ -32,11 +53,14 @@ function getTodayFormatted(): string {
   return format(new Date(), 'MM/dd/yyyy');
 }
 
-export function LogHomeMaintenanceDialog({ 
-  isOpen, 
-  onClose, 
+export function LogHomeMaintenanceDialog({
+  isOpen,
+  onClose,
   preselectedApplianceId,
-  preselectedHomeFeature 
+  preselectedHomeFeature,
+  initialDescription,
+  initialCost,
+  onLogged,
 }: LogHomeMaintenanceDialogProps) {
   const { data: appliances = [] } = useAppliances();
   const { data: companies = [] } = useCompanies();
@@ -44,8 +68,14 @@ export function LogHomeMaintenanceDialog({
   const { createMaintenance } = useMaintenanceActions();
   const { createCompletion } = useMaintenanceCompletionActions();
   const { formatForDisplay } = useCurrency();
+  const receipt = useReceiptPicker();
+  const { isAndroidApp, resetReceipt } = receipt;
+  const recDrafts = useRecommendationDrafts();
+  const { reset: resetRecommendations } = recDrafts;
+  const prevIsOpenRef = useRef(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitStep, setSubmitStep] = useState<'upload' | 'save' | null>(null);
   const [showCustomFeatureInput, setShowCustomFeatureInput] = useState(false);
   const [customFeatureName, setCustomFeatureName] = useState('');
 
@@ -54,6 +84,8 @@ export function LogHomeMaintenanceDialog({
     homeFeature: '',
     companyId: '',
     description: '',
+    cost: '',
+    notes: '',
     completedDate: getTodayFormatted(),
   });
 
@@ -65,23 +97,28 @@ export function LogHomeMaintenanceDialog({
   // Get the selected appliance
   const selectedAppliance = appliances.find(a => a.id === formData.applianceId);
 
-  // Reset form when dialog opens
+  // Reset only on closed → open so returning from Android's native file picker doesn't wipe state.
   useEffect(() => {
-    if (isOpen) {
-      setFormData({
-        applianceId: preselectedApplianceId || '',
-        homeFeature: preselectedHomeFeature || '',
-        companyId: '',
-        description: '',
-        completedDate: getTodayFormatted(),
-      });
-      setParts([]);
-      setShowAddPart(false);
-      setNewPart({ name: '', partNumber: '', cost: '' });
-      setShowCustomFeatureInput(false);
-      setCustomFeatureName('');
-    }
-  }, [isOpen, preselectedApplianceId, preselectedHomeFeature]);
+    const opening = isOpen && !prevIsOpenRef.current;
+    prevIsOpenRef.current = isOpen;
+    if (!opening) return;
+    setFormData({
+      applianceId: preselectedApplianceId || '',
+      homeFeature: preselectedHomeFeature || '',
+      companyId: '',
+      description: initialDescription || '',
+      cost: initialCost || '',
+      notes: '',
+      completedDate: getTodayFormatted(),
+    });
+    setParts([]);
+    setShowAddPart(false);
+    setNewPart({ name: '', partNumber: '', cost: '' });
+    setShowCustomFeatureInput(false);
+    setCustomFeatureName('');
+    resetReceipt();
+    resetRecommendations();
+  }, [isOpen, preselectedApplianceId, preselectedHomeFeature, initialDescription, initialCost, resetReceipt, resetRecommendations]);
 
   const handleHomeFeatureChange = (value: string) => {
     if (value === ADD_CUSTOM_FEATURE) {
@@ -109,16 +146,13 @@ export function LogHomeMaintenanceDialog({
       return;
     }
 
-    // Check if it already exists
     if (allHomeFeatures.some(f => f.toLowerCase() === trimmed.toLowerCase())) {
-      // Just select it
       setFormData(prev => ({ ...prev, homeFeature: allHomeFeatures.find(f => f.toLowerCase() === trimmed.toLowerCase()) || trimmed }));
     } else {
-      // Add to custom features and select it
       addCustomHomeFeature(trimmed);
       setFormData(prev => ({ ...prev, homeFeature: trimmed }));
     }
-    
+
     setShowCustomFeatureInput(false);
     setCustomFeatureName('');
     toast({
@@ -137,8 +171,8 @@ export function LogHomeMaintenanceDialog({
       return;
     }
 
-    setParts(prev => [...prev, { 
-      name: newPart.name.trim(), 
+    setParts(prev => [...prev, {
+      name: newPart.name.trim(),
       partNumber: newPart.partNumber?.trim() || undefined,
       cost: newPart.cost?.trim() || undefined,
     }]);
@@ -180,7 +214,22 @@ export function LogHomeMaintenanceDialog({
     }
 
     setIsSubmitting(true);
+    setSubmitStep(receipt.receiptFile ? 'upload' : 'save');
     try {
+      let receiptImetaRow: string[] | undefined;
+      if (receipt.receiptFile) {
+        try {
+          receiptImetaRow = await receipt.uploadSelectedReceipt();
+          setSubmitStep('save');
+        } catch {
+          setIsSubmitting(false);
+          setSubmitStep(null);
+          return;
+        }
+      }
+
+      const finalRecommendations = recDrafts.getFinalItems();
+
       // Create a log-only maintenance schedule
       const maintenanceId = await createMaintenance({
         applianceId: formData.applianceId || undefined,
@@ -190,14 +239,21 @@ export function LogHomeMaintenanceDialog({
         isLogOnly: true,
       });
 
-      // Create the completion record with parts
-      await createCompletion(
+      // Create the completion record with notes, cost, parts, receipt, and recommendations
+      const completionId = await createCompletion(
         maintenanceId,
         formData.completedDate,
         undefined, // no mileage for home maintenance
-        undefined, // notes
-        parts.length > 0 ? parts : undefined
+        formData.notes.trim() || undefined,
+        parts.length > 0 ? parts : undefined,
+        receiptImetaRow,
+        {
+          cost: formData.cost.trim() || undefined,
+          recommendations: finalRecommendations.length > 0 ? finalRecommendations : undefined,
+        },
       );
+
+      await onLogged?.(maintenanceId, completionId);
 
       const itemName = selectedAppliance?.model || formData.homeFeature || 'home';
       toast({
@@ -213,6 +269,7 @@ export function LogHomeMaintenanceDialog({
       });
     } finally {
       setIsSubmitting(false);
+      setSubmitStep(null);
     }
   };
 
@@ -220,8 +277,36 @@ export function LogHomeMaintenanceDialog({
   const canSubmit = (formData.applianceId || formData.homeFeature) && formData.description.trim() && formData.completedDate;
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-[95vw] sm:max-w-lg max-h-[90dvh] overflow-y-auto">
+    <>
+    {!isAndroidApp && (
+      <input
+        ref={receipt.receiptInputRef}
+        type="file"
+        accept={RECEIPT_FILE_ACCEPT}
+        className="sr-only"
+        tabIndex={-1}
+        onChange={receipt.handleReceiptChange}
+      />
+    )}
+
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open && !isAndroidApp) {
+          onClose();
+        }
+      }}
+    >
+      <DialogContent
+        hideCloseButton={isAndroidApp}
+        className="max-w-[95vw] sm:max-w-lg max-h-[90dvh] overflow-y-auto"
+        onPointerDownOutside={(e) => e.preventDefault()}
+        onFocusOutside={(e) => e.preventDefault()}
+        onInteractOutside={(e) => e.preventDefault()}
+        onEscapeKeyDown={(e) => {
+          if (isAndroidApp) e.preventDefault();
+        }}
+      >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Wrench className="h-5 w-5 text-primary" />
@@ -257,8 +342,8 @@ export function LogHomeMaintenanceDialog({
                 <Button onClick={handleAddCustomFeature} size="icon">
                   <Plus className="h-4 w-4" />
                 </Button>
-                <Button 
-                  variant="outline" 
+                <Button
+                  variant="outline"
                   onClick={() => {
                     setShowCustomFeatureInput(false);
                     setCustomFeatureName('');
@@ -334,6 +419,12 @@ export function LogHomeMaintenanceDialog({
             </p>
           )}
 
+          {/* Open recommendations recall banner */}
+          <OpenRecommendationsBanner
+            applianceId={formData.applianceId || undefined}
+            homeFeature={formData.homeFeature || undefined}
+          />
+
           {/* Description */}
           <div className="space-y-2">
             <Label htmlFor="description">Description *</Label>
@@ -342,8 +433,54 @@ export function LogHomeMaintenanceDialog({
               value={formData.description}
               onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
               placeholder="Describe the maintenance performed (e.g., Changed HVAC filter, Cleaned gutters)"
-              rows={3}
+              rows={2}
             />
+          </div>
+
+          {/* Receipt attachment (shared web + Android picker) */}
+          <div className="space-y-2">
+            <Label className="flex items-center gap-2">
+              <Receipt className="h-4 w-4" />
+              Add receipt (optional)
+            </Label>
+            {!receipt.canUploadReceipt ? (
+              <Alert>
+                <Info className="h-4 w-4" />
+                <AlertTitle className="text-sm">Receipt attachment</AlertTitle>
+                <AlertDescription className="text-xs">
+                  File uploads are only available to household owners and contributors.
+                </AlertDescription>
+              </Alert>
+            ) : (
+              <div className="space-y-2">
+                {receipt.receiptFile ? (
+                  <div className="flex items-center gap-2 flex-wrap rounded-md border p-2 bg-muted/30">
+                    <span className="text-sm truncate flex-1 min-w-0">{receipt.receiptFile.name}</span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="shrink-0"
+                      onClick={() => receipt.setReceiptFile(null)}
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-full sm:w-auto"
+                    onClick={receipt.handleChooseReceipt}
+                    disabled={receipt.isPickingReceipt}
+                  >
+                    <ImagePlus className="h-4 w-4 mr-2" />
+                    {receipt.isPickingReceipt ? 'Opening picker...' : 'Choose receipt (image or PDF)'}
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Service Provider / Company */}
@@ -384,7 +521,7 @@ export function LogHomeMaintenanceDialog({
               <Package className="h-4 w-4" />
               Parts Used
             </Label>
-            
+
             {/* List of added parts */}
             {parts.length > 0 && (
               <div className="space-y-2">
@@ -475,6 +612,43 @@ export function LogHomeMaintenanceDialog({
             )}
           </div>
 
+          {/* Total Cost */}
+          <div className="space-y-2">
+            <Label htmlFor="homeTotalCost" className="flex items-center gap-2">
+              <DollarSign className="h-4 w-4" />
+              Total Cost (optional)
+            </Label>
+            <Input
+              id="homeTotalCost"
+              value={formData.cost}
+              onChange={(e) => setFormData(prev => ({ ...prev, cost: e.target.value }))}
+              placeholder="e.g., $125.00"
+            />
+          </div>
+
+          {/* Service Notes */}
+          <div className="space-y-2">
+            <Label htmlFor="homeServiceNotes" className="flex items-center gap-2">
+              <StickyNote className="h-4 w-4" />
+              Service Notes (optional)
+            </Label>
+            <Textarea
+              id="homeServiceNotes"
+              value={formData.notes}
+              onChange={(e) => setFormData(prev => ({ ...prev, notes: e.target.value }))}
+              placeholder="Technician findings, measurements, follow-up observations..."
+              rows={3}
+            />
+          </div>
+
+          {/* Recommendations / Follow-Ups */}
+          <RecommendationDraftEditor
+            draftState={recDrafts}
+            isVehicle={false}
+            disabled={isSubmitting}
+            idPrefix="log-home-rec"
+          />
+
           {/* Date */}
           <DateInput
             id="completedDate"
@@ -487,11 +661,15 @@ export function LogHomeMaintenanceDialog({
 
         {/* Action Buttons */}
         <div className="flex justify-start gap-2 pt-4 border-t">
-          <Button 
-            onClick={handleSubmit} 
+          <Button
+            onClick={handleSubmit}
             disabled={isSubmitting || !canSubmit}
           >
-            {isSubmitting ? 'Saving...' : 'Log Maintenance'}
+            {isSubmitting
+              ? submitStep === 'upload'
+                ? 'Uploading receipt...'
+                : 'Saving & syncing...'
+              : 'Log Maintenance'}
           </Button>
           <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
             Cancel
@@ -499,5 +677,6 @@ export function LogHomeMaintenanceDialog({
         </div>
       </DialogContent>
     </Dialog>
+    </>
   );
 }

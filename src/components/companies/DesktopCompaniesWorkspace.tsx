@@ -87,6 +87,7 @@ import {
 import { useAppliances } from '@/hooks/useAppliances';
 import { useVehicles } from '@/hooks/useVehicles';
 import { useProjects } from '@/hooks/useProjects';
+import { PaymentsCard } from '@/components/payments/PaymentsCard';
 import { useCurrency } from '@/hooks/useCurrency';
 import { toast } from '@/hooks/useToast';
 import { logger } from '@/lib/logger';
@@ -1012,6 +1013,8 @@ export function DesktopCompaniesWorkspace({ scrollTarget }: DesktopCompaniesWork
                     </ul>
                   )}
                 </section>
+
+                <PaymentsCard type="company" id={selected.id} flat />
 
                 {/* Invoices on File */}
                 {selected.invoices && selected.invoices.length > 0 && (

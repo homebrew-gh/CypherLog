@@ -12,6 +12,7 @@ let entryCurrency = 'USD';
 vi.mock('@/contexts/UserPreferencesContext', () => ({ useUserPreferences: () => ({ preferences: { entryCurrency, displayCurrency: entryCurrency } }) }));
 
 import { ConnectedAppsPanel } from '@/components/settings/ConnectedAppsPanel';
+import workspace from '@/components/companies/DesktopCompaniesWorkspace.tsx?raw';
 import { PaymentsCard } from './PaymentsCard';
 
 const show = (ui: React.ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
@@ -42,6 +43,15 @@ describe('the payments section', () => {
     expect(screen.getByText(/Links are made and changed in FiatLife/)).toBeInTheDocument();
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByText('Budget')).toBeNull();
+  });
+
+  it('is a plain section, without a box, in the desktop Companies view', async () => {
+    get.mockResolvedValue(PAID);
+    const { container } = show(<PaymentsCard type="company" id="c1" flat />);
+    expect(await screen.findByRole('link', { name: /Acme Plumbing/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Payments from FiatLife' })).toBeInTheDocument();
+    expect(container.querySelector('.bg-card')).toBeNull();
+    expect(workspace).toMatch(/<PaymentsCard type="company" id=\{selected\.id\} flat \/>/);
   });
 
   it('shows a project its budget and what is left, in dollars only', async () => {

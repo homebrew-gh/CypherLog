@@ -1,3 +1,4 @@
+import { getPropertyWifiNetworks } from '@/lib/propertyWifi';
 import type { Company, Pet, Property } from '@/lib/types';
 
 export const EMERGENCY_SERVICE_TYPES = new Set<string>([
@@ -66,12 +67,14 @@ export function buildQuickReferenceText({
   if (property?.waterShutoff) essentialLines.push(`Water shutoff: ${property.waterShutoff}`);
   if (property?.gasShutoff) essentialLines.push(`Gas shutoff: ${property.gasShutoff}`);
   if (property?.breakerPanel) essentialLines.push(`Breaker panel: ${property.breakerPanel}`);
-  if (property?.wifiNetwork) {
-    const wifiLine =
-      options.includeWifiPassword && property.wifiPassword
-        ? `Wi-Fi: ${property.wifiNetwork} (Password: ${property.wifiPassword})`
-        : `Wi-Fi: ${property.wifiNetwork}`;
-    essentialLines.push(wifiLine);
+  for (const net of getPropertyWifiNetworks(property)) {
+    const prefix = net.label ? `Wi-Fi (${net.label})` : 'Wi-Fi';
+    const body =
+      options.includeWifiPassword && net.password
+        ? `${net.ssid} (Password: ${net.password})`
+        : net.ssid;
+    const noteSuffix = net.notes ? ` — ${net.notes}` : '';
+    essentialLines.push(`${prefix}: ${body}${noteSuffix}`);
   }
   if (property?.trashSchedule) essentialLines.push(`Trash & recycling: ${property.trashSchedule}`);
   if (options.includeEntryNotes && property?.entryNotes) {

@@ -35,6 +35,7 @@ import { useProperty, useProperties } from '@/hooks/useProperty';
 import { usePets } from '@/hooks/usePets';
 import { useCompanies } from '@/hooks/useCompanies';
 import { toast } from '@/hooks/useToast';
+import { getPropertyWifiNetworks } from '@/lib/propertyWifi';
 import {
   buildQuickReferenceText,
   isEmergencyCompany,
@@ -106,11 +107,13 @@ function QuickReferenceContent() {
     return <DetailLoadingSkeleton />;
   }
 
+  const wifiNetworks = getPropertyWifiNetworks(property);
+
   const hasAnyEssentials = Boolean(
     property?.waterShutoff ||
       property?.gasShutoff ||
       property?.breakerPanel ||
-      property?.wifiNetwork ||
+      wifiNetworks.length > 0 ||
       property?.trashSchedule ||
       (options.includeEntryNotes && property?.entryNotes),
   );
@@ -399,21 +402,35 @@ function QuickReferenceContent() {
                     </div>
                   )}
 
-                  {property?.wifiNetwork && (
-                    <div className="flex items-start gap-2.5">
+                  {wifiNetworks.length > 0 && (
+                    <div className={wifiNetworks.length > 1 ? 'flex items-start gap-2.5 sm:col-span-2' : 'flex items-start gap-2.5'}>
                       <Wifi className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-                      <div>
+                      <div className="space-y-2 min-w-0 flex-1">
                         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                          Wi-Fi
+                          {wifiNetworks.length > 1 ? 'Wi-Fi Networks' : 'Wi-Fi'}
                         </p>
-                        <p className="text-foreground">
-                          {property.wifiNetwork}
-                          {options.includeWifiPassword && property.wifiPassword && (
-                            <span className="block font-mono text-xs mt-0.5">
-                              Password: {property.wifiPassword}
-                            </span>
-                          )}
-                        </p>
+                        <div className="space-y-1.5">
+                          {wifiNetworks.map((net) => (
+                            <div key={net.id} className="text-foreground">
+                              <p className="flex items-center flex-wrap gap-1.5">
+                                {net.label && (
+                                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-medium">
+                                    {net.label}
+                                  </Badge>
+                                )}
+                                <span>{net.ssid}</span>
+                                {net.notes && (
+                                  <span className="text-xs text-muted-foreground">— {net.notes}</span>
+                                )}
+                              </p>
+                              {options.includeWifiPassword && net.password && (
+                                <p className="font-mono text-xs mt-0.5 text-muted-foreground">
+                                  Password: <span className="text-foreground">{net.password}</span>
+                                </p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     </div>
                   )}

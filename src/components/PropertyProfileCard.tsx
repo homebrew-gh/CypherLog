@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PropertyEditDialog } from '@/components/PropertyEditDialog';
 import { useProperty, useProperties } from '@/hooks/useProperty';
+import { getPropertyWifiNetworks } from '@/lib/propertyWifi';
 import { toast } from '@/hooks/useToast';
 
 export function PropertyProfileCard() {
@@ -31,20 +32,29 @@ export function PropertyProfileCard() {
   const { isLoading } = useProperties();
   const [editOpen, setEditOpen] = useState(false);
   const [editTab, setEditTab] = useState<'details' | 'essentials'>('details');
-  const [showWifiPassword, setShowWifiPassword] = useState(false);
-  const [copiedWifi, setCopiedWifi] = useState(false);
+  const [shownWifiIds, setShownWifiIds] = useState<Set<string>>(() => new Set());
+  const [copiedWifiId, setCopiedWifiId] = useState<string | null>(null);
 
   const openEdit = (tab: 'details' | 'essentials' = 'details') => {
     setEditTab(tab);
     setEditOpen(true);
   };
 
-  const handleCopyWifi = async (password: string) => {
+  const toggleWifiPassword = (id: string) => {
+    setShownWifiIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const handleCopyWifi = async (id: string, password: string) => {
     try {
       await navigator.clipboard.writeText(password);
-      setCopiedWifi(true);
+      setCopiedWifiId(id);
       toast({ title: 'Copied', description: 'Wi-Fi password copied to clipboard.' });
-      setTimeout(() => setCopiedWifi(false), 1800);
+      setTimeout(() => setCopiedWifiId((cur) => (cur === id ? null : cur)), 1800);
     } catch {
       toast({
         title: 'Copy failed',
@@ -67,6 +77,8 @@ export function PropertyProfileCard() {
     );
   }
 
+  const wifiNetworks = getPropertyWifiNetworks(property);
+
   const hasAnyDetails =
     property &&
     (property.yearBuilt != null ||
@@ -88,7 +100,7 @@ export function PropertyProfileCard() {
       property.waterShutoff ||
         property.gasShutoff ||
         property.breakerPanel ||
-        property.wifiNetwork ||
+        wifiNetworks.length > 0 ||
         property.trashSchedule ||
         property.entryNotes ||
         property.emergencyContacts,
@@ -100,7 +112,7 @@ export function PropertyProfileCard() {
       property.waterShutoff ||
         property.gasShutoff ||
         property.breakerPanel ||
-        property.wifiNetwork ||
+        wifiNetworks.length > 0 ||
         property.trashSchedule,
     );
 
@@ -235,43 +247,60 @@ export function PropertyProfileCard() {
                           </span>
                         </div>
                       )}
-                      {property.wifiNetwork && (
-                        <div className="flex items-start gap-1.5 sm:col-span-2">
-                          <Wifi className="h-3.5 w-3.5 text-primary shrink-0 mt-0.5" />
-                          <div className="flex items-center flex-wrap gap-x-2 gap-y-1">
-                            <span>
-                              <span className="font-medium text-foreground">Wi-Fi:</span> {property.wifiNetwork}
-                            </span>
-                            {property.wifiPassword && (
-                              <span className="inline-flex items-center gap-1 font-mono bg-muted/60 px-1.5 py-0.5 rounded">
-                                <span>{showWifiPassword ? property.wifiPassword : '••••••••'}</span>
-                                <button
-                                  type="button"
-                                  onClick={() => setShowWifiPassword((v) => !v)}
-                                  className="text-muted-foreground hover:text-foreground"
-                                  aria-label={showWifiPassword ? 'Hide Wi-Fi password' : 'Show Wi-Fi password'}
-                                >
-                                  {showWifiPassword ? (
-                                    <EyeOff className="h-3 w-3" />
-                                  ) : (
-                                    <Eye className="h-3 w-3" />
+                      {wifiNetworks.length > 0 && (
+                        <div className="sm:col-span-2 space-y-1.5">
+                          {wifiNetworks.map((net) => {
+                            const isShown = shownWifiIds.has(net.id);
+                            const isCopied = copiedWifiId === net.id;
+                            return (
+                              <div key={net.id} className="flex items-start gap-1.5">
+                                <Wifi className="h-3.5 w-3.5 text-primary shrink-0 mt-0.5" />
+                                <div className="flex items-center flex-wrap gap-x-2 gap-y-1">
+                                  <span className="inline-flex items-center flex-wrap gap-1.5">
+                                    <span className="font-medium text-foreground">Wi-Fi:</span>
+                                    {net.label && (
+                                      <span className="px-1.5 py-0.5 rounded bg-muted text-[10px] font-medium text-muted-foreground uppercase tracking-wide">
+                                        {net.label}
+                                      </span>
+                                    )}
+                                    <span>{net.ssid}</span>
+                                  </span>
+                                  {net.password && (
+                                    <span className="inline-flex items-center gap-1 font-mono bg-muted/60 px-1.5 py-0.5 rounded">
+                                      <span>{isShown ? net.password : '••••••••'}</span>
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleWifiPassword(net.id)}
+                                        className="text-muted-foreground hover:text-foreground"
+                                        aria-label={isShown ? 'Hide Wi-Fi password' : 'Show Wi-Fi password'}
+                                      >
+                                        {isShown ? (
+                                          <EyeOff className="h-3 w-3" />
+                                        ) : (
+                                          <Eye className="h-3 w-3" />
+                                        )}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleCopyWifi(net.id, net.password!)}
+                                        className="text-muted-foreground hover:text-foreground"
+                                        aria-label="Copy Wi-Fi password"
+                                      >
+                                        {isCopied ? (
+                                          <Check className="h-3 w-3 text-green-600" />
+                                        ) : (
+                                          <Copy className="h-3 w-3" />
+                                        )}
+                                      </button>
+                                    </span>
                                   )}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleCopyWifi(property.wifiPassword!)}
-                                  className="text-muted-foreground hover:text-foreground"
-                                  aria-label="Copy Wi-Fi password"
-                                >
-                                  {copiedWifi ? (
-                                    <Check className="h-3 w-3 text-green-600" />
-                                  ) : (
-                                    <Copy className="h-3 w-3" />
+                                  {net.notes && (
+                                    <span className="text-[11px] text-muted-foreground">({net.notes})</span>
                                   )}
-                                </button>
-                              </span>
-                            )}
-                          </div>
+                                </div>
+                              </div>
+                            );
+                          })}
                         </div>
                       )}
                     </div>

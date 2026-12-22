@@ -28,9 +28,11 @@ import { PropertyProfileCard } from '@/components/PropertyProfileCard';
 import { MaintenanceDetailDialog } from '@/components/MaintenanceDetailDialog';
 import { MaintenanceDialog } from '@/components/MaintenanceDialog';
 import { NeedsAttentionCard } from '@/components/home/NeedsAttentionCard';
+import { DesktopHomeWorkspace } from '@/components/home/DesktopHomeWorkspace';
 import { DashboardWidgetContent } from '@/components/home/DashboardWidgets';
 import { getWidgetConfig } from '@/components/home/widgetConfig';
 import { useDashboardWidgetDrag } from '@/components/home/useDashboardWidgetDrag';
+import { useIsDesktop } from '@/hooks/useIsDesktop';
 import type { MaintenanceSchedule } from '@/lib/types';
 
 interface HomeTabProps {
@@ -38,7 +40,15 @@ interface HomeTabProps {
   onAddTab: () => void;
 }
 
-export function HomeTab({ onNavigateToTab, onAddTab }: HomeTabProps) {
+export function HomeTab(props: HomeTabProps) {
+  const isDesktop = useIsDesktop();
+  if (isDesktop) {
+    return <DesktopHomeWorkspace {...props} />;
+  }
+  return <MobileHomeTab {...props} />;
+}
+
+function MobileHomeTab({ onNavigateToTab, onAddTab }: HomeTabProps) {
   const { preferences } = useTabPreferences();
   const { data: drafts = [] } = useDrafts();
   const hasActiveTabs = preferences.activeTabs.length > 0;

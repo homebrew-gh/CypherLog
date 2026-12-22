@@ -14,6 +14,7 @@ import { useAllProjectMaterials } from './useProjectMaterials';
 import { useAllProjectEntries } from './useProjectEntries';
 import { useAllProjectResearch } from './useProjectResearch';
 import { useProperty } from './useProperty';
+import { getPropertyWifiNetworks } from '@/lib/propertyWifi';
 import { useCustomHomeFeatures } from './useCustomHomeFeatures';
 import { usePlaceRecords } from './server/usePlaces';
 import type { ServerRecord } from '@/lib/api/records';
@@ -155,7 +156,8 @@ const EMPTY_RESULTS: GroupedSearchResults = {
 
 function searchProperty(property: Property | null, query: string): SearchResult[] {
   if (!property) return [];
-  // Do not index raw wifiPassword for safety.
+  const wifiNetworks = getPropertyWifiNetworks(property);
+  // Do not index raw Wi-Fi passwords for safety.
   const matched = matchesQuery(
     query,
     property.name,
@@ -173,14 +175,14 @@ function searchProperty(property: Property | null, query: string): SearchResult[
     property.waterShutoff,
     property.gasShutoff,
     property.breakerPanel,
-    property.wifiNetwork,
+    ...wifiNetworks.flatMap((n) => [n.ssid, n.label, n.notes]),
     property.trashSchedule,
     property.entryNotes,
     property.emergencyContacts,
     property.waterShutoff ? 'water shutoff valve main' : undefined,
     property.gasShutoff ? 'gas shutoff valve' : undefined,
     property.breakerPanel ? 'breaker electrical panel fuse' : undefined,
-    property.wifiNetwork ? 'wifi wi-fi internet network' : undefined,
+    wifiNetworks.length > 0 ? 'wifi wi-fi internet network' : undefined,
     property.trashSchedule ? 'trash recycling garbage pickup' : undefined,
     property.emergencyContacts || property.entryNotes ? 'emergency sitter contacts house info' : undefined,
   );

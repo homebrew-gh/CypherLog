@@ -18,7 +18,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { ApplianceDialog } from '@/components/ApplianceDialog';
+import { DesktopAppliancesWorkspace } from '@/components/appliances/DesktopAppliancesWorkspace';
 import { useAppliances } from '@/hooks/useAppliances';
+import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { useUserPreferences } from '@/hooks/useTabPreferences';
 import { cn } from '@/lib/utils';
 import { ITEM_CATEGORIES, type Appliance, type ItemCategory } from '@/lib/types';
@@ -31,7 +33,15 @@ interface AppliancesTabProps {
   scrollTarget?: string;
 }
 
-export function AppliancesTab({ scrollTarget }: AppliancesTabProps) {
+export function AppliancesTab(props: AppliancesTabProps) {
+  const isDesktop = useIsDesktop();
+  if (isDesktop) {
+    return <DesktopAppliancesWorkspace {...props} />;
+  }
+  return <MobileAppliancesTab {...props} />;
+}
+
+function MobileAppliancesTab({ scrollTarget }: AppliancesTabProps) {
   const { data: appliances = [], isLoading } = useAppliances();
   const { preferences, setAppliancesViewMode } = useUserPreferences();
   const viewMode = preferences.appliancesViewMode;

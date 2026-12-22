@@ -8,7 +8,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { VehicleDialog } from '@/components/VehicleDialog';
+import { DesktopVehiclesWorkspace } from '@/components/vehicles/DesktopVehiclesWorkspace';
 import { useVehicles } from '@/hooks/useVehicles';
+import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { useUserPreferences } from '@/contexts/UserPreferencesContext';
 import type { Vehicle } from '@/lib/types';
 
@@ -30,7 +32,15 @@ interface VehiclesTabProps {
   scrollTarget?: string;
 }
 
-export function VehiclesTab({ scrollTarget }: VehiclesTabProps) {
+export function VehiclesTab(props: VehiclesTabProps) {
+  const isDesktop = useIsDesktop();
+  if (isDesktop) {
+    return <DesktopVehiclesWorkspace {...props} />;
+  }
+  return <MobileVehiclesTab {...props} />;
+}
+
+function MobileVehiclesTab({ scrollTarget }: VehiclesTabProps) {
   const { data: vehicles = [], isLoading } = useVehicles();
   const { preferences, setVehiclesViewMode } = useUserPreferences();
   const viewMode = preferences.vehiclesViewMode;

@@ -10,18 +10,28 @@ import { MaintenanceDetailDialog } from '@/components/MaintenanceDetailDialog';
 import { CalendarExportDialog } from '@/components/CalendarExportDialog';
 import { HomeMaintenanceSection } from '@/components/maintenance/HomeMaintenanceSection';
 import { VehicleMaintenanceSection } from '@/components/maintenance/VehicleMaintenanceSection';
+import { DesktopMaintenanceWorkspace } from '@/components/maintenance/DesktopMaintenanceWorkspace';
 import { sortMaintenanceByDueDate } from '@/components/maintenance/maintenanceHelpers';
 import { useAppliances } from '@/hooks/useAppliances';
 import { useVehicles } from '@/hooks/useVehicles';
 import { useMaintenance } from '@/hooks/useMaintenance';
 import { useMaintenanceCompletions } from '@/hooks/useMaintenanceCompletions';
+import { useIsDesktop } from '@/hooks/useIsDesktop';
 import type { MaintenanceSchedule } from '@/lib/types';
 
 interface MaintenanceTabProps {
   scrollTarget?: string;
 }
 
-export function MaintenanceTab({ scrollTarget }: MaintenanceTabProps) {
+export function MaintenanceTab(props: MaintenanceTabProps) {
+  const isDesktop = useIsDesktop();
+  if (isDesktop) {
+    return <DesktopMaintenanceWorkspace {...props} />;
+  }
+  return <MobileMaintenanceTab {...props} />;
+}
+
+function MobileMaintenanceTab({ scrollTarget }: MaintenanceTabProps) {
   const { data: appliances = [] } = useAppliances();
   const { data: vehicles = [] } = useVehicles();
   const { data: allMaintenance = [], isLoading } = useMaintenance();

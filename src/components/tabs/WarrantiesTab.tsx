@@ -27,7 +27,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { WarrantyDialog } from '@/components/WarrantyDialog';
+import { DesktopWarrantiesWorkspace } from '@/components/warranties/DesktopWarrantiesWorkspace';
 import { useWarranties, isWarrantyExpired, isWarrantyExpiringSoon, formatWarrantyTimeRemaining } from '@/hooks/useWarranties';
+import { useIsDesktop } from '@/hooks/useIsDesktop';
 import { useUserPreferences } from '@/contexts/UserPreferencesContext';
 import { useAppliances } from '@/hooks/useAppliances';
 import { useVehicles } from '@/hooks/useVehicles';
@@ -59,7 +61,15 @@ interface WarrantiesTabProps {
   scrollTarget?: string;
 }
 
-export function WarrantiesTab({ scrollTarget }: WarrantiesTabProps) {
+export function WarrantiesTab(props: WarrantiesTabProps) {
+  const isDesktop = useIsDesktop();
+  if (isDesktop) {
+    return <DesktopWarrantiesWorkspace {...props} />;
+  }
+  return <MobileWarrantiesTab {...props} />;
+}
+
+function MobileWarrantiesTab({ scrollTarget }: WarrantiesTabProps) {
   const { data: warranties = [], isLoading } = useWarranties();
   const { data: appliances = [] } = useAppliances();
   const { data: vehicles = [] } = useVehicles();

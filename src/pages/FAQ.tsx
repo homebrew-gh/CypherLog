@@ -103,6 +103,11 @@ const FAQ_ITEMS = [
       'Use the Projects tab to create projects with budgets and target dates. Each project includes a progress diary with photos, a task list, materials and expenses (estimated and actual prices roll up into the budget), and research notes with documents and quotes.',
   },
   {
+    question: 'Can I see what I paid a company or for a project?',
+    answer:
+      "Yes, if you use FiatLife on the same server. Link a payment to a company or project in FiatLife, and it shows on that page here, with what is left of the project's budget. You can add a receipt to each payment; receipts are kept only in Cypher Log. Each person connects the two apps once, in both, under Settings → Connected apps.",
+  },
+  {
     question: 'Can I archive items instead of deleting them?',
     answer:
       'Yes. Most records (appliances, vehicles, pets, warranties, maintenance, and projects) can be archived. Archived items stay hidden from the main views and can be included in global search (Cmd+K) or restored later.',

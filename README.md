@@ -8,6 +8,7 @@ Your private home management hub. Track your property, appliances, vehicles, mai
 - **Self-Hosted**: your records and attachments live on your own CypherLog server, usually a StartOS package
 - **Households**: invite family members as owners, contributors or readers; belong to more than one household
 - **Nostr Sign-In**: sign in with a NIP-07 extension, a NIP-46 bunker or Amber on Android; your nsec never leaves your signer. Username and password accounts are there for members without Nostr
+- **Payments from FiatLife**: with [FiatLife](https://github.com/homebrew-gh/fiatlife) on the same server, companies and projects list the payments linked to them, and keep their receipts
 - **Web and Android**: the server serves the web app; the Android app keeps working offline and syncs when it reconnects
 
 ## Getting Started

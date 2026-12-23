@@ -37,6 +37,7 @@ import { LogHomeMaintenanceDialog } from '@/components/LogHomeMaintenanceDialog'
 import { ProjectDialog } from '@/components/ProjectDialog';
 import { MaintenanceReceiptThumb } from '@/components/MaintenanceReceiptThumb';
 import { QuickCompleteButton } from '@/components/maintenance/QuickCompleteButton';
+import { ProjectSpend } from '@/components/payments/ProjectSpend';
 import { useDrafts } from '@/hooks/server/useDrafts';
 import { useTabPreferences, type TabId } from '@/hooks/useTabPreferences';
 import {
@@ -1067,18 +1068,9 @@ export function DesktopHomeWorkspace({ onNavigateToTab, onAddTab }: DesktopHomeW
                         </div>
 
                         <div className="text-right shrink-0 flex items-center gap-3">
-                          {(spentAmount > 0 || budgetAmount > 0) && (
-                            <div className="font-mono text-xs">
-                              <span className="font-medium text-foreground">
-                                {formatForDisplay(String(spentAmount.toFixed(2)))}
-                              </span>
-                              {budgetAmount > 0 && (
-                                <span className="text-muted-foreground">
-                                  {' '}/ {formatForDisplay(String(budgetAmount.toFixed(2)))}
-                                </span>
-                              )}
-                            </div>
-                          )}
+                          <div className="font-mono text-xs font-medium text-foreground">
+                            <ProjectSpend projectId={project.id} materials={spentAmount} budget={budgetAmount} />
+                          </div>
                           <Link
                             to={`/project/${encodeURIComponent(project.id)}`}
                             onClick={(e) => e.stopPropagation()}
@@ -1594,15 +1586,7 @@ export function DesktopHomeWorkspace({ onNavigateToTab, onAddTab }: DesktopHomeW
                               <dd className="font-mono text-foreground mt-0.5">{project.targetCompletionDate}</dd>
                             </div>
                           )}
-                          {(spentAmount > 0 || budgetAmount > 0) && (
-                            <div className="col-span-2">
-                              <dt className="text-muted-foreground">Budget / Spent</dt>
-                              <dd className="font-mono font-medium text-foreground mt-0.5">
-                                {formatForDisplay(String(spentAmount.toFixed(2)))}
-                                {budgetAmount > 0 ? ` / ${formatForDisplay(String(budgetAmount.toFixed(2)))}` : ''}
-                              </dd>
-                            </div>
-                          )}
+                          <ProjectSpend projectId={project.id} materials={spentAmount} budget={budgetAmount} label="Spent / Budget" />
                         </dl>
 
                         {openTasks.length > 0 && (
@@ -1827,9 +1811,7 @@ export function DesktopHomeWorkspace({ onNavigateToTab, onAddTab }: DesktopHomeW
                               <span>
                                 {summary.completedTasks}/{summary.totalTasks} tasks
                               </span>
-                              {summary.spentAmount > 0 && (
-                                <span>{formatForDisplay(String(summary.spentAmount.toFixed(2)))}</span>
-                              )}
+                              <ProjectSpend projectId={summary.project.id} materials={summary.spentAmount} budget={0} />
                             </div>
                           </div>
                         ))}

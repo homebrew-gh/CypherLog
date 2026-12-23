@@ -184,6 +184,7 @@ export function Privacy() {
                 <li>Notification channels you add (Email, Shoutrrr, Webhook, or Nostr DM) receive only generic reminder text — no private record content leaves your server</li>
                 <li>AI assistants or scripts receive only the access granted by the MCP or API token you create</li>
                 <li>Currency exchange rates in Settings are fetched directly from public rate APIs only when you click to refresh them</li>
+                <li>FiatLife, if you connect it, is asked by your server for the payments you linked to a company or project, and can look up their names; receipts you add stay in Cypher Log</li>
                 <li>External links you save on records open only when you click them</li>
               </ul>
               <p>

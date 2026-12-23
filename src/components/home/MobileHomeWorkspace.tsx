@@ -35,6 +35,7 @@ import { LogHomeMaintenanceDialog } from '@/components/LogHomeMaintenanceDialog'
 import { ProjectDialog } from '@/components/ProjectDialog';
 import { MaintenanceReceiptThumb } from '@/components/MaintenanceReceiptThumb';
 import { QuickCompleteButton } from '@/components/maintenance/QuickCompleteButton';
+import { ProjectSpend } from '@/components/payments/ProjectSpend';
 import { useDrafts } from '@/hooks/server/useDrafts';
 import { useTabPreferences, type TabId } from '@/hooks/useTabPreferences';
 import {
@@ -1043,12 +1044,7 @@ export function MobileHomeWorkspace({ onNavigateToTab, onAddTab }: MobileHomeWor
                               {completedTasks}/{totalTasks} tasks
                               {project.targetCompletionDate ? ` · Target ${project.targetCompletionDate}` : ''}
                             </span>
-                            {(spentAmount > 0 || budgetAmount > 0) && (
-                              <span>
-                                {formatForDisplay(String(spentAmount.toFixed(2)))}
-                                {budgetAmount > 0 && ` / ${formatForDisplay(String(budgetAmount.toFixed(2)))}`}
-                              </span>
-                            )}
+                            <ProjectSpend projectId={project.id} materials={spentAmount} budget={budgetAmount} />
                           </div>
                         </Link>
                       );

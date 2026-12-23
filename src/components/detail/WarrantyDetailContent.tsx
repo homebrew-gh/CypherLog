@@ -41,6 +41,7 @@ import {
 import { BlossomDocumentLink } from '@/components/BlossomMedia';
 import { WarrantyDialog } from '@/components/WarrantyDialog';
 import {
+  CopyValueButton,
   DetailField,
   DetailLoadingSkeleton,
   DetailNotFound,
@@ -342,13 +343,16 @@ export function WarrantyDetailContent({ id }: { id: string }) {
                     <p>{warranty.companyName}</p>
                   )}
                   {linkedCompany?.phone && (
-                    <a
-                      href={`tel:${linkedCompany.phone}`}
-                      className="text-sm text-muted-foreground hover:text-primary hover:underline inline-flex items-center gap-1"
-                    >
-                      <Phone className="h-3.5 w-3.5" />
-                      {linkedCompany.phone}
-                    </a>
+                    <div className="flex items-center gap-1.5">
+                      <a
+                        href={`tel:${linkedCompany.phone}`}
+                        className="text-sm text-muted-foreground hover:text-primary hover:underline inline-flex items-center gap-1"
+                      >
+                        <Phone className="h-3.5 w-3.5" />
+                        {linkedCompany.phone}
+                      </a>
+                      <CopyValueButton value={linkedCompany.phone} label="Provider phone" />
+                    </div>
                   )}
                 </div>
               </DetailField>
@@ -374,7 +378,12 @@ export function WarrantyDetailContent({ id }: { id: string }) {
                 </DetailField>
               )}
               {warranty.registrationNumber && (
-                <DetailField icon={<Tag className="h-5 w-5" />} label="Registration Number" mono>
+                <DetailField
+                  icon={<Tag className="h-5 w-5" />}
+                  label="Registration Number"
+                  mono
+                  copyValue={warranty.registrationNumber}
+                >
                   {warranty.registrationNumber}
                 </DetailField>
               )}

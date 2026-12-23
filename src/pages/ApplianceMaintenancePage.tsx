@@ -393,7 +393,7 @@ function ApplianceMaintenanceContent() {
                               {maint ? (
                                 <button
                                   type="button"
-                                  onClick={() => handleOpenCompletion(maint)}
+                                  onClick={() => handleOpenCompletion(maint, completion.id)}
                                   className="font-medium text-sm text-green-800 dark:text-green-200 truncate text-left hover:underline cursor-pointer"
                                 >
                                   {maint.description}

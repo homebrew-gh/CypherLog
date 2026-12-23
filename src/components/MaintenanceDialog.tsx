@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { Info, Home, Car, Plus, TreePine, CheckCircle2, Wrench, X, Package, Calendar } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { Info, Home, Car, Plus, TreePine, CheckCircle2, Wrench, X, Package, Calendar, Gauge } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -10,12 +10,29 @@ import { useAppliances } from '@/hooks/useAppliances';
 import { useVehicles } from '@/hooks/useVehicles';
 import { useCompanies } from '@/hooks/useCompanies';
 import { useCustomHomeFeatures } from '@/hooks/useCustomHomeFeatures';
-import { useMaintenanceActions, calculateNextDueDate, formatDueDate } from '@/hooks/useMaintenance';
+import {
+  useMaintenanceActions,
+  calculateNextDueDate,
+  formatDueDate,
+  formatUsageReading,
+  getTodayFormatted,
+  getVehicleCurrentUsage,
+  getVehicleUsageUnit,
+  parseUsageReading,
+} from '@/hooks/useMaintenance';
 import { useCompletionsByMaintenance, useMaintenanceCompletionActions } from '@/hooks/useMaintenanceCompletions';
 import { useCurrency } from '@/hooks/useCurrency';
 import { toast } from '@/hooks/useToast';
 import { FREQUENCY_UNITS, INTERVAL_TYPES, type MaintenanceSchedule, type MaintenancePart, type IntervalType } from '@/lib/types';
 import { logger } from '@/lib/logger';
+
+type TrackingMode = 'time' | 'usage' | 'both';
+
+const TRACKING_MODES: { value: TrackingMode; label: string }[] = [
+  { value: 'time', label: 'Time' },
+  { value: 'usage', label: 'Mileage / Hours' },
+  { value: 'both', label: 'Both' },
+];
 
 interface MaintenanceDialogProps {
   isOpen: boolean;
@@ -41,9 +58,13 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
   const { createCompletion } = useMaintenanceCompletionActions();
   const { formatForDisplay } = useCurrency();
 
+  const vehiclesRef = useRef(vehicles);
+  vehiclesRef.current = vehicles;
+
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showCustomFeatureInput, setShowCustomFeatureInput] = useState(false);
   const [customFeatureName, setCustomFeatureName] = useState('');
+  const [trackingMode, setTrackingMode] = useState<TrackingMode>('both');
 
   // Parts state
   const [parts, setParts] = useState<MaintenancePart[]>([]);
@@ -62,16 +83,20 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
     mileageInterval: '',
     intervalType: 'miles' as IntervalType,
     lastCompletedDate: '', // Optional initial completion date
+    lastCompletedMileage: '', // Optional initial mileage/hours baseline
   });
 
   const isEditing = !!maintenance;
   const isVehicleMode = mode === 'vehicle' || (isEditing && maintenance.vehicleId);
   const isLogOnly = !!(isEditing && maintenance?.isLogOnly);
+  const showTimeFields = !isLogOnly && (!isVehicleMode || trackingMode === 'time' || trackingMode === 'both');
+  const showUsageFields = !!isVehicleMode && !isLogOnly && (trackingMode === 'usage' || trackingMode === 'both');
 
-  // Get the selected appliance or vehicle for displaying purchase date
+  // Get the selected appliance or vehicle for displaying purchase date / current reading
   const selectedAppliance = appliances.find(a => a.id === formData.applianceId);
   const selectedVehicle = vehicles.find(v => v.id === formData.vehicleId);
   const purchaseDate = isVehicleMode ? selectedVehicle?.purchaseDate : selectedAppliance?.purchaseDate;
+  const selectedVehicleCurrentUsage = getVehicleCurrentUsage(selectedVehicle, { intervalType: formData.intervalType });
 
   // Get completions for this maintenance (only relevant when editing)
   const completions = useCompletionsByMaintenance(maintenance?.id);
@@ -83,16 +108,26 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
   const effectiveLastCompletion = isEditing ? lastCompletionDate : (formData.lastCompletedDate || undefined);
   
   // For preview, use lastCompletedDate if available, otherwise use purchaseDate or today
-  const previewBaseDateStr = formData.lastCompletedDate || purchaseDate || new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
+  const previewBaseDateStr = formData.lastCompletedDate || purchaseDate || getTodayFormatted();
   
-  // Calculate preview for scheduled maintenance
-  const previewDueDate = !isLogOnly && formData.frequency
+  // Calculate preview for time-based scheduled maintenance
+  const parsedPreviewFreq = formData.frequency ? parseInt(formData.frequency, 10) : NaN;
+  const previewDueDate = showTimeFields && Number.isFinite(parsedPreviewFreq) && parsedPreviewFreq >= 1
     ? calculateNextDueDate(
         previewBaseDateStr,
-        parseInt(formData.frequency, 10),
+        parsedPreviewFreq,
         formData.frequencyUnit,
         effectiveLastCompletion
       )
+    : null;
+
+  // Calculate preview for mileage/hours-based scheduled maintenance
+  const parsedPreviewUsage = formData.mileageInterval ? parseInt(formData.mileageInterval, 10) : NaN;
+  const baselineUsageReading = isEditing
+    ? parseUsageReading(completions[0]?.mileageAtCompletion)
+    : parseUsageReading(formData.lastCompletedMileage);
+  const previewNextUsage = showUsageFields && Number.isFinite(parsedPreviewUsage) && parsedPreviewUsage >= 1 && baselineUsageReading !== null
+    ? baselineUsageReading + parsedPreviewUsage
     : null;
 
   // Reset form when dialog opens
@@ -104,6 +139,9 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
       setShowAddPart(false);
       setNewPart({ name: '', partNumber: '', cost: '' });
       if (maintenance) {
+        const hasFreq = !!(maintenance.frequency && maintenance.frequency > 0);
+        const hasUsage = !!(maintenance.mileageInterval && maintenance.mileageInterval > 0);
+        setTrackingMode(hasFreq && hasUsage ? 'both' : hasUsage ? 'usage' : 'time');
         setFormData({
           applianceId: maintenance.applianceId || '',
           vehicleId: maintenance.vehicleId || '',
@@ -116,8 +154,13 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
           mileageInterval: maintenance.mileageInterval?.toString() || '',
           intervalType: maintenance.intervalType || 'miles',
           lastCompletedDate: '', // Not editable when editing - use the completion records
+          lastCompletedMileage: '',
         });
       } else {
+        const preselectedVehicle = preselectedVehicleId
+          ? vehiclesRef.current.find(v => v.id === preselectedVehicleId)
+          : undefined;
+        setTrackingMode('both');
         setFormData({
           applianceId: preselectedApplianceId || '',
           vehicleId: preselectedVehicleId || '',
@@ -128,8 +171,9 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
           frequency: '',
           frequencyUnit: 'months',
           mileageInterval: '',
-          intervalType: 'miles',
+          intervalType: preselectedVehicle ? getVehicleUsageUnit(preselectedVehicle) : 'miles',
           lastCompletedDate: '',
+          lastCompletedMileage: '',
         });
       }
     }
@@ -231,21 +275,42 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
       return;
     }
 
-    // Frequency is required for recurring (non-log-only) maintenance
-    const frequency = formData.frequency ? parseInt(formData.frequency, 10) : undefined;
-    if (!isLogOnly && (!frequency || frequency < 1)) {
-      toast({
-        title: 'Valid frequency required',
-        description: 'Please enter a valid frequency number for scheduled maintenance.',
-        variant: 'destructive',
-      });
-      return;
+    const parsedFreq = showTimeFields && formData.frequency ? parseInt(formData.frequency, 10) : NaN;
+    const parsedUsage = showUsageFields && formData.mileageInterval ? parseInt(formData.mileageInterval, 10) : NaN;
+    const validFreq = Number.isFinite(parsedFreq) && parsedFreq >= 1 ? parsedFreq : undefined;
+    const validUsage = Number.isFinite(parsedUsage) && parsedUsage >= 1 ? parsedUsage : undefined;
+
+    if (!isLogOnly) {
+      if (!isVehicleMode || trackingMode === 'time') {
+        if (!validFreq) {
+          toast({
+            title: 'Valid frequency required',
+            description: 'Please enter a valid frequency number for scheduled maintenance.',
+            variant: 'destructive',
+          });
+          return;
+        }
+      } else if (trackingMode === 'usage') {
+        if (!validUsage) {
+          toast({
+            title: `Valid ${formData.intervalType === 'hours' ? 'hours' : 'mileage'} interval required`,
+            description: `Please enter a valid ${formData.intervalType === 'hours' ? 'hours' : 'mileage'} interval.`,
+            variant: 'destructive',
+          });
+          return;
+        }
+      } else if (!validFreq && !validUsage) {
+        toast({
+          title: 'Schedule interval required',
+          description: 'Please enter a time frequency, a mileage/hours interval, or both.',
+          variant: 'destructive',
+        });
+        return;
+      }
     }
 
     setIsSubmitting(true);
     try {
-      const mileageInterval = formData.mileageInterval ? parseInt(formData.mileageInterval, 10) : undefined;
-      
       const data = {
         applianceId: isVehicleMode ? undefined : (formData.applianceId || undefined),
         vehicleId: isVehicleMode ? formData.vehicleId : undefined,
@@ -254,10 +319,10 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
         description: formData.description.trim(),
         parts: parts.length > 0 ? parts : undefined,
         isLogOnly: isLogOnly ? true : undefined,
-        frequency: isLogOnly ? undefined : frequency,
-        frequencyUnit: isLogOnly ? undefined : formData.frequencyUnit,
-        mileageInterval: mileageInterval && mileageInterval > 0 ? mileageInterval : undefined,
-        intervalType: mileageInterval && mileageInterval > 0 ? formData.intervalType : undefined,
+        frequency: isLogOnly ? undefined : validFreq,
+        frequencyUnit: isLogOnly || !validFreq ? undefined : formData.frequencyUnit,
+        mileageInterval: isLogOnly ? undefined : validUsage,
+        intervalType: isLogOnly || !validUsage ? undefined : formData.intervalType,
         ...(isEditing && maintenance?.isArchived !== undefined ? { isArchived: maintenance.isArchived } : {}),
       };
 
@@ -270,10 +335,16 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
       } else {
         const maintenanceId = await createMaintenance(data);
         
-        // If a last completed date was provided, create an initial completion record
-        if (formData.lastCompletedDate) {
+        const initialDate = formData.lastCompletedDate.trim();
+        const initialMileage = showUsageFields ? formData.lastCompletedMileage.trim() : '';
+        // If a last completed date or baseline mileage/hours was provided, create an initial completion record
+        if (initialDate || initialMileage) {
           try {
-            await createCompletion(maintenanceId, formData.lastCompletedDate);
+            await createCompletion(
+              maintenanceId,
+              initialDate || getTodayFormatted(),
+              initialMileage || undefined,
+            );
           } catch (completionError) {
             logger.error('Failed to create initial completion record:', completionError);
             // Don't fail the whole operation if completion creation fails
@@ -323,7 +394,16 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
               <Label>Vehicle *</Label>
               <Select
                 value={formData.vehicleId}
-                onValueChange={(value) => setFormData(prev => ({ ...prev, vehicleId: value }))}
+                onValueChange={(value) => {
+                  const nextVehicle = vehicles.find((v) => v.id === value);
+                  setFormData(prev => ({
+                    ...prev,
+                    vehicleId: value,
+                    intervalType: !isEditing && !prev.mileageInterval && nextVehicle
+                      ? getVehicleUsageUnit(nextVehicle)
+                      : prev.intervalType,
+                  }));
+                }}
                 disabled={isEditing}
               >
                 <SelectTrigger>
@@ -604,12 +684,51 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
             </p>
           </div>
 
-          {/* Frequency */}
-          {!isLogOnly && (
+          {/* Tracking Mode Selector (vehicle scheduled maintenance only) */}
+          {isVehicleMode && !isLogOnly && (
             <div className="space-y-2">
-              <Label>Frequency *</Label>
+              <Label>Track By</Label>
+              <div
+                role="group"
+                aria-label="Track By"
+                className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1"
+              >
+                {TRACKING_MODES.map((option) => {
+                  const active = trackingMode === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setTrackingMode(option.value)}
+                      className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                        active
+                          ? 'bg-background text-foreground shadow-sm'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {trackingMode === 'both' && (
+                <p className="text-xs text-muted-foreground">
+                  Enter a time interval, a mileage/hours interval, or both (whichever comes first).
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Frequency */}
+          {showTimeFields && (
+            <div className="space-y-2">
+              <Label htmlFor="frequency">
+                {isVehicleMode && trackingMode === 'both' ? 'Time Frequency' : 'Frequency *'}
+              </Label>
               <div className="flex gap-2">
                 <Input
+                  id="frequency"
                   type="number"
                   min="1"
                   value={formData.frequency}
@@ -640,10 +759,11 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
           )}
 
           {/* Mileage/Hours Interval (for vehicles only) */}
-          {isVehicleMode && (
+          {showUsageFields && (
             <div className="space-y-2">
               <Label htmlFor="mileageInterval">
-                {formData.intervalType === 'hours' ? 'Hours' : 'Mileage'} Interval (optional)
+                {formData.intervalType === 'hours' ? 'Hours' : 'Mileage'} Interval
+                {trackingMode === 'usage' ? ' *' : ''}
               </Label>
               <div className="flex gap-2">
                 <Input
@@ -672,34 +792,95 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
                 </Select>
               </div>
               <p className="text-xs text-muted-foreground">
-                Optional: Track maintenance by {formData.intervalType === 'hours' ? 'engine hours' : 'mileage'} in addition to time
+                {trackingMode === 'usage'
+                  ? 'Track maintenance by mileage/engine hours only (no fixed time interval). Update your vehicle\'s reading to stay accurate.'
+                  : `Track maintenance by ${formData.intervalType === 'hours' ? 'engine hours' : 'mileage'} in addition to or instead of time.`}
               </p>
             </div>
           )}
 
           {/* Last Completed Date (only for new maintenance) */}
           {!isEditing && (
-            <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-green-600" />
-                <span className="text-sm font-medium">Last Completed Date (optional)</span>
+            <div className="space-y-3">
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-green-600" />
+                  <span className="text-sm font-medium">Last Completed Date (optional)</span>
+                </div>
+                <DateInput
+                  id="lastCompletedDate"
+                  value={formData.lastCompletedDate}
+                  onChange={(value) => setFormData(prev => ({ ...prev, lastCompletedDate: value }))}
+                />
+                <p className="text-xs text-muted-foreground">
+                  When was this task last completed? This will be used to calculate the next due date.
+                </p>
               </div>
-              <DateInput
-                id="lastCompletedDate"
-                value={formData.lastCompletedDate}
-                onChange={(value) => setFormData(prev => ({ ...prev, lastCompletedDate: value }))}
-              />
-              <p className="text-xs text-muted-foreground">
-                When was this task last completed? This will be used to calculate the next due date.
-              </p>
+
+              {showUsageFields && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label htmlFor="lastCompletedMileage" className="flex items-center gap-2 text-sm font-medium">
+                      <Gauge className="h-4 w-4 text-sky-600" />
+                      Last Completed {formData.intervalType === 'hours' ? 'Hours' : 'Mileage'} (optional)
+                    </Label>
+                    {selectedVehicleCurrentUsage.value !== null && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs text-primary"
+                        onClick={() =>
+                          setFormData(prev => ({
+                            ...prev,
+                            lastCompletedMileage: String(selectedVehicleCurrentUsage.value),
+                          }))
+                        }
+                      >
+                        Use current ({formatUsageReading(selectedVehicleCurrentUsage.value, selectedVehicleCurrentUsage.unit, true)})
+                      </Button>
+                    )}
+                  </div>
+                  <Input
+                    id="lastCompletedMileage"
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={formData.lastCompletedMileage}
+                    onChange={(e) => setFormData(prev => ({ ...prev, lastCompletedMileage: e.target.value }))}
+                    placeholder={formData.intervalType === 'hours' ? 'e.g., 250' : 'e.g., 45000'}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Sets your starting reading so CypherLog can calculate when this task is next due.
+                  </p>
+                </div>
+              )}
             </div>
           )}
 
-          {/* Preview Next Due Date */}
-          {previewDueDate && (
-            <div className="flex items-center gap-2 text-sm bg-primary/10 text-primary p-3 rounded-lg">
-              <Info className="h-4 w-4 shrink-0" />
-              <span>Next due date will be: <strong>{formatDueDate(previewDueDate)}</strong></span>
+          {/* Preview Next Due Date / Usage */}
+          {(previewDueDate || previewNextUsage !== null) && (
+            <div className="flex flex-col gap-1 text-sm bg-primary/10 text-primary p-3 rounded-lg">
+              {previewDueDate && (
+                <div className="flex items-center gap-2">
+                  <Info className="h-4 w-4 shrink-0" />
+                  <span>Next due date will be: <strong>{formatDueDate(previewDueDate)}</strong></span>
+                </div>
+              )}
+              {previewNextUsage !== null && (
+                <div className="flex items-center gap-2">
+                  <Gauge className="h-4 w-4 shrink-0" />
+                  <span>Next due at: <strong>{formatUsageReading(previewNextUsage, formData.intervalType)}</strong></span>
+                </div>
+              )}
+            </div>
+          )}
+          {showUsageFields && Number.isFinite(parsedPreviewUsage) && parsedPreviewUsage >= 1 && baselineUsageReading === null && !isEditing && !previewDueDate && (
+            <div className="flex items-start gap-2 text-xs bg-muted/60 text-muted-foreground p-3 rounded-lg">
+              <Info className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>
+                Tip: Enter the {formData.intervalType === 'hours' ? 'hours' : 'mileage'} when this was last done above so CypherLog can calculate when it&apos;s next due.
+              </span>
             </div>
           )}
         </div>

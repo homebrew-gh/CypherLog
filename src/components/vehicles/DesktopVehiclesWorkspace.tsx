@@ -54,6 +54,7 @@ import { useVehicles, useVehicleActions } from '@/hooks/useVehicles';
 import {
   daysFromToday,
   formatDueDate,
+  formatScheduleInterval,
   formatUsageReading,
   formatUsageRemaining,
   getVehicleUsageUnit,
@@ -1053,11 +1054,9 @@ export function DesktopVehiclesWorkspace({ scrollTarget }: DesktopVehiclesWorksp
                                   {sched.isLogOnly
                                     ? 'Log only'
                                     : [
-                                        sched.frequency && sched.frequencyUnit
-                                          ? `Every ${sched.frequency} ${sched.frequencyUnit}`
-                                          : undefined,
+                                        formatScheduleInterval(sched, { shortUsage: true }),
                                         status.nextDue ? formatDueDate(status.nextDue) : undefined,
-                                        usageRemaining ?? undefined,
+                                        usageRemaining ?? (!status.nextDue && sched.mileageInterval ? 'Needs baseline' : undefined),
                                       ]
                                         .filter(Boolean)
                                         .join(' · ')}
@@ -1073,15 +1072,17 @@ export function DesktopVehiclesWorkspace({ scrollTarget }: DesktopVehiclesWorksp
                                   Due Soon
                                 </Badge>
                               )}
-                              <div onClick={(e) => e.stopPropagation()} className="shrink-0">
-                                <QuickCompleteButton
-                                  maintenance={sched}
-                                  vehicle={selected}
-                                  lastCompletion={status.lastCompletion}
-                                  compact
-                                  className="h-7 w-7"
-                                />
-                              </div>
+                              {!sched.isLogOnly && !sched.isArchived && (
+                                <div onClick={(e) => e.stopPropagation()} className="shrink-0">
+                                  <QuickCompleteButton
+                                    maintenance={sched}
+                                    vehicle={selected}
+                                    lastCompletion={status.lastCompletion}
+                                    compact
+                                    className="h-7 w-7"
+                                  />
+                                </div>
+                              )}
                             </div>
                           );
                         })}
@@ -1099,7 +1100,16 @@ export function DesktopVehiclesWorkspace({ scrollTarget }: DesktopVehiclesWorksp
                               key={completion.id}
                               className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-2"
                             >
-                              <div className="min-w-0 flex-1">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDetailMaintenance({
+                                    maintenance: maint,
+                                    initialEditCompletionId: completion.id,
+                                  })
+                                }
+                                className="min-w-0 flex-1 text-left hover:opacity-80"
+                              >
                                 <p className="font-medium text-foreground truncate">{maint.description}</p>
                                 <p className="text-[11px] text-muted-foreground font-mono">
                                   {[
@@ -1118,7 +1128,7 @@ export function DesktopVehiclesWorkspace({ scrollTarget }: DesktopVehiclesWorksp
                                     .filter(Boolean)
                                     .join(' · ')}
                                 </p>
-                              </div>
+                              </button>
                               {completion.receiptUrl ? (
                                 <button
                                   type="button"

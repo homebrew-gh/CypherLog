@@ -142,10 +142,33 @@ pub fn card(tx: &Transaction<'_>, st: &State, caller: &Caller, t: &str, rec: &Re
         }
         "maintenance" => {
             let subject = subject_title(tx, st, caller, rec)?;
-            let every = if rec.fields.get("is_log_only").and_then(serde_json::Value::as_bool).unwrap_or(false) {
+            let is_log_only = rec.fields.get("is_log_only").and_then(serde_json::Value::as_bool).unwrap_or(false);
+            let every = if is_log_only {
                 "log only".to_string()
             } else {
-                format!("every {} {}", rec.fields.get("frequency_value").and_then(serde_json::Value::as_i64).unwrap_or(0), g("frequency_unit").unwrap_or(""))
+                let mut parts = Vec::new();
+                if let (Some(fv), Some(fu)) = (
+                    rec.fields.get("frequency_value").and_then(serde_json::Value::as_i64),
+                    g("frequency_unit"),
+                ) {
+                    parts.push(format!("every {fv} {fu}"));
+                }
+                if let (Some(iv), Some(uu)) = (
+                    rec.fields.get("usage_interval").and_then(serde_json::Value::as_f64),
+                    g("usage_unit"),
+                ) {
+                    let formatted = if iv.fract() == 0.0 {
+                        format!("{iv:.0}")
+                    } else {
+                        format!("{iv}")
+                    };
+                    parts.push(format!("every {formatted} {uu}"));
+                }
+                if parts.is_empty() {
+                    "log only".to_string()
+                } else {
+                    parts.join(" · ")
+                }
             };
             c.summary = join(&[subject.as_deref(), Some(&every)]);
             c.date = g("next_due_date").map(str::to_string);

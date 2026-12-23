@@ -309,20 +309,22 @@ export function VehicleMaintenanceItem({
                         : 'text-slate-600 dark:text-slate-300'
                   }`}
                 >
-                  {overdue ? 'Overdue' : dueSoon ? 'Due Soon' : 'Due'}
+                  {overdue ? 'Overdue' : dueSoon ? 'Due Soon' : nextDueDate || usageLabel ? 'Due' : 'Scheduled'}
                 </p>
-                <p
-                  className={`text-sm ${
-                    overdue
-                      ? 'text-red-500 dark:text-red-500'
-                      : dueSoon
-                        ? 'text-amber-500 dark:text-amber-500'
-                        : 'text-slate-500 dark:text-slate-400'
-                  }`}
-                >
-                  {formatDueDate(nextDueDate)}
-                </p>
-                {usageLabel && (
+                {nextDueDate && (
+                  <p
+                    className={`text-sm ${
+                      overdue
+                        ? 'text-red-500 dark:text-red-500'
+                        : dueSoon
+                          ? 'text-amber-500 dark:text-amber-500'
+                          : 'text-slate-500 dark:text-slate-400'
+                    }`}
+                  >
+                    {formatDueDate(nextDueDate)}
+                  </p>
+                )}
+                {usageLabel ? (
                   <p
                     className={`text-xs ${
                       usage.overdue
@@ -334,7 +336,11 @@ export function VehicleMaintenanceItem({
                   >
                     {usageLabel}
                   </p>
-                )}
+                ) : (!nextDueDate && maintenance.mileageInterval ? (
+                  <p className="text-xs text-muted-foreground">
+                    Needs baseline
+                  </p>
+                ) : null)}
               </>
             )}
           </div>

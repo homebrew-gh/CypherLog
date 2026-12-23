@@ -32,7 +32,6 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { MaintenanceReceiptThumb } from '@/components/MaintenanceReceiptThumb';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
@@ -57,6 +56,7 @@ import { useQuickCompleteMaintenance } from '@/hooks/useQuickCompleteMaintenance
 import { useCurrency } from '@/hooks/useCurrency';
 import { RECEIPT_FILE_ACCEPT, useReceiptPicker } from '@/hooks/useReceiptPicker';
 import { toast } from '@/hooks/useToast';
+import { EditCompletionDialog } from '@/components/maintenance/EditCompletionDialog';
 import { OpenRecommendationsBanner } from '@/components/maintenance/OpenRecommendationsBanner';
 import { RecommendationDraftEditor } from '@/components/maintenance/RecommendationDraftEditor';
 import {
@@ -64,7 +64,6 @@ import {
   useRecommendationDrafts,
 } from '@/hooks/useRecommendationDrafts';
 import type {
-  MaintenanceCompletion,
   MaintenancePart,
   MaintenanceSchedule,
 } from '@/lib/types';
@@ -86,7 +85,7 @@ export function MaintenanceDetailDialog({
   initialEditCompletionId,
 }: MaintenanceDetailDialogProps) {
   const { deleteMaintenance, archiveMaintenance } = useMaintenanceActions();
-  const { updateCompletion, updateRecommendationStatus } = useMaintenanceCompletionActions();
+  const { updateRecommendationStatus } = useMaintenanceCompletionActions();
   const { completeMaintenance } = useQuickCompleteMaintenance();
   const { formatForDisplay } = useCurrency();
   const appliance = useApplianceById(maintenance.applianceId);
@@ -94,14 +93,9 @@ export function MaintenanceDetailDialog({
   const completions = useCompletionsByMaintenance(maintenance.id);
   const receipt = useReceiptPicker();
   const { isAndroidApp, resetReceipt } = receipt;
-  const editReceipt = useReceiptPicker();
-  const { resetReceipt: resetEditReceipt } = editReceipt;
   const recDrafts = useRecommendationDrafts();
   const { reset: resetRecommendations } = recDrafts;
-  const editRecDrafts = useRecommendationDrafts();
-  const { reset: resetEditRecommendations } = editRecDrafts;
   const prevIsOpenRef = useRef(false);
-  const editCardRef = useRef<HTMLDivElement>(null);
 
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -126,13 +120,13 @@ export function MaintenanceDetailDialog({
   const [showAddPart, setShowAddPart] = useState(false);
   const [newPart, setNewPart] = useState<MaintenancePart>({ name: '', partNumber: '', cost: '' });
 
-  // Inline completion edit state
-  const [editingCompletionId, setEditingCompletionId] = useState<string | null>(null);
-  const [editNotes, setEditNotes] = useState('');
-  const [editCost, setEditCost] = useState('');
-  const [editRemoveReceipt, setEditRemoveReceipt] = useState(false);
-  const [editSaveStep, setEditSaveStep] = useState<'upload' | 'save' | null>(null);
-  const [isSavingCompletionEdit, setIsSavingCompletionEdit] = useState(false);
+  // Delegated completion edit state (renders EditCompletionDialog instead of this dialog)
+  const [editingCompletionId, setEditingCompletionId] = useState<string | null>(
+    () => initialEditCompletionId ?? null,
+  );
+  const [openedDirectlyToEdit, setOpenedDirectlyToEdit] = useState<boolean>(
+    () => Boolean(initialEditCompletionId),
+  );
   const [busyRecKeys, setBusyRecKeys] = useState<Set<string>>(() => new Set());
 
   // Reset completion form only on closed → open so Android file picker return doesn't wipe state
@@ -149,39 +143,24 @@ export function MaintenanceDetailDialog({
     setShowAddPart(false);
     setNewPart({ name: '', partNumber: '', cost: '' });
     resetReceipt();
-    resetEditReceipt();
-    setEditRemoveReceipt(false);
-    setEditSaveStep(null);
     resetRecommendations();
     const target = initialEditCompletionId
       ? completions.find((c) => c.id === initialEditCompletionId)
       : undefined;
     if (target) {
       setEditingCompletionId(target.id);
-      setEditNotes(target.notes || '');
-      setEditCost(target.cost || '');
-      resetEditRecommendations(target.recommendations);
+      setOpenedDirectlyToEdit(true);
     } else {
       setEditingCompletionId(null);
-      setEditNotes('');
-      setEditCost('');
-      resetEditRecommendations();
+      setOpenedDirectlyToEdit(false);
     }
   }, [
     isOpen,
     initialEditCompletionId,
     completions,
     resetReceipt,
-    resetEditReceipt,
     resetRecommendations,
-    resetEditRecommendations,
   ]);
-
-  useEffect(() => {
-    if (editingCompletionId) {
-      editCardRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    }
-  }, [editingCompletionId]);
 
   const purchaseDate = isVehicleMaintenance ? (vehicle?.purchaseDate || '') : (appliance?.purchaseDate || '');
 
@@ -330,74 +309,6 @@ export function MaintenanceDetailDialog({
     }
   };
 
-  const handleStartEditCompletion = (
-    completion: MaintenanceCompletion,
-    options?: { triggerReceiptPicker?: boolean },
-  ) => {
-    setEditingCompletionId(completion.id);
-    setEditNotes(completion.notes || '');
-    setEditCost(completion.cost || '');
-    setEditRemoveReceipt(false);
-    setEditSaveStep(null);
-    resetEditReceipt();
-    resetEditRecommendations(completion.recommendations);
-    if (options?.triggerReceiptPicker) {
-      void editReceipt.handleChooseReceipt();
-    }
-  };
-
-  const handleCancelEditCompletion = () => {
-    setEditingCompletionId(null);
-    setEditNotes('');
-    setEditCost('');
-    setEditRemoveReceipt(false);
-    setEditSaveStep(null);
-    resetEditReceipt();
-    resetEditRecommendations();
-  };
-
-  const handleSaveCompletionEdit = async (completion: MaintenanceCompletion) => {
-    setIsSavingCompletionEdit(true);
-    setEditSaveStep(editReceipt.receiptFile ? 'upload' : 'save');
-    try {
-      let receiptImetaRow: string[] | undefined;
-      if (editReceipt.receiptFile) {
-        try {
-          receiptImetaRow = await editReceipt.uploadSelectedReceipt();
-          setEditSaveStep('save');
-        } catch {
-          return;
-        }
-      }
-      const removingReceipt = !receiptImetaRow && editRemoveReceipt && !!completion.receiptUrl;
-      const finalRecommendations = editRecDrafts.getFinalItems();
-      await updateCompletion(completion.id, {
-        notes: editNotes.trim() || undefined,
-        cost: editCost.trim() || undefined,
-        recommendations: finalRecommendations,
-        ...(receiptImetaRow ? { receiptImetaRow } : removingReceipt ? { receiptUrl: null } : {}),
-      });
-      toast({
-        title: 'Completion updated',
-        description: receiptImetaRow
-          ? 'Receipt and completion details saved.'
-          : removingReceipt
-            ? 'Receipt removed and completion details saved.'
-            : 'Service notes and recommendations saved.',
-      });
-      handleCancelEditCompletion();
-    } catch {
-      toast({
-        title: 'Error',
-        description: 'Failed to update completion. Please try again.',
-        variant: 'destructive',
-      });
-    } finally {
-      setIsSavingCompletionEdit(false);
-      setEditSaveStep(null);
-    }
-  };
-
   const handleToggleRecDone = async (completionId: string, recId: string, text: string) => {
     const key = `${completionId}:${recId}`;
     if (busyRecKeys.has(key)) return;
@@ -451,11 +362,45 @@ export function MaintenanceDetailDialog({
   };
 
   const guardAndroidOutside =
-    isAndroidApp &&
-    (showCompletionForm ||
-      editingCompletionId !== null ||
-      receipt.isPickingReceipt ||
-      editReceipt.isPickingReceipt);
+    isAndroidApp && (showCompletionForm || receipt.isPickingReceipt);
+
+  const editingCompletion =
+    isOpen && editingCompletionId
+      ? completions.find((c) => c.id === editingCompletionId)
+      : undefined;
+
+  if (editingCompletion) {
+    return (
+      <EditCompletionDialog
+        isOpen={isOpen}
+        onClose={() => {
+          if (openedDirectlyToEdit) {
+            onClose();
+          } else {
+            setEditingCompletionId(null);
+          }
+        }}
+        maintenance={maintenance}
+        completion={editingCompletion}
+        siblingCompletionCount={completions.length}
+        onViewSchedule={
+          !isLogOnly
+            ? () => {
+                setEditingCompletionId(null);
+                setOpenedDirectlyToEdit(false);
+              }
+            : undefined
+        }
+        onDeleted={(deletedEntireSchedule) => {
+          if (deletedEntireSchedule || openedDirectlyToEdit) {
+            onClose();
+          } else {
+            setEditingCompletionId(null);
+          }
+        }}
+      />
+    );
+  }
 
   return (
     <>
@@ -467,16 +412,6 @@ export function MaintenanceDetailDialog({
           className="sr-only"
           tabIndex={-1}
           onChange={receipt.handleReceiptChange}
-        />
-      )}
-      {!isAndroidApp && (
-        <input
-          ref={editReceipt.receiptInputRef}
-          type="file"
-          accept={RECEIPT_FILE_ACCEPT}
-          className="sr-only"
-          tabIndex={-1}
-          onChange={editReceipt.handleReceiptChange}
         />
       )}
 
@@ -692,47 +627,58 @@ export function MaintenanceDetailDialog({
             )}
 
             {/* Usage Status section - for vehicle schedules with mileage/hours interval */}
-            {!isLogOnly && usage.hasUsageSchedule && (usage.nextDueReading !== null || usage.currentReading !== null) && (
+            {!isLogOnly && usage.hasUsageSchedule && (
               <div className={`flex items-start gap-3 p-3 rounded-lg ${
-                usage.overdue
-                  ? 'bg-red-50 dark:bg-red-950/30'
-                  : usage.dueSoon
-                    ? 'bg-amber-50 dark:bg-amber-950/30'
-                    : 'bg-green-50 dark:bg-green-950/30'
+                usage.nextDueReading === null
+                  ? 'bg-muted/50'
+                  : usage.overdue
+                    ? 'bg-red-50 dark:bg-red-950/30'
+                    : usage.dueSoon
+                      ? 'bg-amber-50 dark:bg-amber-950/30'
+                      : 'bg-green-50 dark:bg-green-950/30'
               }`}>
                 <Gauge className={`h-5 w-5 shrink-0 mt-0.5 ${
-                  usage.overdue
-                    ? 'text-red-600 dark:text-red-400'
-                    : usage.dueSoon
-                      ? 'text-amber-600 dark:text-amber-400'
-                      : 'text-green-600 dark:text-green-400'
+                  usage.nextDueReading === null
+                    ? 'text-muted-foreground'
+                    : usage.overdue
+                      ? 'text-red-600 dark:text-red-400'
+                      : usage.dueSoon
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-green-600 dark:text-green-400'
                 }`} />
                 <div className="space-y-0.5">
                   <p className={`text-sm font-medium ${
-                    usage.overdue
-                      ? 'text-red-700 dark:text-red-300'
-                      : usage.dueSoon
-                        ? 'text-amber-700 dark:text-amber-300'
-                        : 'text-green-700 dark:text-green-300'
+                    usage.nextDueReading === null
+                      ? 'text-muted-foreground'
+                      : usage.overdue
+                        ? 'text-red-700 dark:text-red-300'
+                        : usage.dueSoon
+                          ? 'text-amber-700 dark:text-amber-300'
+                          : 'text-green-700 dark:text-green-300'
                   }`}>
                     Usage Status
                   </p>
-                  <p className={`text-sm font-semibold ${
-                    usage.overdue
-                      ? 'text-red-900 dark:text-red-100'
-                      : usage.dueSoon
-                        ? 'text-amber-900 dark:text-amber-100'
-                        : 'text-green-900 dark:text-green-100'
-                  }`}>
-                    {usage.nextDueReading !== null && (
-                      <>Due at {formatUsageReading(usage.nextDueReading, usage.unit, true)}</>
-                    )}
-                    {usage.nextDueReading !== null && usage.currentReading !== null && ' · '}
-                    {usage.currentReading !== null && (
-                      <>Current: {formatUsageReading(usage.currentReading, usage.unit, true)}</>
-                    )}
-                    {usageRemainingLabel && usage.remaining !== null && ` (${usageRemainingLabel})`}
-                  </p>
+                  {usage.nextDueReading === null ? (
+                    <p className="text-sm text-muted-foreground">
+                      {usage.currentReading !== null
+                        ? `Current: ${formatUsageReading(usage.currentReading, usage.unit, true)} · Log a completion with ${usage.unit === 'hours' ? 'hours' : 'mileage'} to set baseline`
+                        : `Log a completion with ${usage.unit === 'hours' ? 'hours' : 'mileage'} to track next due`}
+                    </p>
+                  ) : (
+                    <p className={`text-sm font-semibold ${
+                      usage.overdue
+                        ? 'text-red-900 dark:text-red-100'
+                        : usage.dueSoon
+                          ? 'text-amber-900 dark:text-amber-100'
+                          : 'text-green-900 dark:text-green-100'
+                    }`}>
+                      Due at {formatUsageReading(usage.nextDueReading, usage.unit, true)}
+                      {usage.currentReading !== null
+                        ? ` · Current: ${formatUsageReading(usage.currentReading, usage.unit, true)}`
+                        : ` · Update vehicle ${usage.unit === 'hours' ? 'hours' : 'mileage'} to track remaining`}
+                      {usageRemainingLabel && usage.remaining !== null && ` (${usageRemainingLabel})`}
+                    </p>
+                  )}
                 </div>
               </div>
             )}
@@ -766,306 +712,208 @@ export function MaintenanceDetailDialog({
                   <CheckCircle2 className="h-4 w-4 text-green-600" />
                   Completion history
                 </p>
-                <ScrollArea className="max-h-[min(320px,48vh)] pr-3">
-                  <div className="space-y-2">
-                    {completions.map((completion) => {
-                      const isEditingThis = editingCompletionId === completion.id;
-                      return (
-                        <div
-                          key={completion.id}
-                          ref={isEditingThis ? editCardRef : undefined}
-                          className="p-3 rounded-lg bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-900 text-sm"
+                <div className="space-y-2">
+                  {completions.map((completion) => (
+                    <div
+                      key={completion.id}
+                      className="p-3 rounded-lg bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-900 text-sm"
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span className="font-medium text-green-900 dark:text-green-100">
+                          {isLogOnly ? completion.completedDate : `Completed · ${completion.completedDate}`}
+                        </span>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 px-2 text-xs text-green-800 dark:text-green-200 hover:bg-green-200/60 dark:hover:bg-green-900/60 shrink-0"
+                          onClick={() => {
+                            setOpenedDirectlyToEdit(false);
+                            setEditingCompletionId(completion.id);
+                          }}
+                          aria-label={`Edit completion from ${completion.completedDate}`}
                         >
-                          <div className="flex items-start justify-between gap-2 mb-1">
-                            <span className="font-medium text-green-900 dark:text-green-100">Completed</span>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              <span className="text-xs font-medium text-green-800 dark:text-green-200">
-                                {completion.completedDate}
-                              </span>
-                              {!isEditingThis && (
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-6 w-6 text-green-800 dark:text-green-200 hover:bg-green-200/60 dark:hover:bg-green-900/60"
-                                  onClick={() => handleStartEditCompletion(completion)}
-                                  aria-label={`Edit completion from ${completion.completedDate}`}
-                                  title="Edit notes, receipt & recommendations"
-                                >
-                                  <Pencil className="h-3 w-3" />
-                                </Button>
+                          <Pencil className="h-3 w-3 mr-1" />
+                          Edit
+                        </Button>
+                      </div>
+                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-green-800 dark:text-green-300">
+                        {isVehicleMaintenance && completion.mileageAtCompletion && (
+                          <span className="flex items-center gap-1">
+                            <Gauge className="h-3 w-3 shrink-0" />
+                            {formatUsageReading(completion.mileageAtCompletion, usageUnit, true)}
+                          </span>
+                        )}
+                        {completion.cost && (
+                          <span className="flex items-center gap-1 font-medium">
+                            <DollarSign className="h-3 w-3 shrink-0" />
+                            {formatForDisplay(completion.cost, completion.currency)}
+                          </span>
+                        )}
+                        {completion.parts && completion.parts.length > 0 && (
+                          <span className="flex items-center gap-1">
+                            <Package className="h-3 w-3 shrink-0" />
+                            {completion.parts.length} part{completion.parts.length !== 1 ? 's' : ''}
+                          </span>
+                        )}
+                      </div>
+                      {completion.parts && completion.parts.length > 0 && (
+                        <ul className="mt-2 space-y-1 text-xs text-green-900/90 dark:text-green-100/90">
+                          {completion.parts.map((part, idx) => (
+                            <li key={idx}>
+                              <span className="font-medium">{part.name}</span>
+                              {(part.partNumber || part.cost) && (
+                                <span className="text-muted-foreground">
+                                  {part.partNumber ? ` · #${part.partNumber}` : ''}
+                                  {part.cost ? ` · ${formatForDisplay(part.cost)}` : ''}
+                                </span>
                               )}
-                            </div>
-                          </div>
-                          <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-green-800 dark:text-green-300">
-                            {isVehicleMaintenance && completion.mileageAtCompletion && (
-                              <span className="flex items-center gap-1">
-                                <Gauge className="h-3 w-3 shrink-0" />
-                                {formatUsageReading(completion.mileageAtCompletion, usageUnit, true)}
-                              </span>
-                            )}
-                            {completion.cost && (
-                              <span className="flex items-center gap-1 font-medium">
-                                <DollarSign className="h-3 w-3 shrink-0" />
-                                {formatForDisplay(completion.cost, completion.currency)}
-                              </span>
-                            )}
-                            {completion.parts && completion.parts.length > 0 && (
-                              <span className="flex items-center gap-1">
-                                <Package className="h-3 w-3 shrink-0" />
-                                {completion.parts.length} part{completion.parts.length !== 1 ? 's' : ''}
-                              </span>
-                            )}
-                          </div>
-                          {completion.parts && completion.parts.length > 0 && (
-                            <ul className="mt-2 space-y-1 text-xs text-green-900/90 dark:text-green-100/90">
-                              {completion.parts.map((part, idx) => (
-                                <li key={idx}>
-                                  <span className="font-medium">{part.name}</span>
-                                  {(part.partNumber || part.cost) && (
-                                    <span className="text-muted-foreground">
-                                      {part.partNumber ? ` · #${part.partNumber}` : ''}
-                                      {part.cost ? ` · ${formatForDisplay(part.cost)}` : ''}
-                                    </span>
-                                  )}
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-
-                          {isEditingThis ? (
-                            <div className="mt-2.5 space-y-2.5 p-2.5 rounded-md bg-background/90 border border-green-300/70 dark:border-green-800">
-                              <div className="space-y-1">
-                                <Label htmlFor={`edit-cost-${completion.id}`} className="text-xs">
-                                  Total Cost (optional)
-                                </Label>
-                                <Input
-                                  id={`edit-cost-${completion.id}`}
-                                  value={editCost}
-                                  onChange={(e) => setEditCost(e.target.value)}
-                                  placeholder="e.g., $85.00"
-                                  disabled={isSavingCompletionEdit}
-                                />
-                              </div>
-                              <div className="space-y-1">
-                                <Label htmlFor={`edit-notes-${completion.id}`} className="text-xs">
-                                  Service Notes (optional)
-                                </Label>
-                                <Textarea
-                                  id={`edit-notes-${completion.id}`}
-                                  value={editNotes}
-                                  onChange={(e) => setEditNotes(e.target.value)}
-                                  placeholder="Technician findings, fluid specs, shop observations..."
-                                  rows={2}
-                                  disabled={isSavingCompletionEdit}
-                                />
-                              </div>
-                              <div className="space-y-1">
-                                <Label className="text-xs flex items-center gap-1.5">
-                                  <Receipt className="h-3.5 w-3.5" />
-                                  Receipt (optional)
-                                </Label>
-                                {!editReceipt.canUploadReceipt ? (
-                                  <p className="text-xs text-muted-foreground">
-                                    File uploads are only available to household owners and contributors.
-                                  </p>
-                                ) : editReceipt.receiptFile ? (
-                                  <div className="flex items-center gap-2 flex-wrap rounded-md border p-2 bg-background">
-                                    <span className="text-xs truncate flex-1 min-w-0">
-                                      {editReceipt.receiptFile.name}
-                                    </span>
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="sm"
-                                      className="h-7 px-2 shrink-0"
-                                      disabled={isSavingCompletionEdit}
-                                      onClick={() => editReceipt.setReceiptFile(null)}
-                                    >
-                                      Remove
-                                    </Button>
-                                  </div>
-                                ) : completion.receiptUrl && !editRemoveReceipt ? (
-                                  <div className="flex items-center justify-between gap-2 flex-wrap rounded-md border p-2 bg-background">
-                                    <MaintenanceReceiptThumb completion={completion} compact />
-                                    <div className="flex items-center gap-1 shrink-0">
-                                      <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        className="h-7 px-2 text-xs"
-                                        disabled={isSavingCompletionEdit || editReceipt.isPickingReceipt}
-                                        onClick={editReceipt.handleChooseReceipt}
-                                      >
-                                        Replace
-                                      </Button>
-                                      <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        className="h-7 px-2 text-xs"
-                                        disabled={isSavingCompletionEdit}
-                                        onClick={() => setEditRemoveReceipt(true)}
-                                      >
-                                        Remove
-                                      </Button>
-                                    </div>
-                                  </div>
-                                ) : (
-                                  <div className="flex items-center gap-2 flex-wrap">
-                                    <Button
-                                      type="button"
-                                      variant="outline"
-                                      size="sm"
-                                      className="w-full sm:w-auto"
-                                      onClick={editReceipt.handleChooseReceipt}
-                                      disabled={isSavingCompletionEdit || editReceipt.isPickingReceipt}
-                                    >
-                                      <ImagePlus className="h-4 w-4 mr-2" />
-                                      {editReceipt.isPickingReceipt
-                                        ? 'Opening picker...'
-                                        : 'Add receipt (image or PDF)'}
-                                    </Button>
-                                    {editRemoveReceipt && completion.receiptUrl && (
-                                      <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        className="h-8 px-2 text-xs"
-                                        disabled={isSavingCompletionEdit}
-                                        onClick={() => setEditRemoveReceipt(false)}
-                                      >
-                                        Undo remove
-                                      </Button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {completion.notes && (
+                        <p className="text-xs text-green-700 dark:text-green-400 mt-2 whitespace-pre-wrap">
+                          {completion.notes}
+                        </p>
+                      )}
+                      {completion.recommendations && completion.recommendations.length > 0 && (
+                        <div className="mt-2 space-y-1">
+                          {completion.recommendations.map((rec) => {
+                            const meta = RECOMMENDATION_URGENCY_META[rec.urgency];
+                            const isOpen = rec.status === 'open';
+                            const key = `${completion.id}:${rec.id}`;
+                            const isBusy = busyRecKeys.has(key);
+                            return (
+                              <div
+                                key={rec.id}
+                                className={cn(
+                                  'flex items-center justify-between gap-2 rounded px-2 py-1 text-xs border',
+                                  isOpen
+                                    ? 'bg-background/80 border-amber-200 dark:border-amber-800'
+                                    : 'bg-muted/50 border-border/60 text-muted-foreground',
+                                )}
+                              >
+                                <div className="flex items-center gap-1.5 min-w-0 flex-1 flex-wrap">
+                                  <Badge
+                                    variant="outline"
+                                    className={cn(
+                                      'text-[10px] px-1.5 py-0 shrink-0',
+                                      isOpen ? meta.badgeClass : 'opacity-70',
                                     )}
-                                  </div>
+                                  >
+                                    {isOpen ? meta.shortLabel : rec.status === 'done' ? 'Done' : 'Dismissed'}
+                                  </Badge>
+                                  <span className={cn('break-words', !isOpen && 'line-through')}>
+                                    {rec.text}
+                                  </span>
+                                </div>
+                                {isOpen && (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    disabled={isBusy}
+                                    onClick={() => void handleToggleRecDone(completion.id, rec.id, rec.text)}
+                                    className="h-6 px-1.5 text-[11px] shrink-0 text-green-700 hover:bg-green-100 dark:text-green-400"
+                                  >
+                                    {isBusy ? (
+                                      <Loader2 className="h-3 w-3 animate-spin" />
+                                    ) : (
+                                      <>
+                                        <Check className="h-3 w-3 mr-0.5" />
+                                        Done
+                                      </>
+                                    )}
+                                  </Button>
                                 )}
                               </div>
-                              <RecommendationDraftEditor
-                                draftState={editRecDrafts}
-                                isVehicle={isVehicleMaintenance}
-                                usageUnit={usageUnit}
-                                currentUsage={currentUsage.value}
-                                disabled={isSavingCompletionEdit}
-                                idPrefix={`edit-rec-${completion.id}`}
-                              />
-                              <div className="flex gap-2">
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  disabled={isSavingCompletionEdit}
-                                  onClick={() => void handleSaveCompletionEdit(completion)}
-                                >
-                                  {isSavingCompletionEdit
-                                    ? editSaveStep === 'upload'
-                                      ? 'Uploading receipt...'
-                                      : 'Saving...'
-                                    : 'Save Changes'}
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  disabled={isSavingCompletionEdit}
-                                  onClick={handleCancelEditCompletion}
-                                >
-                                  Cancel
-                                </Button>
-                              </div>
-                            </div>
-                          ) : (
-                            <>
-                              {completion.notes && (
-                                <p className="text-xs text-green-700 dark:text-green-400 mt-2 whitespace-pre-wrap">
-                                  {completion.notes}
-                                </p>
-                              )}
-                              {completion.recommendations && completion.recommendations.length > 0 && (
-                                <div className="mt-2 space-y-1">
-                                  {completion.recommendations.map((rec) => {
-                                    const meta = RECOMMENDATION_URGENCY_META[rec.urgency];
-                                    const isOpen = rec.status === 'open';
-                                    const key = `${completion.id}:${rec.id}`;
-                                    const isBusy = busyRecKeys.has(key);
-                                    return (
-                                      <div
-                                        key={rec.id}
-                                        className={cn(
-                                          'flex items-center justify-between gap-2 rounded px-2 py-1 text-xs border',
-                                          isOpen
-                                            ? 'bg-background/80 border-amber-200 dark:border-amber-800'
-                                            : 'bg-muted/50 border-border/60 text-muted-foreground',
-                                        )}
-                                      >
-                                        <div className="flex items-center gap-1.5 min-w-0 flex-1 flex-wrap">
-                                          <Badge
-                                            variant="outline"
-                                            className={cn(
-                                              'text-[10px] px-1.5 py-0 shrink-0',
-                                              isOpen ? meta.badgeClass : 'opacity-70',
-                                            )}
-                                          >
-                                            {isOpen ? meta.shortLabel : rec.status === 'done' ? 'Done' : 'Dismissed'}
-                                          </Badge>
-                                          <span className={cn('break-words', !isOpen && 'line-through')}>
-                                            {rec.text}
-                                          </span>
-                                        </div>
-                                        {isOpen && (
-                                          <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="sm"
-                                            disabled={isBusy}
-                                            onClick={() => void handleToggleRecDone(completion.id, rec.id, rec.text)}
-                                            className="h-6 px-1.5 text-[11px] shrink-0 text-green-700 hover:bg-green-100 dark:text-green-400"
-                                          >
-                                            {isBusy ? (
-                                              <Loader2 className="h-3 w-3 animate-spin" />
-                                            ) : (
-                                              <>
-                                                <Check className="h-3 w-3 mr-0.5" />
-                                                Done
-                                              </>
-                                            )}
-                                          </Button>
-                                        )}
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              )}
-                              {completion.receiptUrl ? (
-                                <MaintenanceReceiptThumb completion={completion} compact={false} className="mt-2" />
-                              ) : editReceipt.canUploadReceipt ? (
-                                <button
-                                  type="button"
-                                  onClick={() => handleStartEditCompletion(completion, { triggerReceiptPicker: true })}
-                                  className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline cursor-pointer"
-                                >
-                                  <ImagePlus className="h-3.5 w-3.5 shrink-0" />
-                                  Add receipt
-                                </button>
-                              ) : null}
-                            </>
-                          )}
+                            );
+                          })}
                         </div>
-                      );
-                    })}
-                  </div>
-                </ScrollArea>
+                      )}
+                      {completion.receiptUrl ? (
+                        <MaintenanceReceiptThumb completion={completion} compact={false} className="mt-2" />
+                      ) : receipt.canUploadReceipt ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpenedDirectlyToEdit(false);
+                            setEditingCompletionId(completion.id);
+                          }}
+                          className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline cursor-pointer"
+                        >
+                          <ImagePlus className="h-3.5 w-3.5 shrink-0" />
+                          Add receipt
+                        </button>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 
-            {/* Mark as Completed Section */}
+            {/* Primary Completion / Log Action Section */}
             {!showCompletionForm ? (
-              <Button
-                onClick={() => setShowCompletionForm(true)}
-                className="w-full bg-green-600 hover:bg-green-700 text-white"
-              >
-                <Check className="h-4 w-4 mr-2" />
-                Mark as Completed
-              </Button>
+              !isLogOnly ? (
+                <Button
+                  onClick={() => setShowCompletionForm(true)}
+                  className="w-full bg-green-600 hover:bg-green-700 text-white"
+                >
+                  <Check className="h-4 w-4 mr-2" />
+                  Mark as Completed
+                </Button>
+              ) : completions.length === 1 ? (
+                <div className="space-y-2">
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      setOpenedDirectlyToEdit(false);
+                      setEditingCompletionId(completions[0].id);
+                    }}
+                    className="w-full"
+                  >
+                    {!completions[0].receiptUrl && receipt.canUploadReceipt ? (
+                      <>
+                        <ImagePlus className="h-4 w-4 mr-2" />
+                        Add Receipt / Edit Log Entry
+                      </>
+                    ) : (
+                      <>
+                        <Pencil className="h-4 w-4 mr-2" />
+                        Edit Log Entry
+                      </>
+                    )}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setShowCompletionForm(true)}
+                    className="w-full"
+                  >
+                    <Plus className="h-4 w-4 mr-2" />
+                    Log Another Occurrence
+                  </Button>
+                </div>
+              ) : completions.length > 1 ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowCompletionForm(true)}
+                  className="w-full"
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  Log Another Occurrence
+                </Button>
+              ) : (
+                <Button
+                  onClick={() => setShowCompletionForm(true)}
+                  className="w-full bg-green-600 hover:bg-green-700 text-white"
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  Log Completion
+                </Button>
+              )
             ) : (
               <div className="space-y-3 p-3 rounded-lg border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950/30">
                 <p className="text-sm font-medium text-green-800 dark:text-green-200">
@@ -1309,9 +1157,23 @@ export function MaintenanceDetailDialog({
 
           <div className="flex justify-between gap-2 flex-wrap pt-4 border-t">
             <div className="flex gap-2 flex-wrap">
-              <Button variant="outline" onClick={handleEdit}>
+              <Button
+                variant="outline"
+                onClick={
+                  isLogOnly && completions.length === 1
+                    ? () => {
+                        setOpenedDirectlyToEdit(false);
+                        setEditingCompletionId(completions[0].id);
+                      }
+                    : handleEdit
+                }
+              >
                 <Edit className="h-4 w-4 mr-2" />
-                Edit
+                {isLogOnly && completions.length === 1
+                  ? 'Edit Entry'
+                  : isLogOnly
+                    ? 'Edit Task'
+                    : 'Edit Schedule'}
               </Button>
               <Button variant="outline" onClick={handleToggleArchive} disabled={isArchiving}>
                 {maintenance.isArchived ? (

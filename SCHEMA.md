@@ -342,11 +342,12 @@ CREATE TABLE maintenance (
   anchor_date      TEXT NOT NULL,                   -- the date counting starts from (below)
   anchor_source    TEXT NOT NULL DEFAULT 'created'  -- where anchor_date came from (below); server-only
                    CHECK (anchor_source IN ('subject', 'created', 'person')),
-  next_due_date    TEXT,                            -- derived (below); NULL for log-only
+  next_due_date    TEXT,                            -- derived (below); NULL for log-only and usage-only schedules
   is_archived      INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1)),
   CHECK ((item_id IS NOT NULL) + (vehicle_id IS NOT NULL) + (feature_id IS NOT NULL) <= 1),
-  CHECK (is_log_only = 1 OR (frequency_value IS NOT NULL AND frequency_unit IS NOT NULL)),
-  CHECK ((usage_interval IS NULL) = (usage_unit IS NULL))
+  CHECK ((frequency_value IS NULL) = (frequency_unit IS NULL)),
+  CHECK ((usage_interval IS NULL) = (usage_unit IS NULL)),
+  CHECK (is_log_only = 1 OR (frequency_value IS NOT NULL AND frequency_unit IS NOT NULL) OR (usage_interval IS NOT NULL AND usage_unit IS NOT NULL))
 );
 CREATE INDEX idx_maintenance_due ON maintenance (household_id, next_due_date)
   WHERE deleted_utc IS NULL AND is_archived = 0 AND next_due_date IS NOT NULL;
@@ -364,7 +365,8 @@ agree with the app:
 - If the schedule has live completions, `next_due_date` = the latest `completed_date` + frequency.
 - Otherwise it is the first `anchor_date` + *k* × frequency that is after today (*k* ≥ 1).
 - Adding months clamps to the month's last day (31 Jan + 1 month = 28 or 29 Feb).
-- Log-only schedules, archived ones and deleted ones have `next_due_date` NULL.
+- Log-only schedules, usage-only schedules (no `frequency_value`/`frequency_unit`), archived ones
+  and deleted ones have `next_due_date` NULL.
 - It is recomputed in the same transaction as every write that can change it (the schedule, a
   completion added, edited or deleted, the subject's purchase date when the anchor came from it),
   and once a day by the scheduler (§6) for schedules that rolled over. Each recompute that changes

@@ -108,16 +108,18 @@ export function useMaintenanceActions() {
   const fields = async (d: MaintenanceInput): Promise<Record<string, unknown>> => {
     const feature_id = !d.applianceId && !d.vehicleId && d.homeFeature ? await ensureFeature(d.homeFeature) : null;
     const logOnly = !!d.isLogOnly;
+    const hasFreq = !logOnly && d.frequency != null && d.frequency > 0 && !!d.frequencyUnit;
+    const hasUsage = !logOnly && d.mileageInterval != null && d.mileageInterval > 0;
     return {
       item_id: d.applianceId || null,
       vehicle_id: d.vehicleId || null,
       feature_id,
       description: d.description.trim(),
       is_log_only: logOnly,
-      frequency_value: logOnly ? (d.frequency ?? null) : (d.frequency ?? 1),
-      frequency_unit: logOnly ? (d.frequencyUnit ?? null) : (d.frequencyUnit ?? 'months'),
-      usage_interval: d.mileageInterval || null,
-      usage_unit: d.mileageInterval ? (d.intervalType === 'hours' ? 'hours' : 'miles') : null,
+      frequency_value: hasFreq ? d.frequency! : null,
+      frequency_unit: hasFreq ? d.frequencyUnit! : null,
+      usage_interval: hasUsage ? d.mileageInterval! : null,
+      usage_unit: hasUsage ? (d.intervalType === 'hours' ? 'hours' : 'miles') : null,
       parts: toServerParts(d.parts),
     };
   };
@@ -601,4 +603,23 @@ export function formatUsageRemaining(usage: UsageDueStatus): string | null {
     return past === 0 ? 'Due now' : `Overdue by ${past.toLocaleString()} ${label}`;
   }
   return `Due in ${usage.remaining.toLocaleString()} ${label}`;
+}
+
+/** Format a schedule's time and/or usage interval for compact display. */
+export function formatScheduleInterval(
+  maint: Pick<MaintenanceSchedule, 'isLogOnly' | 'frequency' | 'frequencyUnit' | 'mileageInterval' | 'intervalType'>,
+  opts: { shortUsage?: boolean; separator?: string } = {}
+): string {
+  if (maint.isLogOnly) return 'Log only';
+  const parts: string[] = [];
+  if (maint.frequency && maint.frequencyUnit) {
+    parts.push(`Every ${maint.frequency} ${maint.frequencyUnit}`);
+  }
+  if (maint.mileageInterval && maint.mileageInterval > 0) {
+    const unit = maint.intervalType === 'hours'
+      ? (opts.shortUsage ? 'hrs' : 'hours')
+      : (opts.shortUsage ? 'mi' : 'miles');
+    parts.push(`Every ${maint.mileageInterval.toLocaleString()} ${unit}`);
+  }
+  return parts.length > 0 ? parts.join(opts.separator ?? ' / ') : 'Log only';
 }

@@ -55,8 +55,7 @@ fn oracle(ts: &TestServer, today: &str) -> Vec<(String, Option<String>, Option<S
         .map(|(id, log, arch, del, fv, fu, anchor, stored, latest)| {
             let want = if log || arch || del {
                 None
-            } else {
-                let (n, u) = (fv.unwrap(), fu.unwrap());
+            } else if let (Some(n), Some(u)) = (fv, fu) {
                 Some(match latest {
                     Some(c) => fmt(plus(parse(&c), n, &u)),
                     None => {
@@ -68,6 +67,8 @@ fn oracle(ts: &TestServer, today: &str) -> Vec<(String, Option<String>, Option<S
                         fmt(plus(a, k * n, &u))
                     }
                 })
+            } else {
+                None
             };
             (id, stored, want)
         })
@@ -465,4 +466,102 @@ async fn TestInvJobsFencedCommit() {
     w2.ts.enqueue("due_scan", json!({"household_id": hid, "date": "x"}));
     w2.ts.run_jobs().await;
     assert!(w2.ts.count("SELECT count(*) FROM due_notices") >= 4, "[B19] the control scan wrote nothing");
+}
+
+#[tokio::test]
+async fn TestUsageOnlyVehicleMaintenance() {
+    let w = world();
+    let ts = &w.ts;
+    let p = "/api/v1/households/home";
+
+    let vr = ts.post(&format!("{p}/vehicles"), b(&w.owner), &json!({"name": "Outback", "vehicle_type": "Personal Vehicle", "visibility": "household"})).await;
+    assert_eq!(vr.code(), 201, "{}", String::from_utf8_lossy(&vr.body));
+    let vid = id(&vr.json);
+
+    // Usage-only vehicle schedule succeeds with next_due_date = null.
+    let mr = ts
+        .post(
+            &format!("{p}/maintenance"),
+            b(&w.owner),
+            &json!({"vehicle_id": vid, "description": "Transmission fluid", "usage_interval": 40000, "usage_unit": "miles", "visibility": "household"}),
+        )
+        .await;
+    assert_eq!(mr.code(), 201, "{}", String::from_utf8_lossy(&mr.body));
+    assert!(mr.json["next_due_date"].is_null(), "{}", mr.json);
+    let mid = id(&mr.json);
+
+    // Attaching a completion keeps next_due_date = null and passes integrity check.
+    let cr = ts
+        .post(
+            &format!("{p}/completions"),
+            b(&w.owner),
+            &json!({"maintenance_id": mid, "completed_date": "2026-06-01", "usage_reading": 45000, "visibility": "household"}),
+        )
+        .await;
+    assert_eq!(cr.code(), 201, "{}", String::from_utf8_lossy(&cr.body));
+    let got = ts.get(&format!("{p}/maintenance/{mid}"), b(&w.owner)).await;
+    assert_eq!(got.code(), 200, "{}", String::from_utf8_lossy(&got.body));
+    assert!(got.json["next_due_date"].is_null(), "{}", got.json);
+    let (lines, ok) = check_lines(ts);
+    assert!(ok, "{lines:?}");
+
+    // Card summary formats usage interval cleanly instead of "every 0 ".
+    let card = ts.get(&format!("/api/v1/cards/cypherlog:maintenance:{mid}"), b(&w.owner)).await;
+    assert_eq!(card.code(), 200, "{}", String::from_utf8_lossy(&card.body));
+    let summary = card.json["summary"].as_str().unwrap_or("");
+    assert!(summary.contains("every 40000 miles"), "unexpected card summary: {summary}");
+    assert!(!summary.contains("every 0"), "unexpected card summary: {summary}");
+
+    // Scheduled row with neither frequency nor usage fails validation with 400.
+    let bad_empty = ts
+        .post(
+            &format!("{p}/maintenance"),
+            b(&w.owner),
+            &json!({"vehicle_id": vid, "description": "Bad", "is_log_only": false, "visibility": "household"}),
+        )
+        .await;
+    assert_eq!(bad_empty.code(), 400, "{}", String::from_utf8_lossy(&bad_empty.body));
+
+    // Partial frequency pair fails validation with 400.
+    let bad_partial = ts
+        .post(
+            &format!("{p}/maintenance"),
+            b(&w.owner),
+            &json!({"vehicle_id": vid, "description": "Half", "frequency_value": 6, "visibility": "household"}),
+        )
+        .await;
+    assert_eq!(bad_partial.code(), 400, "{}", String::from_utf8_lossy(&bad_partial.body));
+
+    // Switching a time-based schedule to usage-only via PATCH succeeds and clears next_due_date.
+    let time_res = ts
+        .post(
+            &format!("{p}/maintenance"),
+            b(&w.owner),
+            &json!({"vehicle_id": vid, "description": "Brake pads", "frequency_value": 12, "frequency_unit": "months", "visibility": "household"}),
+        )
+        .await;
+    assert_eq!(time_res.code(), 201, "{}", String::from_utf8_lossy(&time_res.body));
+    assert!(!time_res.json["next_due_date"].is_null());
+    let tid = id(&time_res.json);
+    let ver = time_res.json["version"].as_i64().unwrap();
+
+    let patched = ts
+        .patch(
+            &format!("{p}/maintenance/{tid}"),
+            b(&w.owner),
+            &json!({"expected_version": ver, "frequency_value": null, "frequency_unit": null, "usage_interval": 5000, "usage_unit": "miles"}),
+        )
+        .await;
+    assert_eq!(patched.code(), 200, "{}", String::from_utf8_lossy(&patched.body));
+    assert!(patched.json["next_due_date"].is_null(), "{}", patched.json);
+
+    let card_both = ts.patch(
+        &format!("{p}/maintenance/{tid}"),
+        b(&w.owner),
+        &json!({"expected_version": patched.json["version"].as_i64().unwrap(), "frequency_value": 6, "frequency_unit": "months"}),
+    ).await;
+    assert_eq!(card_both.code(), 200, "{}", String::from_utf8_lossy(&card_both.body));
+    let both_card = ts.get(&format!("/api/v1/cards/cypherlog:maintenance:{tid}"), b(&w.owner)).await;
+    let both_summary = both_card.json["summary"].as_str().unwrap_or("");
+    assert!(both_summary.contains("every 6 months · every 5000 miles"), "unexpected card summary: {both_summary}");
 }

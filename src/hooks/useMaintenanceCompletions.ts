@@ -118,6 +118,9 @@ export interface CreateCompletionOptions {
 }
 
 export interface UpdateCompletionPatch {
+  completedDate?: string;
+  mileageAtCompletion?: string;
+  parts?: MaintenancePart[];
   notes?: string;
   cost?: string;
   recommendations?: MaintenanceRecommendation[];
@@ -179,6 +182,14 @@ export function useMaintenanceCompletionActions() {
   const updateCompletion = async (id: string, patch: UpdateCompletionPatch) => {
     const existing = cachedRecord(qc, w.slug, 'completion', id) ?? (await w.current(id));
     const fields: Record<string, unknown> = {};
+    if ('completedDate' in patch && patch.completedDate) {
+      fields.completed_date = toServerDate(patch.completedDate);
+    }
+    if ('mileageAtCompletion' in patch) {
+      const reading = patch.mileageAtCompletion?.replace(/,/g, '').trim();
+      fields.usage_reading = reading && !isNaN(Number(reading)) ? Number(reading) : null;
+    }
+    if ('parts' in patch) fields.parts = toServerParts(patch.parts);
     if ('notes' in patch) fields.notes = textOrNull(patch.notes);
     if ('cost' in patch) fields.cost_amount = toServerMoney(patch.cost);
     if ('recommendations' in patch) {
@@ -192,6 +203,7 @@ export function useMaintenanceCompletionActions() {
       files = filesForSave(existing, { receipt: patch.receiptUrl ? [patch.receiptUrl] : [] });
     }
     await w.update(id, fields, { expectedVersion: existing.version, files });
+    await qc.invalidateQueries({ queryKey: ['records', w.slug, 'maintenance'] });
     return id;
   };
 
@@ -236,6 +248,7 @@ export function useMaintenanceCompletionActions() {
 
   const deleteCompletion = async (id: string) => {
     await w.remove(id);
+    await qc.invalidateQueries({ queryKey: ['records', w.slug, 'maintenance'] });
   };
 
   const deleteCompletionsByMaintenanceId = async (maintenanceId: string) => {

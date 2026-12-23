@@ -298,10 +298,12 @@ function VehicleMaintenanceContent() {
                                     )}
                                   </div>
                                   <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-                                    <span className="flex items-center gap-1">
-                                      <Clock className="h-3.5 w-3.5" />
-                                      Every {m.frequency} {m.frequencyUnit}
-                                    </span>
+                                    {m.frequency && m.frequencyUnit && (
+                                      <span className="flex items-center gap-1">
+                                        <Clock className="h-3.5 w-3.5" />
+                                        Every {m.frequency} {m.frequencyUnit}
+                                      </span>
+                                    )}
                                     {m.mileageInterval && (
                                       <span className="flex items-center gap-1">
                                         <Gauge className="h-3.5 w-3.5" />
@@ -321,12 +323,14 @@ function VehicleMaintenanceContent() {
                                   <p className={`text-sm font-medium ${
                                     overdue ? 'text-red-600' : dueSoon ? 'text-amber-600' : 'text-muted-foreground'
                                   }`}>
-                                    {overdue ? 'Overdue' : dueSoon ? 'Due Soon' : 'Next Due'}
+                                    {overdue ? 'Overdue' : dueSoon ? 'Due Soon' : nextDue || usageLabel ? 'Next Due' : 'Scheduled'}
                                   </p>
-                                  <p className="text-sm text-muted-foreground">
-                                    {formatDueDate(nextDue)}
-                                  </p>
-                                  {usageLabel && (
+                                  {nextDue && (
+                                    <p className="text-sm text-muted-foreground">
+                                      {formatDueDate(nextDue)}
+                                    </p>
+                                  )}
+                                  {usageLabel ? (
                                     <p className={`text-xs ${
                                       usage.overdue
                                         ? 'text-red-600 dark:text-red-400 font-medium'
@@ -336,7 +340,11 @@ function VehicleMaintenanceContent() {
                                     }`}>
                                       {usageLabel}
                                     </p>
-                                  )}
+                                  ) : (!nextDue && m.mileageInterval ? (
+                                    <p className="text-xs text-muted-foreground">
+                                      Needs baseline
+                                    </p>
+                                  ) : null)}
                                 </div>
                               </button>
                               <QuickCompleteButton
@@ -434,7 +442,7 @@ function VehicleMaintenanceContent() {
                               {maint ? (
                                 <button
                                   type="button"
-                                  onClick={() => handleOpenCompletion(maint)}
+                                  onClick={() => handleOpenCompletion(maint, completion.id)}
                                   className="font-medium text-sm text-green-800 dark:text-green-200 truncate text-left hover:underline cursor-pointer"
                                 >
                                   {maint.description}

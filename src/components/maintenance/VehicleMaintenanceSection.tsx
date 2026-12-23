@@ -224,9 +224,9 @@ export const VehicleMaintenanceSection = forwardRef<HTMLDivElement, VehicleMaint
                                   <Badge variant="destructive" className="text-xs">Overdue</Badge>
                                 ) : status.dueSoon ? (
                                   <Badge className="bg-amber-100 text-amber-700 text-xs">Due Soon</Badge>
-                                ) : (
+                                ) : status.nextDue ? (
                                   <span className="text-xs text-muted-foreground block">{formatDueDate(status.nextDue)}</span>
-                                )}
+                                ) : null}
                                 {usageLabel && (
                                   <p
                                     className={`text-[11px] ${

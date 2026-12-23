@@ -19,7 +19,10 @@ const NotFound = () => {
   }, [location.pathname]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-theme-gradient tool-pattern-bg">
+    <div
+      className="min-h-screen flex flex-col bg-theme-gradient tool-pattern-bg"
+      style={{ paddingTop: 'var(--safe-area-top)' }}
+    >
       <main className="flex-1 flex items-center justify-center p-4">
         <Card className="max-w-md w-full bg-card border-border shadow-lg">
           <CardContent className="py-12 text-center space-y-4">

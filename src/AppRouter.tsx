@@ -1,5 +1,6 @@
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { ScrollToTop } from "./components/ScrollToTop";
+import { AndroidNativeBridge } from "./components/AndroidNativeBridge";
 
 import Index from "./pages/Index";
 import FAQ from "./pages/FAQ";
@@ -21,6 +22,7 @@ export function AppRouter() {
   return (
     <BrowserRouter>
       <ScrollToTop />
+      <AndroidNativeBridge />
       <Routes>
         <Route path="/" element={<Index />} />
         <Route path="/faq" element={<FAQ />} />

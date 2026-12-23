@@ -602,7 +602,10 @@ export function MobileMaintenanceWorkspace({ scrollTarget }: MobileMaintenanceWo
       </div>
 
       {/* Sticky underline sub-tabs (flush below h-14 header) */}
-      <div className="sticky top-14 z-30 border-b border-border bg-card/95 backdrop-blur-md px-3 flex items-center gap-4 overflow-x-auto scrollbar-hide">
+      <div
+        className="sticky z-30 border-b border-border bg-card/95 backdrop-blur-md px-3 flex items-center gap-4 overflow-x-auto scrollbar-hide"
+        style={{ top: 'calc(3.5rem + var(--safe-area-top))' }}
+      >
         {subTabs.map((t) => {
           const active = subTab === t.id;
           return (

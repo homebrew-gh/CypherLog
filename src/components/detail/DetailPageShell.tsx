@@ -26,7 +26,10 @@ export function DetailPageGate({ children }: DetailPageGateProps) {
 
   if (!ready) {
     return (
-      <div className="min-h-screen flex flex-col bg-theme-gradient tool-pattern-bg">
+      <div
+        className="min-h-screen flex flex-col bg-theme-gradient tool-pattern-bg"
+        style={{ paddingTop: 'var(--safe-area-top)' }}
+      >
         <main className="flex-1 container mx-auto px-3 sm:px-4 py-5 sm:py-8">
           <ServerGate>{null}</ServerGate>
         </main>
@@ -65,7 +68,10 @@ export function DetailPageShell({
 
   return (
     <div className="min-h-screen flex flex-col bg-theme-gradient tool-pattern-bg print:bg-none print:bg-white">
-      <header className="sticky top-0 z-50 bg-card/80 backdrop-blur-md border-b border-border print:hidden">
+      <header
+        className="sticky top-0 z-50 bg-card/80 backdrop-blur-md border-b border-border print:hidden"
+        style={{ paddingTop: 'var(--safe-area-top)' }}
+      >
         <div className={cn('container mx-auto px-3 sm:px-4 py-3 sm:py-4', maxWidthClass)}>
           <div className="flex items-center gap-2 sm:gap-4 flex-wrap">
             <Button
@@ -116,7 +122,10 @@ export function DetailPageShell({
 export function DetailLoadingSkeleton({ maxWidthClass = 'max-w-5xl' }: { maxWidthClass?: string }) {
   return (
     <div className="min-h-screen flex flex-col bg-theme-gradient tool-pattern-bg">
-      <header className="sticky top-0 z-50 bg-card/80 backdrop-blur-md border-b border-border">
+      <header
+        className="sticky top-0 z-50 bg-card/80 backdrop-blur-md border-b border-border"
+        style={{ paddingTop: 'var(--safe-area-top)' }}
+      >
         <div className={cn('container mx-auto px-3 sm:px-4 py-3 sm:py-4', maxWidthClass)}>
           <div className="flex items-center gap-4">
             <Skeleton className="h-10 w-10 rounded-lg" />
@@ -155,7 +164,10 @@ interface DetailNotFoundProps {
 
 export function DetailNotFound({ entityName, backTo, backLabel }: DetailNotFoundProps) {
   return (
-    <div className="min-h-screen flex flex-col bg-theme-gradient tool-pattern-bg">
+    <div
+      className="min-h-screen flex flex-col bg-theme-gradient tool-pattern-bg"
+      style={{ paddingTop: 'var(--safe-area-top)' }}
+    >
       <div className="flex-1 flex items-center justify-center p-4">
         <Card className="max-w-md w-full border-border shadow-lg">
           <CardContent className="py-12 text-center space-y-4">

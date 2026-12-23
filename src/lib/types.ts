@@ -162,7 +162,7 @@ export interface MaintenanceCompletion {
   notes?: string;
   parts?: MaintenancePart[]; // Parts used in this maintenance
   recommendations?: MaintenanceRecommendation[];
-  /** Receipt image URL (Blossom / private media); from NIP-94 imeta or encrypted payload */
+  /** Receipt file URL stored on the CypherLog server */
   receiptUrl?: string;
   receiptMime?: string;
   pubkey: string;

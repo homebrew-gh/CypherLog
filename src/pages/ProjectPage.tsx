@@ -35,7 +35,7 @@ import { DateInput } from '@/components/ui/date-input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { BlossomImage } from '@/components/BlossomMedia';
+import { MediaImage } from '@/components/MediaDisplay';
 import { TaskList, MaterialsList, BudgetTracker, ResearchPlanningCard } from '@/components/project';
 import { PaymentsCard } from '@/components/payments/PaymentsCard';
 import {
@@ -177,7 +177,7 @@ function ProgressEntry({
                   key={index} 
                   className="relative aspect-square rounded-lg overflow-hidden border bg-muted"
                 >
-                  <BlossomImage
+                  <MediaImage
                     src={url}
                     alt={`Progress photo ${index + 1}`}
                     className="w-full h-full object-cover"
@@ -397,7 +397,7 @@ function NewEntryDialog({
                     key={index} 
                     className="relative aspect-square rounded-lg overflow-hidden border bg-muted group"
                   >
-                    <BlossomImage
+                    <MediaImage
                       src={url}
                       alt={`Photo ${index + 1}`}
                       className="w-full h-full object-cover"

@@ -49,7 +49,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { BlossomImage } from '@/components/BlossomMedia';
+import { MediaImage } from '@/components/MediaDisplay';
 import { PetDialog } from '@/components/PetDialog';
 import { VetVisitDialog } from '@/components/VetVisitDialog';
 import { usePets, usePetActions } from '@/hooks/usePets';
@@ -501,11 +501,16 @@ export function MobilePetsWorkspace({ scrollTarget }: MobilePetsWorkspaceProps) 
                               className="flex items-center gap-3 flex-1 min-w-0"
                             >
                               {pet.photoUrl ? (
-                                <BlossomImage
+                                <MediaImage
                                   src={pet.photoUrl}
                                   alt={pet.name}
                                   className="h-11 w-11 rounded-full object-cover border border-border shrink-0"
                                   showSkeleton={false}
+                                  fallback={
+                                    <div className="h-11 w-11 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                                      <PetIcon className="h-5 w-5 text-primary" />
+                                    </div>
+                                  }
                                 />
                               ) : (
                                 <div className="h-11 w-11 rounded-full bg-primary/10 flex items-center justify-center shrink-0">

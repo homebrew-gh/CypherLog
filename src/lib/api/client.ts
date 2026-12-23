@@ -202,8 +202,19 @@ export function isServerUrl(url: string): boolean {
  * another origin. On the web the session cookie goes with a same-origin `<img>`, so no fetch.
  */
 export async function authorizedBlobUrl(url: string, signal?: AbortSignal): Promise<string> {
+  const [fetchUrl, hash] = url.split('#');
   const token = getSessionToken();
-  const res = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {}, credentials: 'same-origin', signal });
+  const res = await fetch(fetchUrl, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    credentials: 'same-origin',
+    signal,
+  });
   if (!res.ok) throw new ApiError(res.status, 'file request failed');
-  return URL.createObjectURL(await res.blob());
+  const rawBlob = await res.blob();
+  const hintMime = hash ? new URLSearchParams(hash).get('mime') : null;
+  const blob =
+    hintMime && (!rawBlob.type || rawBlob.type === 'application/octet-stream')
+      ? new Blob([rawBlob], { type: hintMime })
+      : rawBlob;
+  return URL.createObjectURL(blob);
 }

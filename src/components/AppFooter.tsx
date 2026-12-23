@@ -26,21 +26,21 @@ export function AppFooter({ compact = false, className, safeAreaBottom = true }:
   return (
     <footer
       className={cn(
-        'text-center text-sm text-muted-foreground space-y-2 print:hidden',
-        compact ? 'py-5' : 'py-8',
+        'text-center text-sm text-muted-foreground print:hidden',
+        compact ? 'py-3.5 lg:py-5' : 'py-5 lg:py-8',
         className,
       )}
       style={
         safeAreaBottom
           ? {
               paddingBottom: compact
-                ? 'calc(1.25rem + var(--safe-area-bottom))'
-                : 'calc(2rem + var(--safe-area-bottom))',
+                ? 'calc(0.875rem + var(--safe-area-bottom))'
+                : 'calc(1.25rem + var(--safe-area-bottom))',
             }
           : undefined
       }
     >
-      <p className="flex items-center justify-center gap-3 flex-wrap">
+      <p className="hidden lg:flex items-center justify-center gap-3 flex-wrap mb-2">
         {links.map((link, index) => (
           <Fragment key={link.to}>
             {index > 0 && <span className="text-border">•</span>}

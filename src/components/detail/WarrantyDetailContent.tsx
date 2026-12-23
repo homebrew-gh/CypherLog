@@ -38,7 +38,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { BlossomDocumentLink } from '@/components/BlossomMedia';
+import { MediaDocumentLink } from '@/components/MediaDisplay';
 import { WarrantyDialog } from '@/components/WarrantyDialog';
 import {
   CopyValueButton,
@@ -445,17 +445,17 @@ export function WarrantyDetailContent({ id }: { id: string }) {
             </CardHeader>
             <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {warranty.receiptUrl && (
-                <BlossomDocumentLink
+                <MediaDocumentLink
                   href={warranty.receiptUrl}
                   className="flex items-center gap-3 p-4 rounded-lg border hover:bg-muted/50 transition-colors text-foreground"
                   showIcon={false}
                 >
                   <Image className="h-5 w-5 text-primary" />
                   <span>View Receipt</span>
-                </BlossomDocumentLink>
+                </MediaDocumentLink>
               )}
               {warranty.documents?.map((doc, index) => (
-                <BlossomDocumentLink
+                <MediaDocumentLink
                   key={index}
                   href={doc.url}
                   className="flex items-center gap-3 p-4 rounded-lg border hover:bg-muted/50 transition-colors text-foreground"
@@ -463,7 +463,7 @@ export function WarrantyDetailContent({ id }: { id: string }) {
                 >
                   <FileText className="h-5 w-5 text-primary" />
                   <span>{doc.name || `Document ${index + 1}`}</span>
-                </BlossomDocumentLink>
+                </MediaDocumentLink>
               ))}
             </CardContent>
           </Card>

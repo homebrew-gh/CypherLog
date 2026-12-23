@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ExternalLink, Loader2, Paperclip, Receipt, X } from 'lucide-react';
-import { BlossomDocumentLink } from '@/components/BlossomMedia';
+import { MediaDocumentLink } from '@/components/MediaDisplay';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -190,7 +190,7 @@ function ReceiptFile({ receipt: r, actions }: { receipt: Kept; actions: Actions 
   const name = r.name ?? 'Receipt';
   return (
     <span className="inline-flex min-w-0 max-w-full items-center gap-1">
-      <BlossomDocumentLink href={actions.urlOf(r)} name={name} className="min-w-0 text-xs" />
+      <MediaDocumentLink href={actions.urlOf(r)} name={name} className="min-w-0 text-xs" />
       {r.can_remove ? (
         <button type="button" onClick={() => actions.ask(r)} aria-label={`Remove ${name}`} className="shrink-0 rounded p-1 text-muted-foreground hover:text-destructive">
           <X className="h-3 w-3" />

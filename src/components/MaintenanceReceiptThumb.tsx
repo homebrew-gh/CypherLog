@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { FileText, Receipt } from 'lucide-react';
 
 import { FileViewer } from '@/components/FileViewer';
-import { useBlossomUrl } from '@/hooks/useBlossomUrl';
+import { useMediaUrl } from '@/hooks/useMediaUrl';
 import { cn } from '@/lib/utils';
 import type { MaintenanceCompletion } from '@/lib/types';
 
@@ -30,7 +30,7 @@ export function MaintenanceReceiptThumb({
 }: MaintenanceReceiptThumbProps) {
   const url = completion.receiptUrl;
   const [viewerOpen, setViewerOpen] = useState(false);
-  const { currentUrl } = useBlossomUrl(url || '');
+  const { currentUrl } = useMediaUrl(url || '');
   if (!url) return null;
 
   const showThumb = !compact && isLikelyImage(url, completion.receiptMime);

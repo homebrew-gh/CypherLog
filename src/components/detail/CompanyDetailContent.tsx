@@ -41,7 +41,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { BlossomDocumentLink } from '@/components/BlossomMedia';
+import { MediaDocumentLink } from '@/components/MediaDisplay';
 import { CompanyDialog } from '@/components/CompanyDialog';
 import { CompanyWorkLogDialog } from '@/components/CompanyWorkLogDialog';
 import {
@@ -428,13 +428,13 @@ export function CompanyDetailContent({ id }: { id: string }) {
                           )}
                           {item.log.invoiceUrl && (
                             <div className="mt-2">
-                              <BlossomDocumentLink
+                              <MediaDocumentLink
                                 href={item.log.invoiceUrl}
                                 className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
                               >
                                 <FileText className="h-4 w-4" />
                                 View invoice
-                              </BlossomDocumentLink>
+                              </MediaDocumentLink>
                             </div>
                           )}
                         </div>
@@ -524,7 +524,7 @@ export function CompanyDetailContent({ id }: { id: string }) {
             <CardContent>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {company.invoices.map((invoice, index) => (
-                  <BlossomDocumentLink
+                  <MediaDocumentLink
                     key={index}
                     href={invoice.url}
                     className="flex items-center gap-3 p-4 rounded-lg border hover:bg-muted/50 transition-colors text-foreground"
@@ -541,7 +541,7 @@ export function CompanyDetailContent({ id }: { id: string }) {
                           ` • ${formatForDisplay(invoice.amount)}`}
                       </p>
                     </div>
-                  </BlossomDocumentLink>
+                  </MediaDocumentLink>
                 ))}
               </div>
             </CardContent>

@@ -12,7 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { DateInput } from '@/components/ui/date-input';
-import { BlossomImage } from '@/components/BlossomMedia';
+import { MediaImage } from '@/components/MediaDisplay';
 import { FileViewer } from '@/components/FileViewer';
 import { usePetActions } from '@/hooks/usePets';
 import { usePetTypes } from '@/hooks/usePetTypes';
@@ -374,7 +374,7 @@ export function PetDialog({ isOpen, onClose, pet }: PetDialogProps) {
             <Label>Photo</Label>
             {formData.photoUrl ? (
               <div className="flex items-center gap-2 p-2 bg-muted rounded-md">
-                <BlossomImage 
+                <MediaImage 
                   src={formData.photoUrl} 
                   alt={formData.name || 'Pet photo'} 
                   className="h-16 w-16 object-cover rounded-md"

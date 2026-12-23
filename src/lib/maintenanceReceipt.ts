@@ -1,6 +1,5 @@
 /**
- * NIP-94 file metadata on maintenance completion events.
- * Upload tags from Blossom/NostrBuild uploaders are [["url", ...], ["x", ...], ...].
+ * File metadata helpers for maintenance receipt uploads (tag pairs [["url", ...], ["m", ...], ...]).
  */
 export function uploadTagsToImetaRow(uploadTags: string[][]): string[] {
   const row: string[] = ['imeta'];

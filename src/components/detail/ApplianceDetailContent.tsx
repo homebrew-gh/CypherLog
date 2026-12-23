@@ -34,7 +34,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { ApplianceDialog } from '@/components/ApplianceDialog';
 import { ArchiveConfirmDialog } from '@/components/ArchiveConfirmDialog';
-import { BlossomDocumentLink } from '@/components/BlossomMedia';
+import { MediaDocumentLink } from '@/components/MediaDisplay';
 import { OpenRecommendationsCard } from '@/components/maintenance/OpenRecommendationsCard';
 import {
   DetailField,
@@ -275,24 +275,24 @@ export function ApplianceDetailContent({ id }: { id: string }) {
             </CardHeader>
             <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {appliance.receiptUrl && (
-                <BlossomDocumentLink
+                <MediaDocumentLink
                   href={appliance.receiptUrl}
                   className="flex items-center gap-3 p-4 rounded-lg border hover:bg-muted/50 transition-colors text-foreground"
                   showIcon={false}
                 >
                   <Image className="h-5 w-5 text-primary" />
                   <span>View Receipt</span>
-                </BlossomDocumentLink>
+                </MediaDocumentLink>
               )}
               {appliance.manualUrl && (
-                <BlossomDocumentLink
+                <MediaDocumentLink
                   href={appliance.manualUrl}
                   className="flex items-center gap-3 p-4 rounded-lg border hover:bg-muted/50 transition-colors text-foreground"
                   showIcon={false}
                 >
                   <FileText className="h-5 w-5 text-primary" />
                   <span>View Manual</span>
-                </BlossomDocumentLink>
+                </MediaDocumentLink>
               )}
             </CardContent>
           </Card>

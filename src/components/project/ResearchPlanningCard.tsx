@@ -42,7 +42,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useProjectResearch, useProjectResearchActions } from '@/hooks/useProjectResearch';
 import { useUploadFile, useCanUploadFiles } from '@/hooks/useUploadFile';
-import { BlossomDocumentLink } from '@/components/BlossomMedia';
+import { MediaDocumentLink } from '@/components/MediaDisplay';
 import { toast } from '@/hooks/useToast';
 import type { ProjectResearchNote, ProjectResearchDocument } from '@/lib/types';
 
@@ -86,7 +86,7 @@ function ResearchNoteItem({
                 <ul className="space-y-1">
                   {note.documents!.map((doc, i) => (
                     <li key={i}>
-                      <BlossomDocumentLink
+                      <MediaDocumentLink
                         href={doc.url}
                         name={doc.name || doc.url}
                         className="text-primary hover:underline text-sm"
@@ -381,7 +381,7 @@ export function ResearchPlanningCard({ projectId }: ResearchPlanningCardProps) {
                 <ul className="space-y-1 mb-2">
                   {formData.documents.map((doc, i) => (
                     <li key={i} className="flex items-center justify-between gap-2 text-sm">
-                      <BlossomDocumentLink
+                      <MediaDocumentLink
                         href={doc.url}
                         name={doc.name || doc.url}
                         className="text-primary truncate hover:underline"

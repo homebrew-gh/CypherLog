@@ -23,7 +23,7 @@ import { DateInput } from '@/components/ui/date-input';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { LoadingAnimation } from '@/components/LoadingAnimation';
-import { BlossomDocumentLink } from '@/components/BlossomMedia';
+import { MediaDocumentLink } from '@/components/MediaDisplay';
 import { useVetVisitActions } from '@/hooks/useVetVisits';
 import { usePetById, usePetActions } from '@/hooks/usePets';
 import { useCompanies } from '@/hooks/useCompanies';
@@ -511,7 +511,7 @@ export function VetVisitDialog({ isOpen, onClose, petId, vetVisit }: VetVisitDia
             <div className="space-y-2">
               {documentsUrls.map((url, index) => (
                 <div key={index} className="flex items-center justify-between p-2 bg-muted rounded-md">
-                  <BlossomDocumentLink
+                  <MediaDocumentLink
                     href={url}
                     name={`Document ${index + 1}`}
                     className="text-sm text-primary hover:underline truncate flex-1"

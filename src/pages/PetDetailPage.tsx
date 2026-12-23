@@ -35,7 +35,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { BlossomImage, BlossomDocumentLink } from '@/components/BlossomMedia';
+import { MediaImage, MediaDocumentLink } from '@/components/MediaDisplay';
 import { ArchiveConfirmDialog } from '@/components/ArchiveConfirmDialog';
 import { VetVisitDialog } from '@/components/VetVisitDialog';
 import { PetDialog } from '@/components/PetDialog';
@@ -264,12 +264,17 @@ function PetDetailContent() {
       backLabel="Back to Pets"
       icon={
         pet.photoUrl ? (
-          <BlossomImage
+          <MediaImage
             src={pet.photoUrl}
             alt={pet.name}
             className="h-12 w-12 rounded-full object-cover border-2 border-primary/20"
             enableViewer
             viewerTitle={`${pet.name} - Photo`}
+            fallback={
+              <div className="p-2.5 rounded-full bg-primary/10">
+                <PetIcon className="h-6 w-6 text-primary" />
+              </div>
+            }
           />
         ) : (
           <div className="p-2.5 rounded-full bg-primary/10">
@@ -438,7 +443,7 @@ function PetDetailContent() {
                       </p>
                       <div className="space-y-1">
                         {pet.documentsUrls.map((url, index) => (
-                          <BlossomDocumentLink
+                          <MediaDocumentLink
                             key={index}
                             href={url}
                             name={`Document ${index + 1}`}
@@ -802,7 +807,7 @@ function PetDetailContent() {
                               <FileText className="h-4 w-4 text-muted-foreground" />
                               <div className="flex flex-wrap gap-2">
                                 {visit.documentsUrls.map((url, index) => (
-                                  <BlossomDocumentLink
+                                  <MediaDocumentLink
                                     key={index}
                                     href={url}
                                     name={`Doc ${index + 1}`}

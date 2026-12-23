@@ -7,6 +7,7 @@ import {
   CalendarPlus,
   Car,
   ChevronDown,
+  FileText,
   FolderKanban,
   HelpCircle,
   ListChecks,
@@ -16,6 +17,7 @@ import {
   PawPrint,
   Plus,
   RefreshCw,
+  Scale,
   Search,
   Shield,
   ShieldAlert,
@@ -414,72 +416,95 @@ const Index = () => {
         <div className="container mx-auto h-14 px-3 sm:px-4 flex items-center justify-between gap-2 min-w-0">
           {/* Left - Menu & Logo */}
           <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
-            {ready && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-10 sm:w-10 rounded-full shrink-0" aria-label="Menu">
-                    <Menu className="h-5 w-5" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-60">
-                  <DropdownMenuLabel>App Settings</DropdownMenuLabel>
-                  <DropdownMenuItem onClick={() => openSettings('appearance')}>
-                    <Palette className="h-4 w-4 mr-2" />
-                    Appearance &amp; Units
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => openSettings('lists')}>
-                    <ListChecks className="h-4 w-4 mr-2" />
-                    Categories &amp; Lists
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setManageSectionsOpen(true)}>
-                    <SlidersHorizontal className="h-4 w-4 mr-2" />
-                    Manage &amp; Reorder Sections
-                  </DropdownMenuItem>
-                  {isNativeApp() && (
-                    <DropdownMenuItem onClick={() => openSettings('reminders')}>
-                      <Bell className="h-4 w-4 mr-2" />
-                      Daily Reminders
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-10 sm:w-10 rounded-full shrink-0" aria-label="Menu">
+                  <Menu className="h-5 w-5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                className="w-60 max-h-[calc(100vh-5rem-var(--safe-area-top)-var(--safe-area-bottom))] overflow-y-auto"
+              >
+                {ready && (
+                  <>
+                    <DropdownMenuLabel>App Settings</DropdownMenuLabel>
+                    <DropdownMenuItem onClick={() => openSettings('appearance')}>
+                      <Palette className="h-4 w-4 mr-2" />
+                      Appearance &amp; Units
                     </DropdownMenuItem>
-                  )}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuLabel>Quick Reference</DropdownMenuLabel>
-                  <DropdownMenuItem asChild>
-                    <Link to="/quick-reference">
-                      <ShieldAlert className="h-4 w-4 mr-2" />
-                      House &amp; Pet Sitter Sheet
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuLabel>Household &amp; AI</DropdownMenuLabel>
-                  <DropdownMenuItem asChild>
-                    <Link to="/household?tab=members">
-                      <Users className="h-4 w-4 mr-2" />
-                      Household &amp; Members
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link to="/household?tab=tokens">
-                      <Bot className="h-4 w-4 mr-2" />
-                      AI &amp; API Tokens
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link to="/household?tab=account">
-                      <ShieldCheck className="h-4 w-4 mr-2" />
-                      Account &amp; Security
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuLabel>Help</DropdownMenuLabel>
-                  <DropdownMenuItem asChild>
-                    <Link to="/faq">
-                      <HelpCircle className="h-4 w-4 mr-2" />
-                      FAQ
-                    </Link>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
+                    <DropdownMenuItem onClick={() => openSettings('lists')}>
+                      <ListChecks className="h-4 w-4 mr-2" />
+                      Categories &amp; Lists
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setManageSectionsOpen(true)}>
+                      <SlidersHorizontal className="h-4 w-4 mr-2" />
+                      Manage &amp; Reorder Sections
+                    </DropdownMenuItem>
+                    {isNativeApp() && (
+                      <DropdownMenuItem onClick={() => openSettings('reminders')}>
+                        <Bell className="h-4 w-4 mr-2" />
+                        Daily Reminders
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel>Quick Reference</DropdownMenuLabel>
+                    <DropdownMenuItem asChild>
+                      <Link to="/quick-reference">
+                        <ShieldAlert className="h-4 w-4 mr-2" />
+                        House &amp; Pet Sitter Sheet
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel>Household &amp; AI</DropdownMenuLabel>
+                    <DropdownMenuItem asChild>
+                      <Link to="/household?tab=members">
+                        <Users className="h-4 w-4 mr-2" />
+                        Household &amp; Members
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link to="/household?tab=tokens">
+                        <Bot className="h-4 w-4 mr-2" />
+                        AI &amp; API Tokens
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link to="/household?tab=account">
+                        <ShieldCheck className="h-4 w-4 mr-2" />
+                        Account &amp; Security
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
+                <DropdownMenuLabel>Help &amp; Legal</DropdownMenuLabel>
+                <DropdownMenuItem asChild>
+                  <Link to="/faq">
+                    <HelpCircle className="h-4 w-4 mr-2" />
+                    FAQ
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/privacy">
+                    <Shield className="h-4 w-4 mr-2" />
+                    Privacy Policy
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/terms">
+                    <FileText className="h-4 w-4 mr-2" />
+                    Terms of Use
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/license">
+                    <Scale className="h-4 w-4 mr-2" />
+                    MIT License
+                  </Link>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <button
               onClick={() => setActiveTab('home')}
               className="flex items-center gap-1.5 sm:gap-2 min-w-0 hover:opacity-80 transition-opacity"

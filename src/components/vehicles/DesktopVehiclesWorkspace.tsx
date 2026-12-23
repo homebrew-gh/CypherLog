@@ -38,7 +38,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { ArchiveConfirmDialog } from '@/components/ArchiveConfirmDialog';
-import { BlossomDocumentLink } from '@/components/BlossomMedia';
+import { MediaDocumentLink } from '@/components/MediaDisplay';
 import { LogMaintenanceDialog } from '@/components/LogMaintenanceDialog';
 import { MaintenanceDetailDialog } from '@/components/MaintenanceDetailDialog';
 import { MaintenanceDialog } from '@/components/MaintenanceDialog';
@@ -964,27 +964,27 @@ export function DesktopVehiclesWorkspace({ scrollTarget }: DesktopVehiclesWorksp
                       </h3>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {selected.receiptUrl && (
-                          <BlossomDocumentLink
+                          <MediaDocumentLink
                             href={selected.receiptUrl}
                             showIcon={false}
                             className="flex items-center gap-2 px-3 py-2 rounded-md border border-border hover:bg-muted/50 transition-colors text-foreground"
                           >
                             <Image className="h-4 w-4 text-primary shrink-0" />
                             <span>View Receipt</span>
-                          </BlossomDocumentLink>
+                          </MediaDocumentLink>
                         )}
                         {selected.warrantyUrl && (
-                          <BlossomDocumentLink
+                          <MediaDocumentLink
                             href={selected.warrantyUrl}
                             showIcon={false}
                             className="flex items-center gap-2 px-3 py-2 rounded-md border border-border hover:bg-muted/50 transition-colors text-foreground"
                           >
                             <Shield className="h-4 w-4 text-primary shrink-0" />
                             <span>Warranty Document</span>
-                          </BlossomDocumentLink>
+                          </MediaDocumentLink>
                         )}
                         {attachedDocuments.map((doc, idx) => (
-                          <BlossomDocumentLink
+                          <MediaDocumentLink
                             key={idx}
                             href={doc.url}
                             showIcon={false}
@@ -992,7 +992,7 @@ export function DesktopVehiclesWorkspace({ scrollTarget }: DesktopVehiclesWorksp
                           >
                             <FileText className="h-4 w-4 text-primary shrink-0" />
                             <span className="truncate">{doc.name || `Document ${idx + 1}`}</span>
-                          </BlossomDocumentLink>
+                          </MediaDocumentLink>
                         ))}
                       </div>
                     </section>

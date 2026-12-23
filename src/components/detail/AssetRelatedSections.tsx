@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
-import { BlossomDocumentLink } from '@/components/BlossomMedia';
+import { MediaDocumentLink } from '@/components/MediaDisplay';
 import { MaintenanceDetailDialog } from '@/components/MaintenanceDetailDialog';
 import { MaintenanceDialog } from '@/components/MaintenanceDialog';
 import { QuickCompleteButton } from '@/components/maintenance/QuickCompleteButton';
@@ -321,7 +321,7 @@ export function WarrantySection({ warranties }: { warranties: Warranty[] }) {
                       <p className="text-sm font-medium mb-2">Documents</p>
                       <div className="flex flex-wrap gap-2">
                         {warranty.documents.map((doc, index) => (
-                          <BlossomDocumentLink
+                          <MediaDocumentLink
                             key={index}
                             href={doc.url}
                             name={doc.name || `Document ${index + 1}`}

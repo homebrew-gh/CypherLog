@@ -49,7 +49,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { BlossomDocumentLink } from '@/components/BlossomMedia';
+import { MediaDocumentLink } from '@/components/MediaDisplay';
 import { WarrantyDialog } from '@/components/WarrantyDialog';
 import {
   useWarranties,
@@ -997,24 +997,24 @@ export function DesktopWarrantiesWorkspace({ scrollTarget }: DesktopWarrantiesWo
                     <div className="divide-y divide-border/60">
                       {selected.receiptUrl && (
                         <div className="py-2 first:pt-0 last:pb-0">
-                          <BlossomDocumentLink
+                          <MediaDocumentLink
                             href={selected.receiptUrl}
                             icon={<Image className="h-4 w-4 text-primary shrink-0" />}
                             className="text-foreground hover:text-primary"
                           >
                             View Receipt
-                          </BlossomDocumentLink>
+                          </MediaDocumentLink>
                         </div>
                       )}
                       {selected.documents?.map((doc, index) => (
                         <div key={index} className="py-2 first:pt-0 last:pb-0">
-                          <BlossomDocumentLink
+                          <MediaDocumentLink
                             href={doc.url}
                             icon={<FileText className="h-4 w-4 text-primary shrink-0" />}
                             className="text-foreground hover:text-primary"
                           >
                             {doc.name || `Document ${index + 1}`}
-                          </BlossomDocumentLink>
+                          </MediaDocumentLink>
                         </div>
                       ))}
                     </div>

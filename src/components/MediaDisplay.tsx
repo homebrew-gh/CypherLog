@@ -1,12 +1,12 @@
-import { useState, useCallback } from 'react';
-import { ExternalLink, AlertCircle, RefreshCw, FileText, Eye } from 'lucide-react';
-import { useBlossomUrl } from '@/hooks/useBlossomUrl';
+import { useState, useCallback, useEffect } from 'react';
+import { AlertCircle, RefreshCw, FileText, Eye } from 'lucide-react';
+import { useMediaUrl } from '@/hooks/useMediaUrl';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { FileViewer } from '@/components/FileViewer';
 
-interface BlossomImageProps extends Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src' | 'onError'> {
+interface MediaImageProps extends Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src' | 'onError'> {
   /** The file URL or upload reference */
   src: string;
   /** Alt text for the image */
@@ -27,7 +27,7 @@ interface BlossomImageProps extends Omit<React.ImgHTMLAttributes<HTMLImageElemen
  * Image component that resolves CypherLog server files, fresh upload previews,
  * and external URLs with optional full-screen viewing.
  */
-export function BlossomImage({
+export function MediaImage({
   src,
   alt,
   fallback,
@@ -37,11 +37,16 @@ export function BlossomImage({
   enableViewer = false,
   viewerTitle,
   ...props
-}: BlossomImageProps) {
-  const { currentUrl, hasFailed } = useBlossomUrl(src);
+}: MediaImageProps) {
+  const { currentUrl, isLoading: isUrlLoading, hasFailed, reset } = useMediaUrl(src);
   const [isLoaded, setIsLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
   const [viewerOpen, setViewerOpen] = useState(false);
+
+  useEffect(() => {
+    setHasError(false);
+    setIsLoaded(false);
+  }, [src, currentUrl]);
 
   const handleLoad = useCallback(() => {
     setIsLoaded(true);
@@ -49,13 +54,17 @@ export function BlossomImage({
   }, []);
 
   const handleError = useCallback(() => {
+    if (!currentUrl) return;
     setHasError(true);
-  }, []);
+  }, [currentUrl]);
 
-  const handleRetry = useCallback(() => {
+  const handleRetry = useCallback((e?: React.MouseEvent) => {
+    e?.preventDefault();
+    e?.stopPropagation();
     setHasError(false);
     setIsLoaded(false);
-  }, []);
+    reset();
+  }, [reset]);
 
   const handleClick = useCallback(() => {
     if (enableViewer && isLoaded) {
@@ -75,6 +84,7 @@ export function BlossomImage({
         <AlertCircle className="h-8 w-8 text-muted-foreground/50 mb-2" />
         <p className="text-sm text-muted-foreground">Image unavailable</p>
         <Button
+          type="button"
           variant="ghost"
           size="sm"
           className="mt-2"
@@ -83,6 +93,18 @@ export function BlossomImage({
           <RefreshCw className="h-3 w-3 mr-1" />
           Retry
         </Button>
+      </div>
+    );
+  }
+
+  if (isUrlLoading || !currentUrl) {
+    return (
+      <div className={cn("relative", className)}>
+        {showSkeleton ? (
+          <Skeleton className={cn("h-full w-full", skeletonClassName || className)} />
+        ) : (
+          <div className="h-full w-full bg-muted/40 animate-pulse rounded-[inherit]" aria-hidden="true" />
+        )}
       </div>
     );
   }
@@ -132,45 +154,7 @@ export function BlossomImage({
   );
 }
 
-interface BlossomLinkProps extends Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> {
-  /** The file URL or upload reference */
-  href: string;
-  /** Link text/children */
-  children: React.ReactNode;
-  /** Whether to show external link icon */
-  showIcon?: boolean;
-  /** Unused legacy option retained for caller compatibility */
-  verifyUrl?: boolean;
-}
-
-/**
- * External link component that resolves CypherLog server file URLs.
- */
-export function BlossomLink({
-  href,
-  children,
-  showIcon = true,
-  className,
-  verifyUrl: _verifyUrl,
-  ...props
-}: BlossomLinkProps) {
-  const { currentUrl } = useBlossomUrl(href);
-
-  return (
-    <a
-      href={currentUrl}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={cn("inline-flex items-center gap-1", className)}
-      {...props}
-    >
-      {children}
-      {showIcon && <ExternalLink className="h-3 w-3 shrink-0" />}
-    </a>
-  );
-}
-
-interface BlossomDocumentLinkProps {
+interface MediaDocumentLinkProps {
   /** The document URL */
   href: string;
   /** Document name to display */
@@ -192,14 +176,14 @@ interface BlossomDocumentLinkProps {
  * 
  * @example
  * ```tsx
- * <BlossomDocumentLink
+ * <MediaDocumentLink
  *   href={doc.url}
  *   name={doc.name}
  *   icon={<FileText className="h-4 w-4" />}
  * />
  * ```
  */
-export function BlossomDocumentLink({
+export function MediaDocumentLink({
   href,
   name,
   icon,
@@ -207,7 +191,7 @@ export function BlossomDocumentLink({
   className,
   showIcon = true,
   enableViewer = true,
-}: BlossomDocumentLinkProps) {
+}: MediaDocumentLinkProps) {
   const [viewerOpen, setViewerOpen] = useState(false);
   const displayName = children || name || 'View Document';
   

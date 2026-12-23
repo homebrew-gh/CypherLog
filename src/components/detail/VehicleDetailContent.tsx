@@ -39,7 +39,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { ArchiveConfirmDialog } from '@/components/ArchiveConfirmDialog';
-import { BlossomDocumentLink } from '@/components/BlossomMedia';
+import { MediaDocumentLink } from '@/components/MediaDisplay';
 import { VehicleDialog } from '@/components/VehicleDialog';
 import { OpenRecommendationsCard } from '@/components/maintenance/OpenRecommendationsCard';
 import {
@@ -364,27 +364,27 @@ export function VehicleDetailContent({ id }: { id: string }) {
             </CardHeader>
             <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {vehicle.receiptUrl && (
-                <BlossomDocumentLink
+                <MediaDocumentLink
                   href={vehicle.receiptUrl}
                   className="flex items-center gap-3 p-4 rounded-lg border hover:bg-muted/50 transition-colors text-foreground"
                   showIcon={false}
                 >
                   <Image className="h-5 w-5 text-primary" />
                   <span>View Receipt</span>
-                </BlossomDocumentLink>
+                </MediaDocumentLink>
               )}
               {vehicle.warrantyUrl && (
-                <BlossomDocumentLink
+                <MediaDocumentLink
                   href={vehicle.warrantyUrl}
                   className="flex items-center gap-3 p-4 rounded-lg border hover:bg-muted/50 transition-colors text-foreground"
                   showIcon={false}
                 >
                   <Shield className="h-5 w-5 text-primary" />
                   <span>View Warranty Document</span>
-                </BlossomDocumentLink>
+                </MediaDocumentLink>
               )}
               {attachedDocuments.map((doc, index) => (
-                <BlossomDocumentLink
+                <MediaDocumentLink
                   key={index}
                   href={doc.url}
                   className="flex items-center gap-3 p-4 rounded-lg border hover:bg-muted/50 transition-colors text-foreground"
@@ -392,7 +392,7 @@ export function VehicleDetailContent({ id }: { id: string }) {
                 >
                   <FileText className="h-5 w-5 text-primary" />
                   <span>{doc.name || `Document ${index + 1}`}</span>
-                </BlossomDocumentLink>
+                </MediaDocumentLink>
               ))}
             </CardContent>
           </Card>

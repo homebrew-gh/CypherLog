@@ -47,7 +47,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { ArchiveConfirmDialog } from '@/components/ArchiveConfirmDialog';
-import { BlossomDocumentLink, BlossomImage } from '@/components/BlossomMedia';
+import { MediaDocumentLink, MediaImage } from '@/components/MediaDisplay';
 import { PetDialog } from '@/components/PetDialog';
 import { VetVisitDialog } from '@/components/VetVisitDialog';
 import { usePets, usePetActions } from '@/hooks/usePets';
@@ -569,11 +569,16 @@ export function DesktopPetsWorkspace({ scrollTarget }: DesktopPetsWorkspaceProps
                           )}
                         >
                           {pet.photoUrl ? (
-                            <BlossomImage
+                            <MediaImage
                               src={pet.photoUrl}
                               alt={pet.name}
                               className="h-9 w-9 rounded-full object-cover shrink-0 border border-border"
                               showSkeleton={false}
+                              fallback={
+                                <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                                  <PetIcon className="h-4 w-4 text-primary" />
+                                </div>
+                              }
                             />
                           ) : (
                             <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
@@ -636,12 +641,17 @@ export function DesktopPetsWorkspace({ scrollTarget }: DesktopPetsWorkspaceProps
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3 min-w-0">
                     {selected.photoUrl ? (
-                      <BlossomImage
+                      <MediaImage
                         src={selected.photoUrl}
                         alt={selected.name}
                         className="h-12 w-12 rounded-full object-cover border-2 border-primary/20 shrink-0"
                         enableViewer
                         viewerTitle={`${selected.name} - Photo`}
+                        fallback={
+                          <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                            <SelectedPetIcon className="h-6 w-6 text-primary" />
+                          </div>
+                        }
                       />
                     ) : (
                       <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
@@ -836,7 +846,7 @@ export function DesktopPetsWorkspace({ scrollTarget }: DesktopPetsWorkspaceProps
                       <div className="pt-2 border-t border-border/60 space-y-1">
                         <p className="text-muted-foreground mb-1">Documents</p>
                         {selected.documentsUrls.map((url, index) => (
-                          <BlossomDocumentLink
+                          <MediaDocumentLink
                             key={index}
                             href={url}
                             name={`Document ${index + 1}`}
@@ -1148,7 +1158,7 @@ export function DesktopPetsWorkspace({ scrollTarget }: DesktopPetsWorkspaceProps
                             <div className="flex items-center gap-2 flex-wrap pt-1">
                               <FileText className="h-3 w-3 text-muted-foreground shrink-0" />
                               {visit.documentsUrls.map((url, idx) => (
-                                <BlossomDocumentLink
+                                <MediaDocumentLink
                                   key={idx}
                                   href={url}
                                   name={`Doc ${idx + 1}`}

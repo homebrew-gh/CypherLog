@@ -18,7 +18,7 @@ import {
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { useBlossomUrl } from '@/hooks/useBlossomUrl';
+import { useMediaUrl } from '@/hooks/useMediaUrl';
 import { useViewerBlobUrl } from '@/hooks/useViewerBlobUrl';
 import { VisuallyHidden } from '@radix-ui/react-visually-hidden';
 
@@ -98,7 +98,7 @@ export function FileViewer({
   galleryIndex = 0,
   onGalleryNavigate,
 }: FileViewerProps) {
-  const { currentUrl, hasFailed, reset } = useBlossomUrl(url);
+  const { currentUrl, isLoading: isUrlLoading, hasFailed, reset } = useMediaUrl(url);
   const { displayUrl, isBlob, isLoadingBlob, blobAttemptFailed, reset: resetBlob } = useViewerBlobUrl(currentUrl, {
     isActive: isOpen,
     fileType: getFileType(url),
@@ -126,21 +126,31 @@ export function FileViewer({
     resetBlob();
   }, [url, reset, resetBlob]);
 
+  // Clear stale error/loading once an authorized blob URL finishes resolving
+  useEffect(() => {
+    if (renderUrl) {
+      setHasError(false);
+      setIsLoading(true);
+    }
+  }, [renderUrl]);
+
   const handleImageLoad = useCallback(() => {
     setIsLoading(false);
     setHasError(false);
   }, []);
 
   const handleImageError = useCallback(() => {
+    if (!renderUrl) return;
     setIsLoading(false);
     setHasError(true);
-  }, []);
+  }, [renderUrl]);
   
   const handleRetry = useCallback(() => {
     setIsLoading(true);
     setHasError(false);
     reset();
-  }, [reset]);
+    resetBlob();
+  }, [reset, resetBlob]);
   
   const handleZoomIn = useCallback(() => {
     setZoom(prev => Math.min(prev + 0.25, 3));
@@ -359,7 +369,7 @@ export function FileViewer({
         {/* Content area */}
         <div className="flex items-center justify-center w-full h-full pt-16 pb-4 px-4 overflow-auto">
           {/* Loading state (image loading or PWA blob fetch) */}
-          {!showError && (isLoading || isLoadingBlob) && (fileType === 'image' || fileType === 'pdf') && (
+          {!showError && (isUrlLoading || isLoading || isLoadingBlob) && (fileType === 'image' || fileType === 'pdf') && (
             <div className="absolute inset-0 flex items-center justify-center">
               <Loader2 className="h-12 w-12 text-white animate-spin" />
             </div>
@@ -393,7 +403,7 @@ export function FileViewer({
           )}
           
           {/* Image viewer */}
-          {fileType === 'image' && !showError && (
+          {fileType === 'image' && !showError && !isUrlLoading && Boolean(renderUrl) && (
             <img
               src={renderUrl}
               alt={fileName}
@@ -411,7 +421,7 @@ export function FileViewer({
           )}
           
           {/* PDF viewer: use embed for blob URLs (better support on some mobile browsers), iframe for direct URLs */}
-          {fileType === 'pdf' && !showError && (
+          {fileType === 'pdf' && !showError && !isUrlLoading && Boolean(renderUrl) && (
             isBlob ? (
               <embed
                 src={renderUrl}

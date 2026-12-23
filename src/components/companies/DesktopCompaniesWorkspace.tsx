@@ -70,7 +70,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { BlossomDocumentLink } from '@/components/BlossomMedia';
+import { MediaDocumentLink } from '@/components/MediaDisplay';
 import { CompanyDialog, parseVcf, type VcfData } from '@/components/CompanyDialog';
 import { CompanyWorkLogDialog } from '@/components/CompanyWorkLogDialog';
 import { useCompanies, useCompanyActions } from '@/hooks/useCompanies';
@@ -985,13 +985,13 @@ export function DesktopCompaniesWorkspace({ scrollTarget }: DesktopCompaniesWork
                               <p className="text-muted-foreground whitespace-pre-wrap">{item.log.notes}</p>
                             )}
                             {item.log.invoiceUrl && (
-                              <BlossomDocumentLink
+                              <MediaDocumentLink
                                 href={item.log.invoiceUrl}
                                 icon={<FileText className="h-3.5 w-3.5 text-primary shrink-0" />}
                                 className="text-xs"
                               >
                                 View invoice
-                              </BlossomDocumentLink>
+                              </MediaDocumentLink>
                             )}
                           </li>
                         ) : (
@@ -1027,13 +1027,13 @@ export function DesktopCompaniesWorkspace({ scrollTarget }: DesktopCompaniesWork
                     <div className="divide-y divide-border/60">
                       {selected.invoices.map((invoice, index) => (
                         <div key={index} className="py-2 first:pt-0 last:pb-0">
-                          <BlossomDocumentLink
+                          <MediaDocumentLink
                             href={invoice.url}
                             icon={<FileText className="h-3.5 w-3.5 text-primary shrink-0" />}
                             className="text-foreground hover:text-primary"
                           >
                             {invoice.description || `Invoice ${index + 1}`}
-                          </BlossomDocumentLink>
+                          </MediaDocumentLink>
                           <p className="font-mono text-[11px] text-muted-foreground pl-5">
                             {invoice.date}
                             {invoice.amount != null && invoice.amount !== '' && ` · ${formatForDisplay(invoice.amount)}`}

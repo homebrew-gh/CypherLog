@@ -3,14 +3,14 @@ import { isServerUrl } from '@/lib/api/client';
 import { UPLOAD_SCHEME, uploadPreviewUrl } from '@/lib/api/fileRefs';
 import { useAuthorizedUrl } from '@/hooks/server/useAuthorizedUrl';
 
-interface UseBlossomUrlResult {
+interface UseMediaUrlResult {
   /** The resolved URL to use for rendering */
   currentUrl: string;
   /** Whether the URL is currently being resolved */
   isLoading: boolean;
   /** Whether the URL failed to resolve */
   hasFailed: boolean;
-  /** Reset hook state */
+  /** Reset hook state and retry resolving server URLs */
   reset: () => void;
 }
 
@@ -20,9 +20,13 @@ interface UseBlossomUrlResult {
  * - CypherLog server files resolve through `useAuthorizedUrl` (handles Android bearer auth).
  * - External URLs are passed through directly.
  */
-export function useBlossomUrl(originalUrl: string): UseBlossomUrlResult {
+export function useMediaUrl(originalUrl: string): UseMediaUrlResult {
   const authorized = useAuthorizedUrl(originalUrl);
-  const reset = useCallback(() => {}, []);
+  const { retry } = authorized;
+  const isServer = !!originalUrl && isServerUrl(originalUrl);
+  const reset = useCallback(() => {
+    if (isServer) retry();
+  }, [isServer, retry]);
 
   if (originalUrl?.startsWith(UPLOAD_SCHEME)) {
     const local = uploadPreviewUrl(originalUrl);
@@ -34,7 +38,7 @@ export function useBlossomUrl(originalUrl: string): UseBlossomUrlResult {
     };
   }
 
-  if (originalUrl && isServerUrl(originalUrl)) {
+  if (isServer) {
     return {
       currentUrl: authorized.url ?? '',
       isLoading: authorized.url === undefined && !authorized.failed,

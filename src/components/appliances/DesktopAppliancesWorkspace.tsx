@@ -46,7 +46,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { ApplianceDialog } from '@/components/ApplianceDialog';
 import { ArchiveConfirmDialog } from '@/components/ArchiveConfirmDialog';
-import { BlossomDocumentLink } from '@/components/BlossomMedia';
+import { MediaDocumentLink } from '@/components/MediaDisplay';
 import { LogHomeMaintenanceDialog } from '@/components/LogHomeMaintenanceDialog';
 import { MaintenanceDetailDialog } from '@/components/MaintenanceDetailDialog';
 import { MaintenanceDialog } from '@/components/MaintenanceDialog';
@@ -831,24 +831,24 @@ export function DesktopAppliancesWorkspace({ scrollTarget }: DesktopAppliancesWo
                     </h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {selected.receiptUrl && (
-                        <BlossomDocumentLink
+                        <MediaDocumentLink
                           href={selected.receiptUrl}
                           showIcon={false}
                           className="flex items-center gap-2 px-3 py-2 rounded-md border border-border hover:bg-muted/50 transition-colors text-foreground"
                         >
                           <Image className="h-4 w-4 text-primary shrink-0" />
                           <span>View Receipt</span>
-                        </BlossomDocumentLink>
+                        </MediaDocumentLink>
                       )}
                       {selected.manualUrl && (
-                        <BlossomDocumentLink
+                        <MediaDocumentLink
                           href={selected.manualUrl}
                           showIcon={false}
                           className="flex items-center gap-2 px-3 py-2 rounded-md border border-border hover:bg-muted/50 transition-colors text-foreground"
                         >
                           <FileText className="h-4 w-4 text-primary shrink-0" />
                           <span>View Manual</span>
-                        </BlossomDocumentLink>
+                        </MediaDocumentLink>
                       )}
                     </div>
                   </section>

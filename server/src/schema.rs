@@ -37,7 +37,7 @@ CREATE INDEX idx_", $t, "_list ON ", $t, " (household_id, deleted_utc, created_u
     };
 }
 
-pub const MIGRATIONS: &[Migration] = &[INITIAL, PAYMENT_RECEIPTS];
+pub const MIGRATIONS: &[Migration] = &[INITIAL, PAYMENT_RECEIPTS, ALLOW_USAGE_ONLY_MAINTENANCE];
 
 const INITIAL: Migration = Migration {
     id: "cypherlog_0001",
@@ -387,4 +387,65 @@ const PAYMENT_RECEIPTS: Migration = Migration {
 CREATE UNIQUE INDEX idx_payment_receipts_once ON payment_receipts (household_id, payment_id, record_id, created_by, sha256);
 CREATE INDEX idx_payment_receipts_record ON payment_receipts (record_id);
 ",
+};
+
+/// Allow mileage/hours-only maintenance schedules (SCHEMA §2.8).
+///
+/// `homebrew-server` executes each migration inside `BEGIN IMMEDIATE` with `PRAGMA foreign_keys = ON`
+/// (where `PRAGMA foreign_keys = OFF` is a no-op). Because `completions.maintenance_id` is the only FK
+/// referencing `maintenance(id)` and nothing references `completions(id)`, both tables are staged and
+/// dropped in child-first order, then recreated in parent-first order.
+const ALLOW_USAGE_ONLY_MAINTENANCE: Migration = Migration {
+    id: "cypherlog_0003",
+    sql: concat!(
+        "CREATE TABLE _cypherlog_0003_completions AS SELECT * FROM completions;
+DROP TABLE completions;
+CREATE TABLE _cypherlog_0003_maintenance AS SELECT * FROM maintenance;
+DROP TABLE maintenance;
+UPDATE _cypherlog_0003_maintenance
+  SET frequency_value = NULL, frequency_unit = NULL
+  WHERE is_log_only = 1 AND ((frequency_value IS NULL) <> (frequency_unit IS NULL));
+CREATE TABLE maintenance (", record_columns!(), "
+  item_id          TEXT REFERENCES items(id),
+  vehicle_id       TEXT REFERENCES vehicles(id),
+  feature_id       TEXT REFERENCES features(id),
+  description      TEXT NOT NULL CHECK (length(trim(description)) >= 1),
+  is_log_only      INTEGER NOT NULL DEFAULT 0 CHECK (is_log_only IN (0, 1)),
+  frequency_value  INTEGER CHECK (frequency_value IS NULL OR frequency_value BETWEEN 1 AND 1000),
+  frequency_unit   TEXT CHECK (frequency_unit IS NULL OR frequency_unit IN ('days', 'weeks', 'months', 'years')),
+  usage_interval   REAL CHECK (usage_interval IS NULL OR usage_interval > 0),
+  usage_unit       TEXT CHECK (usage_unit IS NULL OR usage_unit IN ('miles', 'km', 'hours')),
+  parts_json       TEXT NOT NULL DEFAULT '[]',
+  anchor_date      TEXT NOT NULL,
+  anchor_source    TEXT NOT NULL DEFAULT 'created' CHECK (anchor_source IN ('subject', 'created', 'person')),
+  next_due_date    TEXT,
+  is_archived      INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1)),
+  CHECK ((item_id IS NOT NULL) + (vehicle_id IS NOT NULL) + (feature_id IS NOT NULL) <= 1),
+  CHECK ((frequency_value IS NULL) = (frequency_unit IS NULL)),
+  CHECK ((usage_interval IS NULL) = (usage_unit IS NULL)),
+  CHECK (is_log_only = 1 OR (frequency_value IS NOT NULL AND frequency_unit IS NOT NULL) OR (usage_interval IS NOT NULL AND usage_unit IS NOT NULL))
+);
+", record_indexes!("maintenance"), "
+CREATE INDEX idx_maintenance_due ON maintenance (household_id, next_due_date)
+  WHERE deleted_utc IS NULL AND is_archived = 0 AND next_due_date IS NOT NULL;
+CREATE INDEX idx_maintenance_item ON maintenance (item_id);
+CREATE INDEX idx_maintenance_vehicle ON maintenance (vehicle_id);
+CREATE INDEX idx_maintenance_feature ON maintenance (feature_id);
+INSERT INTO maintenance SELECT * FROM _cypherlog_0003_maintenance;
+CREATE TABLE completions (", record_columns!(), "
+  maintenance_id  TEXT NOT NULL REFERENCES maintenance(id) ON DELETE CASCADE,
+  completed_date  TEXT NOT NULL,
+  usage_reading   REAL,
+  cost_amount     TEXT,
+  currency        TEXT,
+  parts_json      TEXT NOT NULL DEFAULT '[]',
+  notes           TEXT
+);
+", record_indexes!("completions"), "
+CREATE INDEX idx_completions_schedule ON completions (maintenance_id, completed_date DESC) WHERE deleted_utc IS NULL;
+INSERT INTO completions SELECT * FROM _cypherlog_0003_completions;
+DROP TABLE _cypherlog_0003_completions;
+DROP TABLE _cypherlog_0003_maintenance;
+"
+    ),
 };

@@ -920,14 +920,16 @@ export function DesktopAppliancesWorkspace({ scrollTarget }: DesktopAppliancesWo
                                 Due Soon
                               </Badge>
                             )}
-                            <div onClick={(e) => e.stopPropagation()} className="shrink-0">
-                              <QuickCompleteButton
-                                maintenance={sched}
-                                lastCompletion={status.lastCompletion}
-                                compact
-                                className="h-7 w-7"
-                              />
-                            </div>
+                            {!sched.isLogOnly && !sched.isArchived && (
+                              <div onClick={(e) => e.stopPropagation()} className="shrink-0">
+                                <QuickCompleteButton
+                                  maintenance={sched}
+                                  lastCompletion={status.lastCompletion}
+                                  compact
+                                  className="h-7 w-7"
+                                />
+                              </div>
+                            )}
                           </div>
                         );
                       })}
@@ -945,7 +947,16 @@ export function DesktopAppliancesWorkspace({ scrollTarget }: DesktopAppliancesWo
                             key={completion.id}
                             className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-2"
                           >
-                            <div className="min-w-0 flex-1">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDetailMaintenance({
+                                  maintenance: maint,
+                                  initialEditCompletionId: completion.id,
+                                })
+                              }
+                              className="min-w-0 flex-1 text-left hover:opacity-80"
+                            >
                               <p className="font-medium text-foreground truncate">{maint.description}</p>
                               <p className="text-[11px] text-muted-foreground font-mono">
                                 {completion.completedDate}
@@ -953,7 +964,7 @@ export function DesktopAppliancesWorkspace({ scrollTarget }: DesktopAppliancesWo
                                   ? ` · ${formatForDisplay(completion.cost, completion.currency)}`
                                   : ''}
                               </p>
-                            </div>
+                            </button>
                             {completion.receiptUrl ? (
                               <button
                                 type="button"

@@ -15,6 +15,7 @@ import {
   Lightbulb,
   Loader2,
   Package,
+  Pencil,
   Plus,
   Receipt,
   Search,
@@ -774,7 +775,7 @@ export function MobileMaintenanceWorkspace({ scrollTarget }: MobileMaintenanceWo
                               </p>
                             )
                           )}
-                          {!m.isLogOnly && !m.isArchived && usageLabel && (
+                          {!m.isLogOnly && !m.isArchived && usageLabel ? (
                             <p
                               className={cn(
                                 'font-mono text-[10px] whitespace-nowrap',
@@ -787,7 +788,11 @@ export function MobileMaintenanceWorkspace({ scrollTarget }: MobileMaintenanceWo
                             >
                               {usageLabel}
                             </p>
-                          )}
+                          ) : (!m.isLogOnly && !m.isArchived && !status.overdue && !status.dueSoon && !status.nextDue && m.mileageInterval ? (
+                            <p className="font-mono text-[10px] text-muted-foreground whitespace-nowrap">
+                              Needs baseline
+                            </p>
+                          ) : null)}
                         </div>
                       </button>
 
@@ -832,7 +837,12 @@ export function MobileMaintenanceWorkspace({ scrollTarget }: MobileMaintenanceWo
                       <div className="flex items-start justify-between gap-2">
                         <button
                           type="button"
-                          onClick={() => setDetailTarget({ maintenance: maint })}
+                          onClick={() =>
+                            setDetailTarget({
+                              maintenance: maint,
+                              initialEditCompletionId: completion.id,
+                            })
+                          }
                           className="min-w-0 flex-1 text-left"
                         >
                           <p className="text-sm font-medium text-foreground truncate">
@@ -856,23 +866,40 @@ export function MobileMaintenanceWorkspace({ scrollTarget }: MobileMaintenanceWo
                       )}
 
                       <div className="flex items-center justify-between gap-2 pt-0.5">
-                        {completion.receiptUrl ? (
-                          <MaintenanceReceiptThumb completion={completion} />
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setDetailTarget({
-                                maintenance: maint,
-                                initialEditCompletionId: completion.id,
-                              })
-                            }
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-primary/35 bg-primary/10 text-primary text-xs font-medium"
-                          >
-                            <Receipt className="h-3 w-3" />
-                            + Receipt
-                          </button>
-                        )}
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {completion.receiptUrl ? (
+                            <>
+                              <MaintenanceReceiptThumb completion={completion} />
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDetailTarget({
+                                    maintenance: maint,
+                                    initialEditCompletionId: completion.id,
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-border bg-background/60 text-muted-foreground hover:text-foreground text-xs font-medium"
+                              >
+                                <Pencil className="h-3 w-3" />
+                                Edit
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDetailTarget({
+                                  maintenance: maint,
+                                  initialEditCompletionId: completion.id,
+                                })
+                              }
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-primary/35 bg-primary/10 text-primary text-xs font-medium"
+                            >
+                              <Receipt className="h-3 w-3" />
+                              + Receipt
+                            </button>
+                          )}
+                        </div>
                         {entry.companyName && (
                           <span className="text-xs text-muted-foreground truncate">
                             {entry.companyName}

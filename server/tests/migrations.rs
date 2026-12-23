@@ -12,8 +12,11 @@ fn schema(ts: &TestServer) -> Vec<String> {
     })
 }
 
+static CRASH_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 #[tokio::test]
 async fn TestInvMigrationsRerunnable() {
+    let _guard = CRASH_LOCK.lock().await;
     use homebrew_server::testkit::TempDir;
     let clean = TestServer::new(cypherlog::app());
     let want = schema(&clean);
@@ -41,14 +44,31 @@ async fn TestInvMigrationsRerunnable() {
             let c = rusqlite::Connection::open(dir.path().join("cypherlog.db")).unwrap();
             let applied: Vec<String> = c.prepare("SELECT id FROM schema_migrations ORDER BY rowid").unwrap().query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
             assert_eq!(applied, ids[..i].iter().map(|s| s.to_string()).collect::<Vec<_>>(), "[B16] after a crash in {crash_at}");
-            let tables = match *crash_at {
-                "cypherlog_0001" => "'properties', 'maintenance', 'record_files', 'due_notices'",
-                "cypherlog_0002" => "'payment_receipts', 'idx_payment_receipts_once', 'idx_payment_receipts_record'",
-                other => panic!("[B19] say what {other} makes"),
-            };
-            assert!(want.iter().any(|w| w.contains(tables.split('\'').nth(1).unwrap())), "[B19]");
-            let has: i64 = c.query_row(&format!("SELECT count(*) FROM sqlite_master WHERE name IN ({tables})"), [], |r| r.get(0)).unwrap();
-            assert_eq!(has, 0, "[B16] {crash_at} left tables behind");
+            if *crash_at == "cypherlog_0003" {
+                let needle = "OR (usage_interval IS NOT NULL AND usage_unit IS NOT NULL)";
+                assert!(want.iter().any(|w| w.contains(needle)), "[B19] expected maintenance constraint in final schema");
+                let temp_left: i64 = c
+                    .query_row(
+                        "SELECT count(*) FROM sqlite_master WHERE name IN ('_cypherlog_0003_maintenance', '_cypherlog_0003_completions')",
+                        [],
+                        |r| r.get(0),
+                    )
+                    .unwrap();
+                assert_eq!(temp_left, 0, "[B16] cypherlog_0003 left staging tables behind");
+                let maint_sql: String = c
+                    .query_row("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'maintenance'", [], |r| r.get(0))
+                    .unwrap();
+                assert!(!maint_sql.contains(needle), "[B16] cypherlog_0003 altered maintenance before committing");
+            } else {
+                let tables = match *crash_at {
+                    "cypherlog_0001" => "'properties', 'maintenance', 'record_files', 'due_notices'",
+                    "cypherlog_0002" => "'payment_receipts', 'idx_payment_receipts_once', 'idx_payment_receipts_record'",
+                    other => panic!("[B19] say what {other} makes"),
+                };
+                assert!(want.iter().any(|w| w.contains(tables.split('\'').nth(1).unwrap())), "[B19]");
+                let has: i64 = c.query_row(&format!("SELECT count(*) FROM sqlite_master WHERE name IN ({tables})"), [], |r| r.get(0)).unwrap();
+                assert_eq!(has, 0, "[B16] {crash_at} left tables behind");
+            }
         }
         let ts = TestServer::start(cypherlog::app(), cfg, dir, homebrew_server::clock::Clock::fake()).map_err(|e| e.0).expect("[B16] restart after the crash");
         assert_eq!(schema(&ts), want, "[B16] after recovering from a crash in {crash_at}");
@@ -58,4 +78,92 @@ async fn TestInvMigrationsRerunnable() {
         crashed += 1;
     }
     assert_eq!(crashed, own.len(), "[B19] not every CypherLog migration was crashed");
+}
+
+#[tokio::test]
+async fn TestMigration0003PreservesExistingRows() {
+    let _guard = CRASH_LOCK.lock().await;
+    use homebrew_server::testkit::TempDir;
+
+    let dir = TempDir::new("migr0003");
+    let mut cfg = homebrew_server::config::Config::for_app("cypherlog");
+    cfg.public_url = homebrew_server::testkit::PUBLIC_URL.into();
+    *homebrew_server::db::FAIL_AFTER_APPLY.lock().unwrap() = Some("cypherlog_0003".to_string());
+    let res = TestServer::start(cypherlog::app(), cfg.clone(), dir, homebrew_server::clock::Clock::fake());
+    *homebrew_server::db::FAIL_AFTER_APPLY.lock().unwrap() = None;
+    let (_, dir) = match res {
+        Err(e) => e,
+        Ok(_) => panic!("expected stop before committing cypherlog_0003"),
+    };
+
+    // Seed a user, household, vehicle, time-based maintenance row, and completion on the cypherlog_0002 schema.
+    let now = "2026-01-01T00:00:00Z";
+    {
+        let c = rusqlite::Connection::open(dir.path().join("cypherlog.db")).unwrap();
+        c.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+        c.execute(
+            "INSERT INTO users (id, username, display_name, created_utc) VALUES ('u1', 'owner', 'Owner', ?1)",
+            [now],
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO households (id, slug, title, created_utc) VALUES ('h1', 'home', 'Home', ?1)",
+            [now],
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO vehicles (id, household_id, owner_user_id, visibility, version, change_seq, created_utc, updated_utc, created_by, updated_by, creator_user_id, name, vehicle_type)
+             VALUES ('v1', 'h1', 'u1', 'household', 1, 1, ?1, ?1, 'u1', 'u1', 'u1', 'Outback', 'Personal Vehicle')",
+            [now],
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO maintenance (id, household_id, owner_user_id, visibility, version, change_seq, created_utc, updated_utc, created_by, updated_by, creator_user_id, vehicle_id, description, is_log_only, frequency_value, frequency_unit, anchor_date, anchor_source, next_due_date)
+             VALUES ('m1', 'h1', 'u1', 'household', 1, 2, ?1, ?1, 'u1', 'u1', 'u1', 'v1', 'Oil change', 0, 6, 'months', '2025-12-01', 'created', '2026-06-01')",
+            [now],
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO completions (id, household_id, owner_user_id, visibility, version, change_seq, created_utc, updated_utc, created_by, updated_by, creator_user_id, maintenance_id, completed_date, usage_reading, notes)
+             VALUES ('c1', 'h1', 'u1', 'household', 1, 3, ?1, ?1, 'u1', 'u1', 'u1', 'm1', '2025-12-01', 42000.0, 'synthetic')",
+            [now],
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO server_meta (key, value) VALUES ('change_seq', '10') ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            [],
+        )
+        .unwrap();
+    }
+
+    let ts = TestServer::start(cypherlog::app(), cfg, dir, homebrew_server::clock::Clock::fake())
+        .map_err(|e| e.0)
+        .expect("cypherlog_0003 should migrate populated DB");
+
+    let (maint_desc, comp_reading, fk_errors): (String, f64, i64) = ts.sql(|c| {
+        let desc: String = c.query_row("SELECT description FROM maintenance WHERE id = 'm1'", [], |r| r.get(0)).unwrap();
+        let reading: f64 = c.query_row("SELECT usage_reading FROM completions WHERE id = 'c1'", [], |r| r.get(0)).unwrap();
+        let fks: i64 = c
+            .prepare("PRAGMA foreign_key_check")
+            .unwrap()
+            .query_map([], |_| Ok(1i64))
+            .unwrap()
+            .count() as i64;
+        (desc, reading, fks)
+    });
+    assert_eq!(maint_desc, "Oil change");
+    assert_eq!(comp_reading, 42000.0);
+    assert_eq!(fk_errors, 0);
+
+    let p = ts.person("olive", false);
+    ts.household("fresh", &p);
+    let vr = ts.post("/api/v1/households/fresh/vehicles", b(&p), &json!({"name": "Civic", "vehicle_type": "Personal Vehicle"})).await;
+    assert_eq!(vr.code(), 201, "{}", String::from_utf8_lossy(&vr.body));
+    let vid = id(&vr.json);
+    let mr = ts.post(
+        "/api/v1/households/fresh/maintenance",
+        b(&p),
+        &json!({"vehicle_id": vid, "description": "Brake fluid", "usage_interval": 30000, "usage_unit": "miles"}),
+    ).await;
+    assert_eq!(mr.code(), 201, "{}", String::from_utf8_lossy(&mr.body));
 }

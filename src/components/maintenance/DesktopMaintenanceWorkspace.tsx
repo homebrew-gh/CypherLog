@@ -898,7 +898,7 @@ export function DesktopMaintenanceWorkspace({ scrollTarget }: DesktopMaintenance
                             </p>
                           )
                         )}
-                        {!m.isLogOnly && !m.isArchived && usageLabel && (
+                        {!m.isLogOnly && !m.isArchived && usageLabel ? (
                           <p
                             className={cn(
                               'font-mono text-[11px] whitespace-nowrap',
@@ -911,7 +911,11 @@ export function DesktopMaintenanceWorkspace({ scrollTarget }: DesktopMaintenance
                           >
                             {usageLabel}
                           </p>
-                        )}
+                        ) : (!m.isLogOnly && !m.isArchived && !status.overdue && !status.dueSoon && !status.nextDue && m.mileageInterval ? (
+                          <p className="font-mono text-[11px] text-muted-foreground whitespace-nowrap">
+                            Needs baseline
+                          </p>
+                        ) : null)}
                       </div>
                       {!m.isLogOnly && !m.isArchived && (
                         <div onClick={(e) => e.stopPropagation()} className="shrink-0">
@@ -1424,14 +1428,14 @@ export function DesktopMaintenanceWorkspace({ scrollTarget }: DesktopMaintenance
                       Schedule Specs
                     </h3>
                     <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
-                      <div>
-                        <dt className="text-muted-foreground">Frequency</dt>
-                        <dd className="text-foreground font-medium mt-0.5">
-                          {m.isLogOnly || !m.frequency || !m.frequencyUnit
-                            ? 'Log only'
-                            : `Every ${m.frequency} ${m.frequencyUnit}`}
-                        </dd>
-                      </div>
+                      {(m.isLogOnly || (m.frequency && m.frequencyUnit)) && (
+                        <div>
+                          <dt className="text-muted-foreground">Frequency</dt>
+                          <dd className="text-foreground font-medium mt-0.5">
+                            {m.isLogOnly ? 'Log only' : `Every ${m.frequency} ${m.frequencyUnit}`}
+                          </dd>
+                        </div>
+                      )}
                       {!m.isLogOnly && status.nextDue && (
                         <div>
                           <dt className="text-muted-foreground">Next Due</dt>
@@ -1448,7 +1452,7 @@ export function DesktopMaintenanceWorkspace({ scrollTarget }: DesktopMaintenance
                           </dd>
                         </div>
                       )}
-                      {usageRemaining && (
+                      {usageRemaining ? (
                         <div>
                           <dt className="text-muted-foreground">Usage Status</dt>
                           <dd
@@ -1464,7 +1468,14 @@ export function DesktopMaintenanceWorkspace({ scrollTarget }: DesktopMaintenance
                             {usageRemaining}
                           </dd>
                         </div>
-                      )}
+                      ) : (!m.isLogOnly && status.usage.hasUsageSchedule ? (
+                        <div>
+                          <dt className="text-muted-foreground">Usage Status</dt>
+                          <dd className="text-muted-foreground mt-0.5">
+                            Needs baseline reading
+                          </dd>
+                        </div>
+                      ) : null)}
                       {s.companyName && s.companyId && (
                         <div className="col-span-2">
                           <dt className="text-muted-foreground">Service Provider</dt>

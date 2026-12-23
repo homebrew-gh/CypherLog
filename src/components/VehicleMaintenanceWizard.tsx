@@ -87,10 +87,15 @@ export function VehicleMaintenanceWizard({ isOpen, onClose, vehicleId, vehicleNa
       return;
     }
 
-    if (!newTask.frequency || parseInt(newTask.frequency, 10) < 1) {
+    const parsedFreq = newTask.frequency ? parseInt(newTask.frequency, 10) : NaN;
+    const parsedMiles = newTask.mileageInterval ? parseInt(newTask.mileageInterval, 10) : NaN;
+    const hasValidFreq = Number.isFinite(parsedFreq) && parsedFreq >= 1;
+    const hasValidMiles = Number.isFinite(parsedMiles) && parsedMiles >= 1;
+
+    if (!hasValidFreq && !hasValidMiles) {
       toast({
-        title: 'Valid frequency required',
-        description: 'Please enter a valid frequency number.',
+        title: 'Schedule interval required',
+        description: 'Please enter a time frequency, a mileage interval, or both.',
         variant: 'destructive',
       });
       return;
@@ -129,18 +134,37 @@ export function VehicleMaintenanceWizard({ isOpen, onClose, vehicleId, vehicleNa
       return;
     }
 
+    const invalidTask = tasks.find((t) => {
+      const f = t.frequency ? parseInt(t.frequency, 10) : NaN;
+      const m = t.mileageInterval ? parseInt(t.mileageInterval, 10) : NaN;
+      return !(Number.isFinite(f) && f >= 1) && !(Number.isFinite(m) && m >= 1);
+    });
+    if (invalidTask) {
+      toast({
+        title: 'Schedule interval required',
+        description: `"${invalidTask.description}" needs a time frequency, a mileage interval, or both.`,
+        variant: 'destructive',
+      });
+      return;
+    }
+
     setIsSubmitting(true);
     let successCount = 0;
     let errorCount = 0;
 
     for (const task of tasks) {
+      const parsedFreq = task.frequency ? parseInt(task.frequency, 10) : NaN;
+      const parsedMiles = task.mileageInterval ? parseInt(task.mileageInterval, 10) : NaN;
+      const hasValidFreq = Number.isFinite(parsedFreq) && parsedFreq >= 1;
+      const hasValidMiles = Number.isFinite(parsedMiles) && parsedMiles >= 1;
       try {
         await createMaintenance({
           vehicleId,
           description: task.description,
-          frequency: parseInt(task.frequency, 10),
-          frequencyUnit: task.frequencyUnit,
-          mileageInterval: task.mileageInterval ? parseInt(task.mileageInterval, 10) : undefined,
+          frequency: hasValidFreq ? parsedFreq : undefined,
+          frequencyUnit: hasValidFreq ? task.frequencyUnit : undefined,
+          mileageInterval: hasValidMiles ? parsedMiles : undefined,
+          intervalType: hasValidMiles ? 'miles' : undefined,
           partNumber: task.partNumber || undefined,
         });
         successCount++;
@@ -238,23 +262,26 @@ export function VehicleMaintenanceWizard({ isOpen, onClose, vehicleId, vehicleNa
                         <div className="flex-1 space-y-2">
                           <div className="flex items-center gap-2">
                             <span className="font-medium">{task.description}</span>
-                            <Badge variant="outline" className="text-xs">
-                              Every {task.frequency} {task.frequencyUnit}
-                            </Badge>
-                            {task.mileageInterval && (
+                            {task.frequency && parseInt(task.frequency, 10) >= 1 && (
+                              <Badge variant="outline" className="text-xs">
+                                Every {task.frequency} {task.frequencyUnit}
+                              </Badge>
+                            )}
+                            {task.mileageInterval && parseInt(task.mileageInterval, 10) >= 1 && (
                               <Badge variant="secondary" className="text-xs">
-                                {parseInt(task.mileageInterval).toLocaleString()} mi
+                                Every {parseInt(task.mileageInterval, 10).toLocaleString()} mi
                               </Badge>
                             )}
                           </div>
                           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                             <div>
-                              <Label className="text-xs text-muted-foreground">Frequency</Label>
+                              <Label className="text-xs text-muted-foreground">Frequency (optional)</Label>
                               <Input
                                 type="number"
                                 min="1"
                                 value={task.frequency}
                                 onChange={(e) => updateTask(task.id, { frequency: e.target.value })}
+                                placeholder="Optional"
                                 className="h-8"
                               />
                             </div>
@@ -278,7 +305,7 @@ export function VehicleMaintenanceWizard({ isOpen, onClose, vehicleId, vehicleNa
                               <Label className="text-xs text-muted-foreground">Miles (optional)</Label>
                               <Input
                                 type="number"
-                                min="0"
+                                min="1"
                                 value={task.mileageInterval}
                                 onChange={(e) => updateTask(task.id, { mileageInterval: e.target.value })}
                                 placeholder="e.g., 5000"
@@ -326,12 +353,13 @@ export function VehicleMaintenanceWizard({ isOpen, onClose, vehicleId, vehicleNa
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <Label className="text-xs text-muted-foreground">Frequency</Label>
+                  <Label className="text-xs text-muted-foreground">Frequency (optional)</Label>
                   <Input
                     type="number"
                     min="1"
                     value={newTask.frequency}
                     onChange={(e) => setNewTask(prev => ({ ...prev, frequency: e.target.value }))}
+                    placeholder="Optional"
                   />
                 </div>
                 <div>
@@ -353,10 +381,10 @@ export function VehicleMaintenanceWizard({ isOpen, onClose, vehicleId, vehicleNa
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <Label className="text-xs text-muted-foreground">Mileage Interval</Label>
+                  <Label className="text-xs text-muted-foreground">Mileage Interval (optional)</Label>
                   <Input
                     type="number"
-                    min="0"
+                    min="1"
                     value={newTask.mileageInterval}
                     onChange={(e) => setNewTask(prev => ({ ...prev, mileageInterval: e.target.value }))}
                     placeholder="Optional"

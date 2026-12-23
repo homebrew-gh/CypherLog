@@ -3,7 +3,7 @@ import { useAppliances } from './useAppliances';
 import { useVehicles } from './useVehicles';
 import { useCompanies } from './useCompanies';
 import { useWarranties } from './useWarranties';
-import { useMaintenance } from './useMaintenance';
+import { formatScheduleInterval, useMaintenance } from './useMaintenance';
 import { useMaintenanceCompletions } from './useMaintenanceCompletions';
 import { usePets } from './usePets';
 import { useVetVisits } from './useVetVisits';
@@ -475,9 +475,7 @@ function searchMaintenance(
           id: m.id,
           title: m.description,
           subtitle: subject || (m.partNumber ? `Part: ${m.partNumber}` : undefined),
-          meta: m.isLogOnly || m.frequency == null || !m.frequencyUnit
-            ? 'Log only'
-            : `Every ${m.frequency} ${m.frequencyUnit}`,
+          meta: formatScheduleInterval(m, { shortUsage: true }),
           isArchived: !!m.isArchived,
           item: m,
         };

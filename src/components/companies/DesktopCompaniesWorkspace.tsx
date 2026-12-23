@@ -77,7 +77,7 @@ import { useCompanies, useCompanyActions } from '@/hooks/useCompanies';
 import { useCompanyWorkLogs, useCompanyWorkLogActions } from '@/hooks/useCompanyWorkLogs';
 import { useVetVisits } from '@/hooks/useVetVisits';
 import { usePets } from '@/hooks/usePets';
-import { useMaintenance } from '@/hooks/useMaintenance';
+import { formatScheduleInterval, useMaintenance } from '@/hooks/useMaintenance';
 import {
   useWarranties,
   formatWarrantyTimeRemaining,
@@ -1062,9 +1062,7 @@ export function DesktopCompaniesWorkspace({ scrollTarget }: DesktopCompaniesWork
                               <li key={m.id} className="py-1.5 flex items-center justify-between gap-2">
                                 <span className="text-foreground truncate">{m.description}</span>
                                 <span className="font-mono text-[11px] text-muted-foreground shrink-0">
-                                  {m.isLogOnly || !m.frequency || !m.frequencyUnit
-                                    ? 'Log only'
-                                    : `Every ${m.frequency} ${m.frequencyUnit}`}
+                                  {formatScheduleInterval(m, { shortUsage: true })}
                                 </span>
                               </li>
                             ))}

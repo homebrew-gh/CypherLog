@@ -435,11 +435,18 @@ impl RecordHooks for Hooks {
                 if subjects > 1 {
                     return Err(invalid("subject"));
                 }
-                if !b(m, "is_log_only") && (i(m, "frequency_value").is_none() || s(m, "frequency_unit").is_none()) {
-                    return Err(invalid("frequency_value"));
+                let has_freq_val = i(m, "frequency_value").is_some();
+                let has_freq_unit = s(m, "frequency_unit").is_some();
+                if has_freq_val != has_freq_unit {
+                    return Err(invalid("frequency_unit"));
                 }
-                if m.get("usage_interval").is_some_and(|v| !v.is_null()) != s(m, "usage_unit").is_some() {
+                let has_usage_val = m.get("usage_interval").is_some_and(|v| !v.is_null());
+                let has_usage_unit = s(m, "usage_unit").is_some();
+                if has_usage_val != has_usage_unit {
                     return Err(invalid("usage_unit"));
+                }
+                if !b(m, "is_log_only") && !has_freq_val && !has_usage_val {
+                    return Err(invalid("frequency_value"));
                 }
             }
             "warranty" => {

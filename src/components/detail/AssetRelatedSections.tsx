@@ -12,12 +12,15 @@ import {
   FileText,
   Gauge,
   Hash,
+  ImagePlus,
+  Pencil,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { MediaDocumentLink } from '@/components/MediaDisplay';
 import { MaintenanceDetailDialog } from '@/components/MaintenanceDetailDialog';
 import { MaintenanceDialog } from '@/components/MaintenanceDialog';
+import { MaintenanceReceiptThumb } from '@/components/MaintenanceReceiptThumb';
 import { QuickCompleteButton } from '@/components/maintenance/QuickCompleteButton';
 import {
   formatDueDate,
@@ -26,6 +29,7 @@ import {
   resolveCombinedMaintenanceStatus,
 } from '@/hooks/useMaintenance';
 import { useMaintenanceCompletions } from '@/hooks/useMaintenanceCompletions';
+import { useCanUploadFiles } from '@/hooks/useUploadFile';
 import { formatWarrantyTimeRemaining, isWarrantyExpired, isWarrantyExpiringSoon } from '@/hooks/useWarranties';
 import { useCurrency } from '@/hooks/useCurrency';
 import type { Company, MaintenanceSchedule, Vehicle, Warranty } from '@/lib/types';
@@ -46,7 +50,11 @@ export function MaintenanceSection({
   vehicle,
 }: MaintenanceSectionProps) {
   const { data: completions = [] } = useMaintenanceCompletions();
-  const [viewingMaintenance, setViewingMaintenance] = useState<MaintenanceSchedule | undefined>();
+  const canUploadReceipt = useCanUploadFiles();
+  const [detailTarget, setDetailTarget] = useState<{
+    maintenance: MaintenanceSchedule;
+    initialEditCompletionId?: string | null;
+  } | null>(null);
   const [editingMaintenance, setEditingMaintenance] = useState<MaintenanceSchedule | undefined>();
 
   return (
@@ -75,11 +83,11 @@ export function MaintenanceSection({
               key={schedule.id}
               role="button"
               tabIndex={0}
-              onClick={() => setViewingMaintenance(schedule)}
+              onClick={() => setDetailTarget({ maintenance: schedule, initialEditCompletionId: null })}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
-                  setViewingMaintenance(schedule);
+                  setDetailTarget({ maintenance: schedule, initialEditCompletionId: null });
                 }
               }}
               className={`cursor-pointer transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
@@ -110,15 +118,17 @@ export function MaintenanceSection({
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-muted-foreground">
-                      <div className="flex items-center gap-2">
-                        <Clock className="h-4 w-4 shrink-0" />
-                        <span>
-                          {schedule.isLogOnly || !schedule.frequency || !schedule.frequencyUnit
-                            ? 'Log only'
-                            : `Every ${schedule.frequency} ${schedule.frequencyUnit}`}
-                        </span>
-                      </div>
-                      {!schedule.isLogOnly && (
+                      {(schedule.isLogOnly || (schedule.frequency && schedule.frequencyUnit)) && (
+                        <div className="flex items-center gap-2">
+                          <Clock className="h-4 w-4 shrink-0" />
+                          <span>
+                            {schedule.isLogOnly
+                              ? 'Log only'
+                              : `Every ${schedule.frequency} ${schedule.frequencyUnit}`}
+                          </span>
+                        </div>
+                      )}
+                      {!schedule.isLogOnly && nextDue && (
                         <div className="flex items-center gap-2">
                           <Calendar className="h-4 w-4 shrink-0" />
                           <span>Next due: {formatDueDate(nextDue)}</span>
@@ -167,7 +177,7 @@ export function MaintenanceSection({
                     </div>
 
                     {lastCompletion && (
-                      <div className="mt-3 pt-3 border-t">
+                      <div className="mt-3 pt-3 border-t space-y-1.5">
                         <div className="flex items-center gap-2 flex-wrap text-sm text-green-600 dark:text-green-400">
                           <CheckCircle2 className="h-4 w-4 shrink-0" />
                           <span>Last completed: {lastCompletion.completedDate}</span>
@@ -178,8 +188,40 @@ export function MaintenanceSection({
                           )}
                         </div>
                         {lastCompletion.notes && (
-                          <p className="text-sm text-muted-foreground mt-1 pl-6">{lastCompletion.notes}</p>
+                          <p className="text-sm text-muted-foreground pl-6">{lastCompletion.notes}</p>
                         )}
+                        <div
+                          className="pl-6 flex items-center gap-3 flex-wrap"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {lastCompletion.receiptUrl && (
+                            <MaintenanceReceiptThumb completion={lastCompletion} compact />
+                          )}
+                          {(lastCompletion.receiptUrl || canUploadReceipt) && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDetailTarget({
+                                  maintenance: schedule,
+                                  initialEditCompletionId: lastCompletion.id,
+                                })
+                              }
+                              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline cursor-pointer"
+                            >
+                              {lastCompletion.receiptUrl ? (
+                                <>
+                                  <Pencil className="h-3 w-3 shrink-0" />
+                                  Edit log
+                                </>
+                              ) : (
+                                <>
+                                  <ImagePlus className="h-3.5 w-3.5 shrink-0" />
+                                  + Add receipt
+                                </>
+                              )}
+                            </button>
+                          )}
+                        </div>
                       </div>
                     )}
                   </div>
@@ -201,14 +243,15 @@ export function MaintenanceSection({
         })}
       </div>
 
-      {viewingMaintenance && (
+      {detailTarget && (
         <MaintenanceDetailDialog
-          isOpen={!!viewingMaintenance}
-          onClose={() => setViewingMaintenance(undefined)}
-          maintenance={viewingMaintenance}
+          isOpen={!!detailTarget}
+          onClose={() => setDetailTarget(null)}
+          maintenance={detailTarget.maintenance}
+          initialEditCompletionId={detailTarget.initialEditCompletionId ?? null}
           onEdit={() => {
-            const target = viewingMaintenance;
-            setViewingMaintenance(undefined);
+            const target = detailTarget.maintenance;
+            setDetailTarget(null);
             setEditingMaintenance(target);
           }}
         />

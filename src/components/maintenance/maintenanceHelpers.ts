@@ -87,7 +87,14 @@ export function sortMaintenanceByDueDate(
     if (statusA.dueSoon && !statusB.dueSoon) return -1;
     if (!statusA.dueSoon && statusB.dueSoon) return 1;
 
-    if (!statusA.nextDue && !statusB.nextDue) return 0;
+    if (!statusA.nextDue && !statusB.nextDue) {
+      const remA = statusA.usage.remaining;
+      const remB = statusB.usage.remaining;
+      if (remA !== null && remB !== null) return remA - remB;
+      if (remA !== null) return -1;
+      if (remB !== null) return 1;
+      return 0;
+    }
     if (!statusA.nextDue) return 1;
     if (!statusB.nextDue) return -1;
     return statusA.nextDue.getTime() - statusB.nextDue.getTime();

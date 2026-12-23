@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 interface AppFooterProps {
   compact?: boolean;
   className?: string;
+  safeAreaBottom?: boolean;
 }
 
 const FOOTER_LINKS = [
@@ -15,7 +16,7 @@ const FOOTER_LINKS = [
   { to: '/license', label: 'MIT License' },
 ] as const;
 
-export function AppFooter({ compact = false, className }: AppFooterProps) {
+export function AppFooter({ compact = false, className, safeAreaBottom = true }: AppFooterProps) {
   const { pathname } = useLocation();
   const links = [
     ...FOOTER_LINKS.filter((link) => link.to !== pathname),
@@ -29,6 +30,15 @@ export function AppFooter({ compact = false, className }: AppFooterProps) {
         compact ? 'py-5' : 'py-8',
         className,
       )}
+      style={
+        safeAreaBottom
+          ? {
+              paddingBottom: compact
+                ? 'calc(1.25rem + var(--safe-area-bottom))'
+                : 'calc(2rem + var(--safe-area-bottom))',
+            }
+          : undefined
+      }
     >
       <p className="flex items-center justify-center gap-3 flex-wrap">
         {links.map((link, index) => (

@@ -55,6 +55,11 @@
     --theme-text-color: 185 70% 30%;
     --theme-pattern-light: %2306b6d4;
     --theme-pattern-dark: %2322d3ee;
+
+    --safe-area-top: env(safe-area-inset-top, 0px);
+    --safe-area-right: env(safe-area-inset-right, 0px);
+    --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-area-left: env(safe-area-inset-left, 0px);
   }
 
   .dark {
@@ -575,8 +580,8 @@
     @apply bg-background text-foreground;
     overflow-x: clip;
     max-width: 100%;
-    /* Support for notched devices */
-    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    /* Support for notched devices (headers and bottom bars manage vertical insets) */
+    padding: 0 var(--safe-area-right) 0 var(--safe-area-left);
     /* Prevent pull-to-refresh on mobile */
     overscroll-behavior-y: contain;
     /* Smooth scrolling */
@@ -886,11 +891,6 @@ body.offline {
 
 /* Standalone mode adjustments (when running as installed PWA) */
 @media all and (display-mode: standalone) {
-  /* Adjust header for standalone mode */
-  .sticky.top-0 {
-    top: env(safe-area-inset-top);
-  }
-
   /* Budget tracker: stack stats on narrow PWA screens to prevent number overlap */
   .budget-tracker .budget-tracker-stats {
     grid-template-columns: 1fr;

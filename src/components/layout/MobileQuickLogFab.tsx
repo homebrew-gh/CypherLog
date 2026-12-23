@@ -78,14 +78,20 @@ export function MobileQuickLogFab({ onSelectAction }: MobileQuickLogFabProps) {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Quick Log and Add"
-        className="fixed right-4 z-40 h-12 w-12 rounded-full bg-primary text-primary-foreground shadow-lg hover:bg-primary/90 active:scale-95 transition-transform flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-        style={{ bottom: 'calc(4.75rem + env(safe-area-inset-bottom))' }}
+        className="fixed z-40 h-12 w-12 rounded-full bg-primary text-primary-foreground shadow-lg hover:bg-primary/90 active:scale-95 transition-transform flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        style={{
+          bottom: 'calc(4.75rem + var(--safe-area-bottom))',
+          right: 'calc(1rem + var(--safe-area-right))',
+        }}
       >
         <Plus className="h-5 w-5" strokeWidth={2.5} />
       </button>
 
       <Drawer open={open} onOpenChange={setOpen} shouldScaleBackground={false}>
-        <DrawerContent className="max-h-[85vh] pb-[calc(1rem+env(safe-area-inset-bottom))]">
+        <DrawerContent
+          className="max-h-[85vh]"
+          style={{ paddingBottom: 'calc(1rem + var(--safe-area-bottom))' }}
+        >
           <DrawerHeader className="text-left pb-2">
             <DrawerTitle>Quick Log &amp; Add</DrawerTitle>
             <DrawerDescription>

@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
     registerPlugin(AmberSignerPlugin.class);
     registerPlugin(ReceiptPickerPlugin.class);
     registerPlugin(DailyRemindersPlugin.class);
+    registerPlugin(NativeChromePlugin.class);
     super.onCreate(savedInstanceState);
   }
 }

@@ -402,8 +402,11 @@ const Index = () => {
   return (
     <div className="min-h-screen flex flex-col bg-theme-gradient tool-pattern-bg">
       {/* Slim sticky mobile header */}
-      <header className="sticky top-0 z-40 h-14 bg-card/90 backdrop-blur-md border-b border-border flex items-center shrink-0">
-        <div className="container mx-auto px-3 sm:px-4 flex items-center justify-between gap-2 min-w-0">
+      <header
+        className="sticky top-0 z-40 bg-card/90 backdrop-blur-md border-b border-border shrink-0"
+        style={{ paddingTop: 'var(--safe-area-top)' }}
+      >
+        <div className="container mx-auto h-14 px-3 sm:px-4 flex items-center justify-between gap-2 min-w-0">
           {/* Left - Menu & Logo */}
           <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
             {ready && (
@@ -529,8 +532,8 @@ const Index = () => {
         )}
       </main>
 
-      <div style={ready ? { paddingBottom: 'calc(5.5rem + env(safe-area-inset-bottom))' } : undefined}>
-        <AppFooter compact={ready} />
+      <div style={ready ? { paddingBottom: 'calc(5.5rem + var(--safe-area-bottom))' } : undefined}>
+        <AppFooter compact={ready} safeAreaBottom={!ready} />
       </div>
 
       {ready && <MobileQuickLogFab onSelectAction={setQuickAddAction} />}

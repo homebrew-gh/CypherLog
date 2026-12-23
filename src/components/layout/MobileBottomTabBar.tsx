@@ -72,7 +72,11 @@ export function MobileBottomTabBar({ onAddTabClick }: MobileBottomTabBarProps) {
     <nav
       aria-label="Primary sections"
       className="fixed bottom-0 inset-x-0 z-40 border-t border-border bg-card/95 backdrop-blur-md"
-      style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+      style={{
+        paddingBottom: 'var(--safe-area-bottom)',
+        paddingLeft: 'var(--safe-area-left)',
+        paddingRight: 'var(--safe-area-right)',
+      }}
     >
       <div className="relative">
         <div

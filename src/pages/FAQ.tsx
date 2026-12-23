@@ -157,7 +157,10 @@ export function FAQ() {
   return (
     <div className="min-h-screen flex flex-col bg-theme-gradient tool-pattern-bg">
       {/* Header */}
-      <header className="sticky top-0 z-50 bg-card/80 backdrop-blur-md border-b border-border">
+      <header
+        className="sticky top-0 z-50 bg-card/80 backdrop-blur-md border-b border-border"
+        style={{ paddingTop: 'var(--safe-area-top)' }}
+      >
         <div className="container mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Link to="/">

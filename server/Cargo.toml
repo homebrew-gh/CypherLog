@@ -1,6 +1,6 @@
 [package]
 name = "cypherlog"
-version = "0.3.2"
+version = "0.3.3"
 edition = "2021"
 description = "CypherLog's server: home records on homebrew-server (SCHEMA.md)."
 license = "MIT"

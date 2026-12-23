@@ -118,6 +118,7 @@ export function DesktopSidebar({ onAddTabClick, onOpenSettings }: DesktopSidebar
           'sticky top-0 h-screen shrink-0 flex flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground select-none z-30 transition-[width] duration-200',
           collapsed ? 'w-16' : 'w-60',
         )}
+        style={{ paddingTop: 'var(--safe-area-top)', paddingBottom: 'var(--safe-area-bottom)' }}
       >
         {/* Brand header */}
         <div

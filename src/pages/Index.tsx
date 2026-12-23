@@ -287,84 +287,89 @@ const Index = () => {
 
         <div className="flex-1 flex flex-col min-w-0 min-h-screen">
           {/* Slim sticky desktop top bar */}
-          <header className="sticky top-0 z-40 h-14 border-b border-border bg-card/85 backdrop-blur-md px-6 flex items-center justify-between gap-4 shrink-0">
-            <div className="min-w-0">
-              <h1 className="text-base font-bold text-foreground truncate leading-tight">
-                {headerTitle}
-              </h1>
-              {headerSubtitle && (
-                <p className="text-xs text-muted-foreground truncate">{headerSubtitle}</p>
-              )}
-            </div>
+          <header
+            className="sticky top-0 z-40 border-b border-border bg-card/85 backdrop-blur-md shrink-0"
+            style={{ paddingTop: 'var(--safe-area-top)' }}
+          >
+            <div className="h-14 px-6 flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <h1 className="text-base font-bold text-foreground truncate leading-tight">
+                  {headerTitle}
+                </h1>
+                {headerSubtitle && (
+                  <p className="text-xs text-muted-foreground truncate">{headerSubtitle}</p>
+                )}
+              </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setSearchOpen(true)}
-                className="relative h-9 w-64 xl:w-80 justify-start px-3 text-sm font-normal text-muted-foreground bg-background/60"
-                aria-label="Search"
-              >
-                <Search className="h-4 w-4 mr-2 shrink-0" />
-                <span className="truncate">Search home, logs, contacts...</span>
-                <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-5 select-none items-center gap-0.5 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
-                  <span>⌘</span>K
-                </kbd>
-              </Button>
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setSearchOpen(true)}
+                  className="relative h-9 w-64 xl:w-80 justify-start px-3 text-sm font-normal text-muted-foreground bg-background/60"
+                  aria-label="Search"
+                >
+                  <Search className="h-4 w-4 mr-2 shrink-0" />
+                  <span className="truncate">Search home, logs, contacts...</span>
+                  <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-5 select-none items-center gap-0.5 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
+                    <span>⌘</span>K
+                  </kbd>
+                </Button>
 
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button size="sm" className="h-9 gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground">
-                    <Plus className="h-4 w-4" />
-                    <span>Quick Log</span>
-                    <ChevronDown className="h-3.5 w-3.5 opacity-80" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
-                  <DropdownMenuLabel>Log Service</DropdownMenuLabel>
-                  <DropdownMenuItem onClick={() => setQuickAddAction('log-home-maintenance')}>
-                    <Wrench className="h-4 w-4 mr-2" />
-                    Log Home Maintenance
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setQuickAddAction('log-vehicle-maintenance')}>
-                    <Car className="h-4 w-4 mr-2" />
-                    Log Vehicle Maintenance
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuLabel>Quick Add</DropdownMenuLabel>
-                  <DropdownMenuItem onClick={() => setQuickAddAction('maintenance')}>
-                    <CalendarPlus className="h-4 w-4 mr-2" />
-                    Schedule Maintenance
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setQuickAddAction('appliance')}>
-                    <Package className="h-4 w-4 mr-2" />
-                    Add Item / Appliance
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setQuickAddAction('vehicle')}>
-                    <Car className="h-4 w-4 mr-2" />
-                    Add Vehicle
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setQuickAddAction('warranty')}>
-                    <Shield className="h-4 w-4 mr-2" />
-                    Add Warranty
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setQuickAddAction('company')}>
-                    <Users className="h-4 w-4 mr-2" />
-                    Add Company / Service
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setQuickAddAction('pet')}>
-                    <PawPrint className="h-4 w-4 mr-2" />
-                    Add Pet
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setQuickAddAction('project')}>
-                    <FolderKanban className="h-4 w-4 mr-2" />
-                    Add Project
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button size="sm" className="h-9 gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground">
+                      <Plus className="h-4 w-4" />
+                      <span>Quick Log</span>
+                      <ChevronDown className="h-3.5 w-3.5 opacity-80" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-56">
+                    <DropdownMenuLabel>Log Service</DropdownMenuLabel>
+                    <DropdownMenuItem onClick={() => setQuickAddAction('log-home-maintenance')}>
+                      <Wrench className="h-4 w-4 mr-2" />
+                      Log Home Maintenance
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setQuickAddAction('log-vehicle-maintenance')}>
+                      <Car className="h-4 w-4 mr-2" />
+                      Log Vehicle Maintenance
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel>Quick Add</DropdownMenuLabel>
+                    <DropdownMenuItem onClick={() => setQuickAddAction('maintenance')}>
+                      <CalendarPlus className="h-4 w-4 mr-2" />
+                      Schedule Maintenance
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setQuickAddAction('appliance')}>
+                      <Package className="h-4 w-4 mr-2" />
+                      Add Item / Appliance
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setQuickAddAction('vehicle')}>
+                      <Car className="h-4 w-4 mr-2" />
+                      Add Vehicle
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setQuickAddAction('warranty')}>
+                      <Shield className="h-4 w-4 mr-2" />
+                      Add Warranty
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setQuickAddAction('company')}>
+                      <Users className="h-4 w-4 mr-2" />
+                      Add Company / Service
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setQuickAddAction('pet')}>
+                      <PawPrint className="h-4 w-4 mr-2" />
+                      Add Pet
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setQuickAddAction('project')}>
+                      <FolderKanban className="h-4 w-4 mr-2" />
+                      Add Project
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
 
-              <ThemeToggle />
-              <ServerAccountMenu />
+                <ThemeToggle />
+                <ServerAccountMenu />
+              </div>
             </div>
           </header>
 

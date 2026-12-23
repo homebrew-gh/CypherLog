@@ -108,11 +108,24 @@ export const INTERVAL_TYPES = [
 
 export type IntervalType = typeof INTERVAL_TYPES[number]['value'];
 
+export const PET_CARE_TYPES = [
+  { value: 'vaccine', label: 'Vaccine' },
+  { value: 'prescription', label: 'Prescription / Preventative' },
+  { value: 'care', label: 'General Care' },
+] as const;
+
+export type PetCareType = typeof PET_CARE_TYPES[number]['value'];
+
 export interface MaintenanceSchedule {
   id: string;
   applianceId?: string; // Optional - for appliance maintenance
   vehicleId?: string; // Optional - for vehicle maintenance
   homeFeature?: string; // Optional - for home feature maintenance (e.g., "Chimney", "Gutters")
+  petId?: string; // Optional - for pet vaccine / prescription / care tracking
+  careType?: PetCareType; // Only meaningful when petId is set
+  dosage?: string; // Optional prescription metadata (stored in server extensions)
+  pharmacy?: string; // Optional prescription metadata (stored in server extensions)
+  rxNumber?: string; // Optional prescription metadata (stored in server extensions)
   companyId?: string; // Optional - reference to a company/service provider
   description: string;
   partNumber?: string; // Legacy single part number (deprecated, use parts instead)
@@ -162,6 +175,7 @@ export interface MaintenanceCompletion {
   notes?: string;
   parts?: MaintenancePart[]; // Parts used in this maintenance
   recommendations?: MaintenanceRecommendation[];
+  vetVisitId?: string; // Optional link back to the vet visit that logged this pet care completion
   /** Receipt file URL stored on the CypherLog server */
   receiptUrl?: string;
   receiptMime?: string;

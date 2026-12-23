@@ -55,6 +55,8 @@ import { VetVisitDialog } from '@/components/VetVisitDialog';
 import { usePets, usePetActions } from '@/hooks/usePets';
 import { useVetVisits } from '@/hooks/useVetVisits';
 import { useCompanies } from '@/hooks/useCompanies';
+import { resolveCombinedMaintenanceStatus, usePetMaintenance } from '@/hooks/useMaintenance';
+import { useMaintenanceCompletions } from '@/hooks/useMaintenanceCompletions';
 import { toast } from '@/hooks/useToast';
 import { cn } from '@/lib/utils';
 import type { Pet } from '@/lib/types';
@@ -94,6 +96,8 @@ export function MobilePetsWorkspace({ scrollTarget }: MobilePetsWorkspaceProps) 
   const { data: pets = [], isLoading } = usePets();
   const { archivePet, deletePet } = usePetActions();
   const { data: allVetVisits = [] } = useVetVisits();
+  const petMaintenance = usePetMaintenance();
+  const { data: allCompletions = [] } = useMaintenanceCompletions();
   const { data: companies = [] } = useCompanies();
 
   const [showArchived, setShowArchived] = useState(false);
@@ -213,6 +217,25 @@ export function MobilePetsWorkspace({ scrollTarget }: MobilePetsWorkspaceProps) 
     }
     return map;
   }, [allVetVisits]);
+
+  const careStatsByPet = useMemo(() => {
+    const petById = new Map(pets.map((p) => [p.id, p]));
+    const map = new Map<string, { overdue: number; dueSoon: number }>();
+    for (const sched of petMaintenance) {
+      if (sched.isArchived || !sched.petId) continue;
+      const pet = petById.get(sched.petId);
+      const status = resolveCombinedMaintenanceStatus(sched, {
+        fallbackReferenceDate: pet?.adoptionDate || pet?.birthDate || '',
+        completions: allCompletions,
+      });
+      if (!status.overdue && !status.dueSoon) continue;
+      const cur = map.get(sched.petId) ?? { overdue: 0, dueSoon: 0 };
+      if (status.overdue) cur.overdue += 1;
+      else cur.dueSoon += 1;
+      map.set(sched.petId, cur);
+    }
+    return map;
+  }, [pets, petMaintenance, allCompletions]);
 
   const toggleType = (type: string) => {
     setCollapsedTypes((prev) => {
@@ -480,7 +503,9 @@ export function MobilePetsWorkspace({ scrollTarget }: MobilePetsWorkspaceProps) 
                             : pet.adoptionDate
                               ? `Adopted ${pet.adoptionDate}`
                               : '');
+                        const care = careStatsByPet.get(pet.id);
                         const hasBadges =
+                          Boolean(care && (care.overdue > 0 || care.dueSoon > 0)) ||
                           Boolean(stats?.upcomingFollowUps) ||
                           Boolean(pet.allergies) ||
                           Boolean(pet.medications);
@@ -536,6 +561,19 @@ export function MobilePetsWorkspace({ scrollTarget }: MobilePetsWorkspaceProps) 
                                 )}
                                 {hasBadges ? (
                                   <div className="flex items-center gap-1 flex-wrap mt-1.5">
+                                    {care && care.overdue > 0 && (
+                                      <Badge variant="destructive" className="text-[10px] px-1.5 py-0">
+                                        {care.overdue} overdue
+                                      </Badge>
+                                    )}
+                                    {care && care.overdue === 0 && care.dueSoon > 0 && (
+                                      <Badge
+                                        variant="secondary"
+                                        className="text-[10px] px-1.5 py-0 gap-1 bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+                                      >
+                                        {care.dueSoon} due soon
+                                      </Badge>
+                                    )}
                                     {stats && stats.upcomingFollowUps > 0 && (
                                       <Badge
                                         variant="secondary"

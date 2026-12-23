@@ -25,6 +25,9 @@ import {
   Info,
   Loader2,
   Pencil,
+  PawPrint,
+  Syringe,
+  Pill,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -39,6 +42,8 @@ import { DateInput } from '@/components/ui/date-input';
 import { cn } from '@/lib/utils';
 import { useApplianceById } from '@/hooks/useAppliances';
 import { useVehicleById } from '@/hooks/useVehicles';
+import { usePetById } from '@/hooks/usePets';
+import { getPetCareTypeMeta } from '@/lib/petCarePresets';
 import {
   useMaintenanceActions,
   formatDueDate,
@@ -90,6 +95,7 @@ export function MaintenanceDetailDialog({
   const { formatForDisplay } = useCurrency();
   const appliance = useApplianceById(maintenance.applianceId);
   const vehicle = useVehicleById(maintenance.vehicleId);
+  const pet = usePetById(maintenance.petId);
   const completions = useCompletionsByMaintenance(maintenance.id);
   const receipt = useReceiptPicker();
   const { isAndroidApp, resetReceipt } = receipt;
@@ -101,8 +107,10 @@ export function MaintenanceDetailDialog({
   const [isDeleting, setIsDeleting] = useState(false);
   const [isArchiving, setIsArchiving] = useState(false);
 
-  // Determine if this is vehicle maintenance
+  // Determine subject type
   const isVehicleMaintenance = !!maintenance.vehicleId;
+  const isPetCare = !!maintenance.petId;
+  const petCareMeta = isPetCare ? getPetCareTypeMeta(maintenance.careType) : null;
   const usageUnit = getVehicleUsageUnit(vehicle, maintenance);
   const currentUsage = getVehicleCurrentUsage(vehicle, maintenance);
 
@@ -162,7 +170,11 @@ export function MaintenanceDetailDialog({
     resetRecommendations,
   ]);
 
-  const purchaseDate = isVehicleMaintenance ? (vehicle?.purchaseDate || '') : (appliance?.purchaseDate || '');
+  const purchaseDate = isVehicleMaintenance
+    ? (vehicle?.purchaseDate || '')
+    : isPetCare
+      ? (pet?.adoptionDate || pet?.birthDate || '')
+      : (appliance?.purchaseDate || '');
 
   // Check if this is log-only maintenance
   const isLogOnly = maintenance.isLogOnly;
@@ -471,6 +483,29 @@ export function MaintenanceDetailDialog({
           </DialogHeader>
 
           <div className="space-y-4 py-4">
+            {/* Show Pet info for pet care schedules */}
+            {isPetCare && pet && (
+              <div className="flex items-start gap-3">
+                <PawPrint className="h-5 w-5 text-primary shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-sm font-medium text-muted-foreground">Pet</p>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p>{pet.name}</p>
+                    {petCareMeta && (
+                      <Badge variant="outline" className="text-[11px] px-1.5 py-0 font-normal inline-flex items-center gap-1">
+                        {maintenance.careType === 'vaccine' ? (
+                          <Syringe className="h-3 w-3" />
+                        ) : maintenance.careType === 'prescription' ? (
+                          <Pill className="h-3 w-3" />
+                        ) : null}
+                        {petCareMeta.label}
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Show Vehicle info for vehicle maintenance */}
             {isVehicleMaintenance && vehicle && (
               <div className="flex items-start gap-3">
@@ -484,7 +519,7 @@ export function MaintenanceDetailDialog({
             )}
 
             {/* Show Appliance info for appliance maintenance */}
-            {!isVehicleMaintenance && appliance && (
+            {!isVehicleMaintenance && !isPetCare && appliance && (
               <div className="flex items-start gap-3">
                 <Package className="h-5 w-5 text-muted-foreground shrink-0 mt-0.5" />
                 <div>
@@ -498,12 +533,25 @@ export function MaintenanceDetailDialog({
             )}
 
             {/* Show Home Feature info */}
-            {!isVehicleMaintenance && maintenance.homeFeature && (
+            {!isVehicleMaintenance && !isPetCare && maintenance.homeFeature && (
               <div className="flex items-start gap-3">
                 <TreePine className="h-5 w-5 text-green-600 shrink-0 mt-0.5" />
                 <div>
                   <p className="text-sm font-medium text-muted-foreground">Home Feature</p>
                   <p>{maintenance.homeFeature}</p>
+                </div>
+              </div>
+            )}
+
+            {/* Prescription details */}
+            {isPetCare && (maintenance.dosage || maintenance.pharmacy || maintenance.rxNumber) && (
+              <div className="flex items-start gap-3 p-3 rounded-lg bg-muted/40">
+                <Pill className="h-5 w-5 text-primary shrink-0 mt-0.5" />
+                <div className="space-y-1 text-sm">
+                  <p className="font-medium text-muted-foreground">Prescription Details</p>
+                  {maintenance.dosage && <p><span className="text-muted-foreground">Dosage: </span>{maintenance.dosage}</p>}
+                  {maintenance.pharmacy && <p><span className="text-muted-foreground">Pharmacy: </span>{maintenance.pharmacy}</p>}
+                  {maintenance.rxNumber && <p className="font-mono text-xs"><span className="text-muted-foreground font-sans text-sm">Rx #: </span>{maintenance.rxNumber}</p>}
                 </div>
               </div>
             )}
@@ -562,7 +610,7 @@ export function MaintenanceDetailDialog({
               </div>
             ) : null}
 
-            {purchaseDate && (
+            {purchaseDate && !isPetCare && (
               <div className="flex items-start gap-3">
                 <Calendar className="h-5 w-5 text-muted-foreground shrink-0 mt-0.5" />
                 <div>
@@ -861,7 +909,7 @@ export function MaintenanceDetailDialog({
                   className="w-full bg-green-600 hover:bg-green-700 text-white"
                 >
                   <Check className="h-4 w-4 mr-2" />
-                  Mark as Completed
+                  {petCareMeta?.actionLabel ?? 'Mark as Completed'}
                 </Button>
               ) : completions.length === 1 ? (
                 <div className="space-y-2">
@@ -917,7 +965,7 @@ export function MaintenanceDetailDialog({
             ) : (
               <div className="space-y-3 p-3 rounded-lg border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950/30">
                 <p className="text-sm font-medium text-green-800 dark:text-green-200">
-                  Record Completion
+                  {isPetCare && petCareMeta ? petCareMeta.actionLabel : 'Record Completion'}
                 </p>
 
                 <DateInput
@@ -1031,6 +1079,7 @@ export function MaintenanceDetailDialog({
                 </div>
 
                 {/* Parts Section */}
+                {!isPetCare && (
                 <div className="space-y-2">
                   <Label className="text-sm flex items-center gap-2">
                     <Package className="h-4 w-4" />
@@ -1120,6 +1169,7 @@ export function MaintenanceDetailDialog({
                     </Button>
                   )}
                 </div>
+                )}
 
                 {/* Recommendations / Follow-Ups */}
                 <RecommendationDraftEditor

@@ -19,6 +19,7 @@ const WATER: &[&str] = &["well", "municipal", "other"];
 const SEWER: &[&str] = &["septic", "municipal", "other"];
 const FREQ_UNITS: &[&str] = &["days", "weeks", "months", "years"];
 const USAGE_UNITS: &[&str] = &["miles", "km", "hours"];
+const CARE_TYPES: &[&str] = &["vaccine", "prescription", "care"];
 const LENGTH_UNITS: &[&str] = &["weeks", "months", "years"];
 const SEX: &[&str] = &["male", "female", "unknown"];
 const VISIT_TYPES: &[&str] = &["checkup", "vaccination", "illness", "surgery", "dental", "grooming", "emergency", "follow_up", "other"];
@@ -199,6 +200,8 @@ pub fn record_types() -> Vec<RecordType> {
                 f("item_id", Kind::Ref("item")),
                 f("vehicle_id", Kind::Ref("vehicle")),
                 f("feature_id", Kind::Ref("feature")),
+                f("pet_id", Kind::Ref("pet")),
+                f("care_type", Kind::Enum(CARE_TYPES)),
                 req("description", LONG),
                 flag("is_log_only"),
                 f("frequency_value", Kind::Int { min: 1, max: 1000 }),
@@ -212,7 +215,7 @@ pub fn record_types() -> Vec<RecordType> {
                 flag("is_archived"),
             ],
         )
-        .filters(&["item_id", "vehicle_id", "feature_id"])
+        .filters(&["item_id", "vehicle_id", "feature_id", "pet_id"])
         .archived("is_archived")
         .hooks(h("maintenance")),
         RecordType::new(
@@ -431,9 +434,12 @@ impl RecordHooks for Hooks {
                 }
             }
             "maintenance" => {
-                let subjects = ["item_id", "vehicle_id", "feature_id"].iter().filter(|k| s(m, k).is_some()).count();
+                let subjects = ["item_id", "vehicle_id", "feature_id", "pet_id"].iter().filter(|k| s(m, k).is_some()).count();
                 if subjects > 1 {
                     return Err(invalid("subject"));
+                }
+                if s(m, "care_type").is_some() && s(m, "pet_id").is_none() {
+                    return Err(invalid("care_type"));
                 }
                 let has_freq_val = i(m, "frequency_value").is_some();
                 let has_freq_unit = s(m, "frequency_unit").is_some();
@@ -632,7 +638,7 @@ fn derive_schedule(tx: &Transaction<'_>, ctx: &WriteCtx<'_>, m: &mut Map<String,
         }
         Some(r) => {
             let prev_source = r.str("anchor_source").unwrap_or("created");
-            let subject_changed = ["item_id", "vehicle_id", "feature_id"].iter().any(|k| s(m, k) != r.str(k));
+            let subject_changed = ["item_id", "vehicle_id", "feature_id", "pet_id"].iter().any(|k| s(m, k) != r.str(k));
             if sent_anchor.is_none() {
                 return Err(invalid("anchor_date"));
             }

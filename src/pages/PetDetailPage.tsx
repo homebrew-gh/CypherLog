@@ -39,6 +39,7 @@ import { MediaImage, MediaDocumentLink } from '@/components/MediaDisplay';
 import { ArchiveConfirmDialog } from '@/components/ArchiveConfirmDialog';
 import { VetVisitDialog } from '@/components/VetVisitDialog';
 import { PetDialog } from '@/components/PetDialog';
+import { PetCareSection } from '@/components/pets/PetCareSection';
 import {
   CopyValueButton,
   DetailLoadingSkeleton,
@@ -49,6 +50,7 @@ import {
 import { usePetActions, usePetById, usePets } from '@/hooks/usePets';
 import { useCompanyById } from '@/hooks/useCompanies';
 import { useVetVisitsByPetId, useVetVisitActions } from '@/hooks/useVetVisits';
+import { useMaintenanceByPet } from '@/hooks/useMaintenance';
 import { useCurrency } from '@/hooks/useCurrency';
 import { useWeight } from '@/hooks/useWeight';
 import { toast } from '@/hooks/useToast';
@@ -126,6 +128,7 @@ function PetDetailContent() {
   const pet = usePetById(petId);
   const linkedVet = useCompanyById(pet?.vetCompanyId ?? '');
   const vetVisits = useVetVisitsByPetId(petId);
+  const careSchedules = useMaintenanceByPet(petId);
   const { deleteVetVisit } = useVetVisitActions();
   const { formatForDisplay } = useCurrency();
   const { formatForDisplay: formatWeightForDisplay } = useWeight();
@@ -606,6 +609,11 @@ function PetDetailContent() {
                     <span className="text-sm text-muted-foreground">Upcoming Follow-ups</span>
                     <span className="font-semibold text-amber-600">{upcomingFollowUps.length}</span>
                   </div>
+                  <Separator />
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm text-muted-foreground">Tracked Vaccines &amp; Care</span>
+                    <span className="font-semibold">{careSchedules.length}</span>
+                  </div>
                   {pet.lastVetVisit && (
                     <>
                       <Separator />
@@ -620,8 +628,10 @@ function PetDetailContent() {
             </Card>
           </div>
 
-          {/* Right Column - Vet Visits */}
+          {/* Right Column - Care Trackers & Vet Visits */}
           <div className="lg:col-span-2 min-w-0 space-y-6">
+            <PetCareSection pet={pet} variant="card" />
+
             {/* Upcoming Follow-ups */}
             {upcomingFollowUps.length > 0 && (
               <Card className="border-amber-200 dark:border-amber-900 bg-amber-50/50 dark:bg-amber-950/20">

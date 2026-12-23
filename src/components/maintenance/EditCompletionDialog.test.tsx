@@ -30,6 +30,10 @@ vi.mock('@/hooks/useAppliances', () => ({
   useApplianceById: () => undefined,
 }));
 
+vi.mock('@/hooks/usePets', () => ({
+  usePetById: () => undefined,
+}));
+
 vi.mock('@/hooks/useCompanies', () => ({
   useCompanies: () => ({ data: [{ id: 'co-1', name: 'Main Street Auto', serviceType: 'Mechanic' }] }),
 }));

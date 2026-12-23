@@ -178,7 +178,7 @@ async fn TestInvReferenceAudienceRule() {
     let gone: HashMap<_, _> = make_all(ts, b(&w.owner), "home", "household", 3).await.into_iter().collect();
     let away: HashMap<_, _> = make_all(ts, b(&w.stranger), "away", "household", 4).await.into_iter().collect();
     let hh: HashMap<_, _> = make_all(ts, b(&w.owner), "home", "household", 5).await.into_iter().collect();
-    for t in ["item", "maintenance", "project", "vehicle", "property"] {
+    for t in ["item", "maintenance", "project", "vehicle", "property", "pet"] {
         assert_eq!(ts.delete(&format!("{P}/{}/{}", plural(t), gone[t]), b(&w.owner)).await.code(), 204);
     }
     let missing = homebrew_server::util::new_id();
@@ -189,6 +189,7 @@ async fn TestInvReferenceAudienceRule() {
         ("maintenance", "item_id", "item"),
         ("maintenance", "vehicle_id", "vehicle"),
         ("maintenance", "feature_id", "feature"),
+        ("maintenance", "pet_id", "pet"),
         ("project", "property_id", "property"),
     ];
     let base = |t: &str| -> Value {
@@ -202,7 +203,7 @@ async fn TestInvReferenceAudienceRule() {
     for (t, col, target) in placements {
         for (what, set) in [("Olive's private", &olive_priv), ("Max's private", &max_priv), ("a deleted", &gone), ("another household's", &away)] {
             let tid = &set[target];
-            if what == "a deleted" && !["item", "vehicle", "property"].contains(target) && *target != "room" && *target != "feature" {
+            if what == "a deleted" && !["item", "vehicle", "property", "pet"].contains(target) && *target != "room" && *target != "feature" {
                 continue;
             }
             // Create, edit and draft approval, each against the same request naming a missing id.
@@ -219,7 +220,7 @@ async fn TestInvReferenceAudienceRule() {
             let edit = |id: &str| {
                 let mut e = json!({"expected_version": v, *col: id});
                 if *t == "maintenance" {
-                    for other in ["item_id", "vehicle_id", "feature_id"] {
+                    for other in ["item_id", "vehicle_id", "feature_id", "pet_id"] {
                         if other != *col {
                             e[other] = Value::Null;
                         }

@@ -565,3 +565,133 @@ async fn TestUsageOnlyVehicleMaintenance() {
     let both_summary = both_card.json["summary"].as_str().unwrap_or("");
     assert!(both_summary.contains("every 6 months · every 5000 miles"), "unexpected card summary: {both_summary}");
 }
+
+#[tokio::test]
+async fn TestPetCareSchedules() {
+    let w = world();
+    let ts = &w.ts;
+    let p = "/api/v1/households/home";
+
+    let pr = ts.post(&format!("{p}/pets"), b(&w.owner), &json!({"name": "Luna", "pet_type": "Dog", "visibility": "household"})).await;
+    assert_eq!(pr.code(), 201, "{}", String::from_utf8_lossy(&pr.body));
+    let pid = id(&pr.json);
+
+    let vr = ts.post(&format!("{p}/vehicles"), b(&w.owner), &json!({"name": "Civic", "vehicle_type": "Personal Vehicle", "visibility": "household"})).await;
+    assert_eq!(vr.code(), 201);
+    let vid = id(&vr.json);
+
+    // Reject care_type without pet_id.
+    let bad_care = ts
+        .post(
+            &format!("{p}/maintenance"),
+            b(&w.owner),
+            &json!({"vehicle_id": vid, "care_type": "vaccine", "description": "Bad", "frequency_value": 1, "frequency_unit": "years", "visibility": "household"}),
+        )
+        .await;
+    assert_eq!(bad_care.code(), 400, "{}", String::from_utf8_lossy(&bad_care.body));
+
+    // Reject setting both vehicle_id and pet_id.
+    let bad_multi = ts
+        .post(
+            &format!("{p}/maintenance"),
+            b(&w.owner),
+            &json!({"vehicle_id": vid, "pet_id": pid, "description": "Both", "frequency_value": 1, "frequency_unit": "years", "visibility": "household"}),
+        )
+        .await;
+    assert_eq!(bad_multi.code(), 400, "{}", String::from_utf8_lossy(&bad_multi.body));
+
+    // Create 3-year vaccine, 6-month prescription (with extension fields), and general care schedule.
+    let vax = ts
+        .post(
+            &format!("{p}/maintenance"),
+            b(&w.owner),
+            &json!({"pet_id": pid, "care_type": "vaccine", "description": "Rabies", "frequency_value": 3, "frequency_unit": "years", "visibility": "household"}),
+        )
+        .await;
+    assert_eq!(vax.code(), 201, "{}", String::from_utf8_lossy(&vax.body));
+    let vax_id = id(&vax.json);
+
+    let rx = ts
+        .post(
+            &format!("{p}/maintenance"),
+            b(&w.owner),
+            &json!({
+                "pet_id": pid,
+                "care_type": "prescription",
+                "description": "Simparica Trio",
+                "frequency_value": 6,
+                "frequency_unit": "months",
+                "dosage": "1 chew monthly",
+                "pharmacy": "Vet Clinic",
+                "rx_number": "RX-1234",
+                "visibility": "household"
+            }),
+        )
+        .await;
+    assert_eq!(rx.code(), 201, "{}", String::from_utf8_lossy(&rx.body));
+    let rx_id = id(&rx.json);
+    assert_eq!(rx.json["dosage"], "1 chew monthly");
+    assert_eq!(rx.json["pharmacy"], "Vet Clinic");
+    assert_eq!(rx.json["rx_number"], "RX-1234");
+
+    let care = ts
+        .post(
+            &format!("{p}/maintenance"),
+            b(&w.owner),
+            &json!({"pet_id": pid, "care_type": "care", "description": "Annual wellness exam", "frequency_value": 1, "frequency_unit": "years", "visibility": "household"}),
+        )
+        .await;
+    assert_eq!(care.code(), 201, "{}", String::from_utf8_lossy(&care.body));
+
+    // Attach completion with vet_visit_id and confirm extension round-trip and due-date roll forward.
+    let today = ts.state.today();
+    let comp = ts
+        .post(
+            &format!("{p}/completions"),
+            b(&w.owner),
+            &json!({"maintenance_id": vax_id, "completed_date": today, "vet_visit_id": "visit-1", "visibility": "household"}),
+        )
+        .await;
+    assert_eq!(comp.code(), 201, "{}", String::from_utf8_lossy(&comp.body));
+    assert_eq!(comp.json["vet_visit_id"], "visit-1");
+
+    // Set rx anchor near today so it shows up in /maintenance/due.
+    let rx_ver = rx.json["version"].as_i64().unwrap();
+    let soon = fmt(parse(&today) - Duration::days(180));
+    let rx_patch = ts
+        .patch(
+            &format!("{p}/maintenance/{rx_id}"),
+            b(&w.owner),
+            &json!({"expected_version": rx_ver, "anchor_date": soon}),
+        )
+        .await;
+    assert_eq!(rx_patch.code(), 200, "{}", String::from_utf8_lossy(&rx_patch.body));
+
+    // List filter ?pet_id=
+    let list = ts.get(&format!("{p}/maintenance?pet_id={pid}"), b(&w.owner)).await;
+    assert_eq!(list.code(), 200);
+    assert_eq!(list.json["maintenance"].as_array().unwrap().len(), 3);
+
+    // /maintenance/due includes pet schedule with subject.ref and care_type
+    let due = ts.get(&format!("{p}/maintenance/due?within_days=30"), b(&w.owner)).await;
+    assert_eq!(due.code(), 200);
+    let rx_due = due.json["due"].as_array().unwrap().iter().find(|r| r["id"] == rx_id).expect("rx should appear in /maintenance/due");
+    assert_eq!(rx_due["care_type"], "prescription");
+    assert_eq!(rx_due["subject"]["ref"], format!("cypherlog:pet:{pid}"));
+
+    // /history?ref=cypherlog:pet:<id> includes maintenance schedules & completions
+    let hist = ts.get(&format!("{p}/history?ref=cypherlog:pet:{pid}"), b(&w.owner)).await;
+    assert_eq!(hist.code(), 200);
+    assert_eq!(hist.json["maintenance"].as_array().unwrap().len(), 3);
+
+    // Pet card exposes Next care figure.
+    let card = ts.get(&format!("/api/v1/cards/cypherlog:pet:{pid}"), b(&w.owner)).await;
+    assert_eq!(card.code(), 200);
+    assert!(card.json["url"].as_str().unwrap().ends_with(&format!("/pet/{pid}")));
+    let figures = card.json["figures"].as_array().unwrap();
+    let next_care = figures.iter().find(|f| f["label"] == "Next care").expect("pet card missing Next care figure");
+    assert_ne!(next_care["value"], "—");
+
+    let (lines, ok) = check_lines(ts);
+    assert!(ok, "{lines:?}");
+}

@@ -214,6 +214,7 @@ pub fn card(tx: &Transaction<'_>, st: &State, caller: &Caller, t: &str, rec: &Re
                     "Next follow-up",
                     dash(one_visible(tx, caller, "min(r.follow_up_date)", "vet_visits", "r.pet_id = ? AND r.follow_up_date >= ?", &[id, &today])?),
                 ),
+                fig("Next care", dash(next_maintenance(tx, caller, "pet_id", id)?)),
             ];
         }
         "vet_visit" => {
@@ -287,7 +288,7 @@ pub fn subject_title(tx: &Transaction<'_>, st: &State, caller: &Caller, rec: &Re
 
 /// `(type, record)` of a schedule's subject, when the caller can see it.
 pub fn subject_of(tx: &Transaction<'_>, st: &State, caller: &Caller, rec: &Record) -> rusqlite::Result<Option<(&'static str, Record)>> {
-    for (col, t) in [("item_id", "item"), ("vehicle_id", "vehicle"), ("feature_id", "feature")] {
+    for (col, t) in [("item_id", "item"), ("vehicle_id", "vehicle"), ("feature_id", "feature"), ("pet_id", "pet")] {
         if let Some(id) = rec.str(col) {
             return Ok(visible_record(tx, st, caller, t, id)?.map(|r| (t, r)));
         }

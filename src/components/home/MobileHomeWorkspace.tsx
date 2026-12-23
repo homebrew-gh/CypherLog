@@ -31,6 +31,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { MobilePropertyAnchor } from '@/components/home/MobilePropertyAnchor';
 import { MaintenanceDetailDialog } from '@/components/MaintenanceDetailDialog';
 import { MaintenanceDialog } from '@/components/MaintenanceDialog';
+import { PetCareDialog } from '@/components/pets/PetCareDialog';
 import { LogMaintenanceDialog } from '@/components/LogMaintenanceDialog';
 import { LogHomeMaintenanceDialog } from '@/components/LogHomeMaintenanceDialog';
 import { ProjectDialog } from '@/components/ProjectDialog';
@@ -46,6 +47,7 @@ import {
 } from '@/hooks/useAttentionItems';
 import { useAppliances } from '@/hooks/useAppliances';
 import { useVehicles } from '@/hooks/useVehicles';
+import { usePets } from '@/hooks/usePets';
 import { useCompanies } from '@/hooks/useCompanies';
 import {
   formatDueDate,
@@ -107,6 +109,7 @@ const ATTENTION_ICONS: Record<AttentionCategory, React.ComponentType<{ className
   warranty: Shield,
   'vehicle-expiry': Car,
   'pet-followup': PawPrint,
+  'pet-care': PawPrint,
   'project-task': FolderKanban,
   'project-target': FolderKanban,
 };
@@ -148,7 +151,7 @@ function matchesAttentionFilter(item: AttentionItem, filter: AttentionFilter): b
     case 'expiries':
       return item.category === 'warranty' || item.category === 'vehicle-expiry';
     case 'pets':
-      return item.category === 'pet-followup';
+      return item.category === 'pet-followup' || item.category === 'pet-care';
     case 'projects':
       return item.category === 'project-task' || item.category === 'project-target';
   }
@@ -188,6 +191,7 @@ export function MobileHomeWorkspace({ onNavigateToTab, onAddTab }: MobileHomeWor
   } = useAttentionItems();
   const { data: appliances = [] } = useAppliances();
   const { data: vehicles = [] } = useVehicles();
+  const { data: pets = [] } = usePets();
   const { data: companies = [] } = useCompanies();
   const { data: maintenance = [] } = useMaintenance();
   const { data: completions = [] } = useMaintenanceCompletions();
@@ -224,6 +228,7 @@ export function MobileHomeWorkspace({ onNavigateToTab, onAddTab }: MobileHomeWor
     const maintById = new Map(maintenance.map((m) => [m.id, m]));
     const vehById = new Map(vehicles.map((v) => [v.id, v]));
     const appById = new Map(appliances.map((a) => [a.id, a]));
+    const petById = new Map(pets.map((p) => [p.id, p]));
     const compById = new Map(companies.map((c) => [c.id, c.name]));
 
     const entries: LogbookEntry[] = [];
@@ -239,6 +244,10 @@ export function MobileHomeWorkspace({ onNavigateToTab, onAddTab }: MobileHomeWor
         if (!veh || veh.isArchived) continue;
         subjectName = veh.name;
         usageUnit = maint.intervalType ?? 'miles';
+      } else if (maint.petId) {
+        const pet = petById.get(maint.petId);
+        if (!pet || pet.isArchived) continue;
+        subjectName = pet.name;
       } else if (maint.applianceId) {
         const app = appById.get(maint.applianceId);
         if (!app || app.isArchived) continue;
@@ -263,7 +272,7 @@ export function MobileHomeWorkspace({ onNavigateToTab, onAddTab }: MobileHomeWor
       return b.completion.createdAt - a.completion.createdAt;
     });
     return entries;
-  }, [completions, maintenance, vehicles, appliances, companies]);
+  }, [completions, maintenance, vehicles, appliances, pets, companies]);
 
   const activeProjectSummaries = useMemo<ProjectSummary[]>(() => {
     const tasksByProject = new Map<string, ProjectTask[]>();
@@ -1096,12 +1105,21 @@ export function MobileHomeWorkspace({ onNavigateToTab, onAddTab }: MobileHomeWor
       )}
 
       {editingMaintenance && (
-        <MaintenanceDialog
-          isOpen
-          onClose={() => setEditingMaintenance(null)}
-          maintenance={editingMaintenance}
-          mode={editingMaintenance.vehicleId ? 'vehicle' : 'appliance'}
-        />
+        editingMaintenance.petId ? (
+          <PetCareDialog
+            isOpen
+            onClose={() => setEditingMaintenance(null)}
+            petId={editingMaintenance.petId}
+            maintenance={editingMaintenance}
+          />
+        ) : (
+          <MaintenanceDialog
+            isOpen
+            onClose={() => setEditingMaintenance(null)}
+            maintenance={editingMaintenance}
+            mode={editingMaintenance.vehicleId ? 'vehicle' : 'appliance'}
+          />
+        )
       )}
 
       {quickLogMode === 'home' && (

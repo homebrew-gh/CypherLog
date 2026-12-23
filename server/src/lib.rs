@@ -59,6 +59,7 @@ pub fn page_of(t: &str, rec: &Record) -> String {
         "project_entry" | "task" | "material" | "research_note" => format!("/project/{}", of("project_id")),
         "maintenance" if !of("item_id").is_empty() => format!("/appliance/{}/maintenance", of("item_id")),
         "maintenance" if !of("vehicle_id").is_empty() => format!("/vehicle/{}/maintenance", of("vehicle_id")),
+        "maintenance" if !of("pet_id").is_empty() => format!("/pet/{}", of("pet_id")),
         _ => "/".into(),
     }
 }

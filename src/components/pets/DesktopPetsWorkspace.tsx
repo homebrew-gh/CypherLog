@@ -50,9 +50,12 @@ import { ArchiveConfirmDialog } from '@/components/ArchiveConfirmDialog';
 import { MediaDocumentLink, MediaImage } from '@/components/MediaDisplay';
 import { PetDialog } from '@/components/PetDialog';
 import { VetVisitDialog } from '@/components/VetVisitDialog';
+import { PetCareSection } from '@/components/pets/PetCareSection';
 import { usePets, usePetActions } from '@/hooks/usePets';
 import { useVetVisits, useVetVisitActions } from '@/hooks/useVetVisits';
 import { useCompanies } from '@/hooks/useCompanies';
+import { resolveCombinedMaintenanceStatus, usePetMaintenance } from '@/hooks/useMaintenance';
+import { useMaintenanceCompletions } from '@/hooks/useMaintenanceCompletions';
 import { useCurrency } from '@/hooks/useCurrency';
 import { useWeight } from '@/hooks/useWeight';
 import { toast } from '@/hooks/useToast';
@@ -128,6 +131,8 @@ export function DesktopPetsWorkspace({ scrollTarget }: DesktopPetsWorkspaceProps
   const { archivePet, deletePet } = usePetActions();
   const { data: allVetVisits = [] } = useVetVisits();
   const { deleteVetVisit } = useVetVisitActions();
+  const petMaintenance = usePetMaintenance();
+  const { data: allCompletions = [] } = useMaintenanceCompletions();
   const { data: companies = [] } = useCompanies();
   const { formatForDisplay } = useCurrency();
   const { formatForDisplay: formatWeightForDisplay } = useWeight();
@@ -257,6 +262,25 @@ export function DesktopPetsWorkspace({ scrollTarget }: DesktopPetsWorkspaceProps
     }
     return map;
   }, [allVetVisits]);
+
+  const careStatsByPet = useMemo(() => {
+    const petById = new Map(pets.map((p) => [p.id, p]));
+    const map = new Map<string, { overdue: number; dueSoon: number }>();
+    for (const sched of petMaintenance) {
+      if (sched.isArchived || !sched.petId) continue;
+      const pet = petById.get(sched.petId);
+      const status = resolveCombinedMaintenanceStatus(sched, {
+        fallbackReferenceDate: pet?.adoptionDate || pet?.birthDate || '',
+        completions: allCompletions,
+      });
+      if (!status.overdue && !status.dueSoon) continue;
+      const cur = map.get(sched.petId) ?? { overdue: 0, dueSoon: 0 };
+      if (status.overdue) cur.overdue += 1;
+      else cur.dueSoon += 1;
+      map.set(sched.petId, cur);
+    }
+    return map;
+  }, [pets, petMaintenance, allCompletions]);
 
   const selectedVetVisits = useMemo(() => {
     if (!selected) return [];
@@ -603,7 +627,26 @@ export function DesktopPetsWorkspace({ scrollTarget }: DesktopPetsWorkspaceProps
                             )}
                           </div>
 
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                            {(() => {
+                              const care = careStatsByPet.get(pet.id);
+                              if (!care) return null;
+                              if (care.overdue > 0) {
+                                return (
+                                  <Badge variant="destructive" className="text-[10px] px-1.5 py-0">
+                                    {care.overdue} overdue
+                                  </Badge>
+                                );
+                              }
+                              return (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[10px] px-1.5 py-0 border-amber-300 bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
+                                >
+                                  {care.dueSoon} due soon
+                                </Badge>
+                              );
+                            })()}
                             {stats.upcomingFollowUps > 0 && (
                               <Badge
                                 variant="outline"
@@ -1022,6 +1065,9 @@ export function DesktopPetsWorkspace({ scrollTarget }: DesktopPetsWorkspaceProps
                     </ul>
                   </section>
                 )}
+
+                {/* Care & Vaccines */}
+                <PetCareSection pet={selected} variant="inspector" />
 
                 {/* Vet Visit History */}
                 <section className="px-6 py-4 space-y-2.5 text-xs">

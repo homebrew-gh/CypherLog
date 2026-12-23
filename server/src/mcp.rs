@@ -16,7 +16,7 @@ pub const LIST_FILTERS: &[(&str, &str, &[&str])] = &[
     ("vehicle", "vehicles", &["include_archived"]),
     ("company", "companies", &["service_type", "include_archived"]),
     ("work_log", "work-logs", &["company_id"]),
-    ("maintenance", "maintenance", &["property_id", "item_id", "vehicle_id", "feature_id", "include_archived"]),
+    ("maintenance", "maintenance", &["property_id", "item_id", "vehicle_id", "feature_id", "pet_id", "include_archived"]),
     ("completion", "completions", &["maintenance_id"]),
     ("warranty", "warranties", &["covers", "include_archived"]),
     ("pet", "pets", &["include_archived"]),

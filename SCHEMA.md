@@ -329,9 +329,11 @@ CREATE TABLE work_logs (
 ```sql
 CREATE TABLE maintenance (
   -- RECORD COLUMNS
-  item_id          TEXT REFERENCES items(id),       -- the subject: at most one of these three
+  item_id          TEXT REFERENCES items(id),       -- the subject: at most one of these four
   vehicle_id       TEXT REFERENCES vehicles(id),
   feature_id       TEXT REFERENCES features(id),
+  pet_id           TEXT REFERENCES pets(id),
+  care_type        TEXT CHECK (care_type IS NULL OR care_type IN ('vaccine', 'prescription', 'care')),
   description      TEXT NOT NULL CHECK (length(trim(description)) >= 1),
   is_log_only      INTEGER NOT NULL DEFAULT 0 CHECK (is_log_only IN (0, 1)),
   frequency_value  INTEGER CHECK (frequency_value IS NULL OR frequency_value BETWEEN 1 AND 1000),
@@ -344,13 +346,14 @@ CREATE TABLE maintenance (
                    CHECK (anchor_source IN ('subject', 'created', 'person')),
   next_due_date    TEXT,                            -- derived (below); NULL for log-only and usage-only schedules
   is_archived      INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1)),
-  CHECK ((item_id IS NOT NULL) + (vehicle_id IS NOT NULL) + (feature_id IS NOT NULL) <= 1),
+  CHECK ((item_id IS NOT NULL) + (vehicle_id IS NOT NULL) + (feature_id IS NOT NULL) + (pet_id IS NOT NULL) <= 1),
   CHECK ((frequency_value IS NULL) = (frequency_unit IS NULL)),
   CHECK ((usage_interval IS NULL) = (usage_unit IS NULL)),
   CHECK (is_log_only = 1 OR (frequency_value IS NOT NULL AND frequency_unit IS NOT NULL) OR (usage_interval IS NOT NULL AND usage_unit IS NOT NULL))
 );
 CREATE INDEX idx_maintenance_due ON maintenance (household_id, next_due_date)
   WHERE deleted_utc IS NULL AND is_archived = 0 AND next_due_date IS NOT NULL;
+CREATE INDEX idx_maintenance_pet ON maintenance (pet_id);
 ```
 
 The servicing company is a link with relation `serviced_by` (§2.17), not a column.

@@ -37,6 +37,7 @@ const CATEGORY_ICONS: Record<AttentionCategory, React.ComponentType<{ className?
   warranty: Shield,
   'vehicle-expiry': Car,
   'pet-followup': PawPrint,
+  'pet-care': PawPrint,
   'project-task': FolderKanban,
   'project-target': FolderKanban,
 };
@@ -56,7 +57,7 @@ function matchesFilter(item: AttentionItem, filter: FilterGroup): boolean {
     case 'expiries':
       return item.category === 'warranty' || item.category === 'vehicle-expiry';
     case 'pets':
-      return item.category === 'pet-followup';
+      return item.category === 'pet-followup' || item.category === 'pet-care';
     case 'projects':
       return item.category === 'project-task' || item.category === 'project-target';
   }

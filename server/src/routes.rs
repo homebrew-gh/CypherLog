@@ -93,6 +93,7 @@ async fn due_route(AxState(s): AxState<State>, Extension(ctx): Extension<Ctx>, P
                     "ref": st.ref_of("maintenance", &r.id),
                     "id": r.id,
                     "description": r.str("description"),
+                    "care_type": r.str("care_type"),
                     "subject": subject,
                     "next_due_date": due,
                     "days_until": days_between(&today, &due),
@@ -221,25 +222,23 @@ async fn history_route(AxState(s): AxState<State>, Extension(ctx): Extension<Ctx
             }
             let rref = st.ref_of(t, &rec.id);
             let mut maintenance = vec![];
-            if t != "pet" {
-                let col = format!("{t}_id");
-                for m in visible_rows(tx, &st, &caller, "maintenance", &format!("r.{col} = ?"), vec![SqlValue::Text(rec.id.clone())], "r.created_utc DESC, r.id DESC")? {
-                    let comps: Vec<Value> = visible_rows(
-                        tx,
-                        &st,
-                        &caller,
-                        "completion",
-                        "r.maintenance_id = ?",
-                        vec![SqlValue::Text(m.id.clone())],
-                        "r.completed_date DESC, r.id DESC",
-                    )?
-                    .iter()
-                    .map(|c| brief(&st, c, c.str("completed_date")))
-                    .collect();
-                    let mut b = brief(&st, &m, m.str("next_due_date"));
-                    b["completions"] = Value::Array(comps);
-                    maintenance.push(b);
-                }
+            let col = format!("{t}_id");
+            for m in visible_rows(tx, &st, &caller, "maintenance", &format!("r.{col} = ?"), vec![SqlValue::Text(rec.id.clone())], "r.created_utc DESC, r.id DESC")? {
+                let comps: Vec<Value> = visible_rows(
+                    tx,
+                    &st,
+                    &caller,
+                    "completion",
+                    "r.maintenance_id = ?",
+                    vec![SqlValue::Text(m.id.clone())],
+                    "r.completed_date DESC, r.id DESC",
+                )?
+                .iter()
+                .map(|c| brief(&st, c, c.str("completed_date")))
+                .collect();
+                let mut b = brief(&st, &m, m.str("next_due_date"));
+                b["completions"] = Value::Array(comps);
+                maintenance.push(b);
             }
             let warranties: Vec<Value> = visible_rows(
                 tx,

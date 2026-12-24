@@ -37,7 +37,7 @@ CREATE INDEX idx_", $t, "_list ON ", $t, " (household_id, deleted_utc, created_u
     };
 }
 
-pub const MIGRATIONS: &[Migration] = &[INITIAL, PAYMENT_RECEIPTS, ALLOW_USAGE_ONLY_MAINTENANCE];
+pub const MIGRATIONS: &[Migration] = &[INITIAL, PAYMENT_RECEIPTS, ALLOW_USAGE_ONLY_MAINTENANCE, ADD_PET_MAINTENANCE];
 
 const INITIAL: Migration = Migration {
     id: "cypherlog_0001",
@@ -446,6 +446,80 @@ CREATE INDEX idx_completions_schedule ON completions (maintenance_id, completed_
 INSERT INTO completions SELECT * FROM _cypherlog_0003_completions;
 DROP TABLE _cypherlog_0003_completions;
 DROP TABLE _cypherlog_0003_maintenance;
+"
+    ),
+};
+
+/// Add `pet_id` and `care_type` to `maintenance` so pet vaccines, prescriptions, and general care
+/// reuse the same scheduling, completion, receipt, and daily reminder engine (SCHEMA §2.8).
+const ADD_PET_MAINTENANCE: Migration = Migration {
+    id: "cypherlog_0004",
+    sql: concat!(
+        "CREATE TABLE _cypherlog_0004_completions AS SELECT * FROM completions;
+DROP TABLE completions;
+CREATE TABLE _cypherlog_0004_maintenance AS SELECT * FROM maintenance;
+DROP TABLE maintenance;
+CREATE TABLE maintenance (", record_columns!(), "
+  item_id          TEXT REFERENCES items(id),
+  vehicle_id       TEXT REFERENCES vehicles(id),
+  feature_id       TEXT REFERENCES features(id),
+  pet_id           TEXT REFERENCES pets(id),
+  care_type        TEXT CHECK (care_type IS NULL OR care_type IN ('vaccine', 'prescription', 'care')),
+  description      TEXT NOT NULL CHECK (length(trim(description)) >= 1),
+  is_log_only      INTEGER NOT NULL DEFAULT 0 CHECK (is_log_only IN (0, 1)),
+  frequency_value  INTEGER CHECK (frequency_value IS NULL OR frequency_value BETWEEN 1 AND 1000),
+  frequency_unit   TEXT CHECK (frequency_unit IS NULL OR frequency_unit IN ('days', 'weeks', 'months', 'years')),
+  usage_interval   REAL CHECK (usage_interval IS NULL OR usage_interval > 0),
+  usage_unit       TEXT CHECK (usage_unit IS NULL OR usage_unit IN ('miles', 'km', 'hours')),
+  parts_json       TEXT NOT NULL DEFAULT '[]',
+  anchor_date      TEXT NOT NULL,
+  anchor_source    TEXT NOT NULL DEFAULT 'created' CHECK (anchor_source IN ('subject', 'created', 'person')),
+  next_due_date    TEXT,
+  is_archived      INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1)),
+  CHECK ((item_id IS NOT NULL) + (vehicle_id IS NOT NULL) + (feature_id IS NOT NULL) + (pet_id IS NOT NULL) <= 1),
+  CHECK ((frequency_value IS NULL) = (frequency_unit IS NULL)),
+  CHECK ((usage_interval IS NULL) = (usage_unit IS NULL)),
+  CHECK (is_log_only = 1 OR (frequency_value IS NOT NULL AND frequency_unit IS NOT NULL) OR (usage_interval IS NOT NULL AND usage_unit IS NOT NULL))
+);
+", record_indexes!("maintenance"), "
+CREATE INDEX idx_maintenance_due ON maintenance (household_id, next_due_date)
+  WHERE deleted_utc IS NULL AND is_archived = 0 AND next_due_date IS NOT NULL;
+CREATE INDEX idx_maintenance_item ON maintenance (item_id);
+CREATE INDEX idx_maintenance_vehicle ON maintenance (vehicle_id);
+CREATE INDEX idx_maintenance_feature ON maintenance (feature_id);
+CREATE INDEX idx_maintenance_pet ON maintenance (pet_id);
+INSERT INTO maintenance (
+  id, household_id, owner_user_id, visibility, version, change_seq,
+  created_utc, updated_utc, deleted_utc, created_by, updated_by,
+  external_id, extensions_json, creator_user_id,
+  item_id, vehicle_id, feature_id,
+  description, is_log_only, frequency_value, frequency_unit,
+  usage_interval, usage_unit, parts_json, anchor_date, anchor_source,
+  next_due_date, is_archived
+)
+SELECT
+  id, household_id, owner_user_id, visibility, version, change_seq,
+  created_utc, updated_utc, deleted_utc, created_by, updated_by,
+  external_id, extensions_json, creator_user_id,
+  item_id, vehicle_id, feature_id,
+  description, is_log_only, frequency_value, frequency_unit,
+  usage_interval, usage_unit, parts_json, anchor_date, anchor_source,
+  next_due_date, is_archived
+FROM _cypherlog_0004_maintenance;
+CREATE TABLE completions (", record_columns!(), "
+  maintenance_id  TEXT NOT NULL REFERENCES maintenance(id) ON DELETE CASCADE,
+  completed_date  TEXT NOT NULL,
+  usage_reading   REAL,
+  cost_amount     TEXT,
+  currency        TEXT,
+  parts_json      TEXT NOT NULL DEFAULT '[]',
+  notes           TEXT
+);
+", record_indexes!("completions"), "
+CREATE INDEX idx_completions_schedule ON completions (maintenance_id, completed_date DESC) WHERE deleted_utc IS NULL;
+INSERT INTO completions SELECT * FROM _cypherlog_0004_completions;
+DROP TABLE _cypherlog_0004_completions;
+DROP TABLE _cypherlog_0004_maintenance;
 "
     ),
 };

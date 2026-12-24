@@ -17,6 +17,7 @@ const ID_FILTERS: &[(&str, &str, &str)] = &[
     ("maintenance", "item_id", "item"),
     ("maintenance", "vehicle_id", "vehicle"),
     ("maintenance", "feature_id", "feature"),
+    ("maintenance", "pet_id", "pet"),
     ("completions", "maintenance_id", "maintenance"),
     ("vet-visits", "pet_id", "pet"),
     ("projects", "property_id", "property"),

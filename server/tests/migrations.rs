@@ -59,6 +59,20 @@ async fn TestInvMigrationsRerunnable() {
                     .query_row("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'maintenance'", [], |r| r.get(0))
                     .unwrap();
                 assert!(!maint_sql.contains(needle), "[B16] cypherlog_0003 altered maintenance before committing");
+            } else if *crash_at == "cypherlog_0004" {
+                assert!(want.iter().any(|w| w.contains("idx_maintenance_pet")), "[B19] expected idx_maintenance_pet in final schema");
+                let temp_left: i64 = c
+                    .query_row(
+                        "SELECT count(*) FROM sqlite_master WHERE name IN ('_cypherlog_0004_maintenance', '_cypherlog_0004_completions')",
+                        [],
+                        |r| r.get(0),
+                    )
+                    .unwrap();
+                assert_eq!(temp_left, 0, "[B16] cypherlog_0004 left staging tables behind");
+                let maint_sql: String = c
+                    .query_row("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'maintenance'", [], |r| r.get(0))
+                    .unwrap();
+                assert!(!maint_sql.contains("pet_id"), "[B16] cypherlog_0004 altered maintenance before committing");
             } else {
                 let tables = match *crash_at {
                     "cypherlog_0001" => "'properties', 'maintenance', 'record_files', 'due_notices'",
@@ -164,6 +178,99 @@ async fn TestMigration0003PreservesExistingRows() {
         "/api/v1/households/fresh/maintenance",
         b(&p),
         &json!({"vehicle_id": vid, "description": "Brake fluid", "usage_interval": 30000, "usage_unit": "miles"}),
+    ).await;
+    assert_eq!(mr.code(), 201, "{}", String::from_utf8_lossy(&mr.body));
+}
+
+#[tokio::test]
+async fn TestMigration0004PreservesExistingRows() {
+    let _guard = CRASH_LOCK.lock().await;
+    use homebrew_server::testkit::TempDir;
+
+    let dir = TempDir::new("migr0004");
+    let mut cfg = homebrew_server::config::Config::for_app("cypherlog");
+    cfg.public_url = homebrew_server::testkit::PUBLIC_URL.into();
+    *homebrew_server::db::FAIL_AFTER_APPLY.lock().unwrap() = Some("cypherlog_0004".to_string());
+    let res = TestServer::start(cypherlog::app(), cfg.clone(), dir, homebrew_server::clock::Clock::fake());
+    *homebrew_server::db::FAIL_AFTER_APPLY.lock().unwrap() = None;
+    let (_, dir) = match res {
+        Err(e) => e,
+        Ok(_) => panic!("expected stop before committing cypherlog_0004"),
+    };
+
+    let now = "2026-01-01T00:00:00Z";
+    {
+        let c = rusqlite::Connection::open(dir.path().join("cypherlog.db")).unwrap();
+        c.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
+        c.execute(
+            "INSERT INTO users (id, username, display_name, created_utc) VALUES ('u1', 'owner', 'Owner', ?1)",
+            [now],
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO households (id, slug, title, created_utc) VALUES ('h1', 'home', 'Home', ?1)",
+            [now],
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO vehicles (id, household_id, owner_user_id, visibility, version, change_seq, created_utc, updated_utc, created_by, updated_by, creator_user_id, name, vehicle_type)
+             VALUES ('v1', 'h1', 'u1', 'household', 1, 1, ?1, ?1, 'u1', 'u1', 'u1', 'Outback', 'Personal Vehicle')",
+            [now],
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO maintenance (id, household_id, owner_user_id, visibility, version, change_seq, created_utc, updated_utc, created_by, updated_by, creator_user_id, vehicle_id, description, is_log_only, usage_interval, usage_unit, anchor_date, anchor_source, next_due_date)
+             VALUES ('m1', 'h1', 'u1', 'household', 1, 2, ?1, ?1, 'u1', 'u1', 'u1', 'v1', 'Transmission fluid', 0, 40000.0, 'miles', '2025-12-01', 'created', NULL)",
+            [now],
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO completions (id, household_id, owner_user_id, visibility, version, change_seq, created_utc, updated_utc, created_by, updated_by, creator_user_id, maintenance_id, completed_date, usage_reading, notes)
+             VALUES ('c1', 'h1', 'u1', 'household', 1, 3, ?1, ?1, 'u1', 'u1', 'u1', 'm1', '2025-12-01', 42000.0, 'synthetic')",
+            [now],
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO server_meta (key, value) VALUES ('change_seq', '10') ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            [],
+        )
+        .unwrap();
+    }
+
+    let ts = TestServer::start(cypherlog::app(), cfg, dir, homebrew_server::clock::Clock::fake())
+        .map_err(|e| e.0)
+        .expect("cypherlog_0004 should migrate populated DB");
+
+    let (maint_desc, pet_id_is_null, usage_iv, comp_reading, fk_errors): (String, bool, f64, f64, i64) = ts.sql(|c| {
+        let (desc, pet_id, iv): (String, Option<String>, f64) = c
+            .query_row("SELECT description, pet_id, usage_interval FROM maintenance WHERE id = 'm1'", [], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            })
+            .unwrap();
+        let reading: f64 = c.query_row("SELECT usage_reading FROM completions WHERE id = 'c1'", [], |r| r.get(0)).unwrap();
+        let fks: i64 = c
+            .prepare("PRAGMA foreign_key_check")
+            .unwrap()
+            .query_map([], |_| Ok(1i64))
+            .unwrap()
+            .count() as i64;
+        (desc, pet_id.is_none(), iv, reading, fks)
+    });
+    assert_eq!(maint_desc, "Transmission fluid");
+    assert!(pet_id_is_null);
+    assert_eq!(usage_iv, 40000.0);
+    assert_eq!(comp_reading, 42000.0);
+    assert_eq!(fk_errors, 0);
+
+    let p = ts.person("olive", false);
+    ts.household("fresh", &p);
+    let pr = ts.post("/api/v1/households/fresh/pets", b(&p), &json!({"name": "Luna", "pet_type": "Dog"})).await;
+    assert_eq!(pr.code(), 201, "{}", String::from_utf8_lossy(&pr.body));
+    let pid = id(&pr.json);
+    let mr = ts.post(
+        "/api/v1/households/fresh/maintenance",
+        b(&p),
+        &json!({"pet_id": pid, "care_type": "vaccine", "description": "Rabies", "frequency_value": 3, "frequency_unit": "years"}),
     ).await;
     assert_eq!(mr.code(), 201, "{}", String::from_utf8_lossy(&mr.body));
 }

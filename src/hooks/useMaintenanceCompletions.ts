@@ -92,6 +92,13 @@ function rawRecommendationsFromRecord(r: ServerRecord): unknown {
   return ext?.recommendations;
 }
 
+function rawVetVisitIdFromRecord(r: ServerRecord): string | undefined {
+  const top = str(r.vet_visit_id);
+  if (top) return top;
+  const ext = r.extensions as Record<string, unknown> | undefined;
+  return str(ext?.vet_visit_id);
+}
+
 export function toCompletion(r: ServerRecord): MaintenanceCompletion {
   const receipt = r.files?.find((f) => f.role === 'receipt');
   return {
@@ -104,6 +111,7 @@ export function toCompletion(r: ServerRecord): MaintenanceCompletion {
     notes: str(r.notes),
     parts: fromServerParts(r.parts),
     recommendations: parseRecommendations(rawRecommendationsFromRecord(r)),
+    vetVisitId: rawVetVisitIdFromRecord(r),
     receiptUrl: roleUrl(r, 'receipt'),
     receiptMime: receipt?.mime ?? undefined,
     pubkey: r.owner_user_id,
@@ -115,6 +123,7 @@ export interface CreateCompletionOptions {
   cost?: string;
   currency?: string;
   recommendations?: MaintenanceRecommendation[];
+  vetVisitId?: string;
 }
 
 export interface UpdateCompletionPatch {
@@ -169,6 +178,7 @@ export function useMaintenanceCompletionActions() {
       ...(currencyCode && VALID_CURRENCY.test(currencyCode) ? { currency: currencyCode } : {}),
       // Unknown custom fields go at the top level (homebrew-server keeps `extensions` reserved).
       ...(serializedRecs.length > 0 ? { recommendations: serializedRecs } : {}),
+      ...(options?.vetVisitId ? { vet_visit_id: options.vetVisitId } : {}),
     };
     const r = await w.create(
       fields,

@@ -28,6 +28,7 @@ async fn derived_view(ts: &TestServer, cred: Cred<'_>, made: &[(&'static str, St
         ("maintenance", "item_id", "item"),
         ("maintenance", "property_id", "property"),
         ("maintenance", "vehicle_id", "vehicle"),
+        ("maintenance", "pet_id", "pet"),
         ("warranties", "covers", "item"),
         ("projects", "property_id", "property"),
         ("items", "property_id", "property"),
@@ -61,12 +62,14 @@ async fn TestInvDerivedFollowsSource() {
     let (_, narrow) = ts.mint(&w.owner, "api", &["read"], &["*"], &["household"]);
     let before_narrow = derived_view(ts, Cred::Bearer(&narrow), &made).await;
     let item = of(&made, "item");
+    let pet = of(&made, "pet");
     // The owner adds private records that point at household ones, and removes household children.
     let p = "/api/v1/households/home";
     let mut hidden = vec![];
     for (pl, body) in [
         ("maintenance", json!({"visibility": "private", "item_id": item, "description": format!("{SECRET} filter"), "frequency_value": 1, "frequency_unit": "days"})),
         ("maintenance", json!({"visibility": "private", "vehicle_id": of(&made, "vehicle"), "description": format!("{SECRET} oil"), "frequency_value": 1, "frequency_unit": "weeks"})),
+        ("maintenance", json!({"visibility": "private", "pet_id": pet, "care_type": "vaccine", "description": format!("{SECRET} rabies"), "frequency_value": 1, "frequency_unit": "years"})),
         ("warranties", json!({"visibility": "private", "name": format!("{SECRET} warranty"), "warranty_type": "Extended", "end_date": "2027-01-05", "links": [{"ref": format!("cypherlog:item:{item}"), "relation": "covers"}]})),
         ("projects", json!({"visibility": "private", "name": format!("{SECRET} project"), "property_id": of(&made, "property"), "budget_amount": "7731.29", "currency": "USD"})),
         ("items", json!({"visibility": "private", "name": format!("{SECRET} Fridge"), "room_id": of(&made, "room")})),
@@ -111,7 +114,7 @@ async fn TestInvDerivedFollowsSource() {
     assert_eq!(s.json["tasks"], json!({"open": 0, "done": 0}));
     // The owner sees the difference on each kind of derived data (B19: the hidden records were real).
     let differs = |needle: &str| before_owner.iter().zip(after_owner.iter()).any(|((p, a), (_, z))| p.contains(needle) && a != z);
-    for needle in ["maintenance/due", "warranties/expiring", "history?ref=cypherlog:item", "history?ref=cypherlog:vehicle", "search?q=ZZ", "search?q=Fridge", &format!("cards/cypherlog:item:{item}"), &format!("links?ref=cypherlog:item:{item}"), "maintenance?item_id", "warranties?covers", "projects?property_id", "items?property_id", "feed"] {
+    for needle in ["maintenance/due", "warranties/expiring", "history?ref=cypherlog:item", "history?ref=cypherlog:vehicle", "history?ref=cypherlog:pet", "search?q=ZZ", "search?q=Fridge", &format!("cards/cypherlog:item:{item}"), &format!("cards/cypherlog:pet:{pet}"), &format!("links?ref=cypherlog:item:{item}"), "maintenance?item_id", "maintenance?pet_id", "warranties?covers", "projects?property_id", "items?property_id", "feed"] {
         assert!(differs(needle), "[B19] the owner's {needle} didn't change; the hidden records tested nothing");
     }
     assert!(checked >= 2 * 60, "[B19] only {checked} derived views were compared");

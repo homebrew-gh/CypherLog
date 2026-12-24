@@ -428,6 +428,7 @@ function getMaintenanceSearchStrings(
   applianceMap: Map<string, Appliance>,
   vehicleMap: Map<string, Vehicle>,
   companyMap: Map<string, Company>,
+  petMap: Map<string, Pet>,
 ): (string | undefined)[] {
   const partStrings = m.parts?.flatMap((p) => [p.name, p.partNumber, p.cost].filter(Boolean)) ?? [];
   const frequencyStr = m.frequency != null && m.frequencyUnit
@@ -436,10 +437,15 @@ function getMaintenanceSearchStrings(
   const appliance = m.applianceId ? applianceMap.get(m.applianceId) : undefined;
   const vehicle = m.vehicleId ? vehicleMap.get(m.vehicleId) : undefined;
   const company = m.companyId ? companyMap.get(m.companyId) : undefined;
+  const pet = m.petId ? petMap.get(m.petId) : undefined;
   return [
     m.description,
     m.partNumber,
     m.homeFeature,
+    m.careType,
+    m.dosage,
+    m.pharmacy,
+    m.rxNumber,
     frequencyStr,
     appliance?.model,
     appliance?.manufacturer,
@@ -447,6 +453,7 @@ function getMaintenanceSearchStrings(
     vehicle?.make,
     vehicle?.model,
     company?.name,
+    pet?.name,
     ...partStrings,
   ];
 }
@@ -456,6 +463,7 @@ function searchMaintenance(
   applianceMap: Map<string, Appliance>,
   vehicleMap: Map<string, Vehicle>,
   companyMap: Map<string, Company>,
+  petMap: Map<string, Pet>,
   query: string,
   includeArchived: boolean,
 ): SearchResult[] {
@@ -463,11 +471,12 @@ function searchMaintenance(
     maintenance
       .filter((m) => (includeArchived || !m.isArchived) && matchesQuery(
         query,
-        ...getMaintenanceSearchStrings(m, applianceMap, vehicleMap, companyMap),
+        ...getMaintenanceSearchStrings(m, applianceMap, vehicleMap, companyMap, petMap),
       ))
       .map((m) => {
         const subject =
           m.homeFeature ||
+          (m.petId ? petMap.get(m.petId)?.name : undefined) ||
           (m.vehicleId ? vehicleMap.get(m.vehicleId)?.name : undefined) ||
           (m.applianceId ? applianceMap.get(m.applianceId)?.model : undefined);
         return {
@@ -852,7 +861,7 @@ export function useGlobalSearch(
       homeFeatures: searchHomeFeatures(allHomeFeatures, featureRecords, maintenance, warranties, trimmedQuery, withArchived),
       companies: searchCompanies(companies, trimmedQuery),
       warranties: searchWarranties(warranties, trimmedQuery, withArchived),
-      maintenance: searchMaintenance(maintenance, applianceMap, vehicleMap, companyMap, trimmedQuery, withArchived),
+      maintenance: searchMaintenance(maintenance, applianceMap, vehicleMap, companyMap, petMap, trimmedQuery, withArchived),
       maintenanceCompletions: searchMaintenanceCompletions(completions, maintenanceMap, applianceMap, vehicleMap, companyMap, trimmedQuery, withArchived),
       pets: searchPets(pets, trimmedQuery, withArchived),
       vetVisits: searchVetVisits(vetVisits, petMap, trimmedQuery, withArchived),

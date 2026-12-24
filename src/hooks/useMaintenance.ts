@@ -13,12 +13,19 @@ import { useCustomHomeFeatures } from './useCustomHomeFeatures';
 import type { RecordLink, ServerRecord } from '@/lib/api/records';
 import { createdAt, num, str, toServerMoney } from '@/lib/api/convert';
 import { logger } from '@/lib/logger';
-import type { MaintenanceSchedule, MaintenancePart, MaintenanceCompletion, Vehicle } from '@/lib/types';
+import type { MaintenanceSchedule, MaintenancePart, MaintenanceCompletion, PetCareType, Vehicle } from '@/lib/types';
 
 type MaintenanceInput = Omit<MaintenanceSchedule, 'id' | 'pubkey' | 'createdAt'>;
 
 export const companyRef = (id: string) => `cypherlog:company:${id}`;
 const idOfRef = (ref: string) => ref.split(':')[2];
+
+function readExtStr(r: ServerRecord, key: string): string | undefined {
+  const top = str(r[key]);
+  if (top) return top;
+  const ext = r.extensions as Record<string, unknown> | undefined;
+  return str(ext?.[key]);
+}
 
 /** Parts as the server keeps them, `[{name, part_number?, cost_amount?}]`. */
 export function toServerParts(parts: MaintenancePart[] | undefined): Record<string, string>[] {
@@ -44,6 +51,11 @@ export function toMaintenance(r: ServerRecord, featureName: (id: unknown) => str
     applianceId: str(r.item_id),
     vehicleId: str(r.vehicle_id),
     homeFeature: r.feature_id ? featureName(r.feature_id) || undefined : undefined,
+    petId: str(r.pet_id),
+    careType: str(r.care_type) as PetCareType | undefined,
+    dosage: readExtStr(r, 'dosage'),
+    pharmacy: readExtStr(r, 'pharmacy'),
+    rxNumber: readExtStr(r, 'rx_number'),
     companyId: company ? idOfRef(company.ref) : undefined,
     description: String(r.description ?? ''),
     parts: fromServerParts(r.parts),
@@ -78,20 +90,33 @@ export function useMaintenanceByVehicle(vehicleId: string | undefined) {
   return maintenance?.filter((m) => m.vehicleId === vehicleId) || [];
 }
 
+export function useMaintenanceByPet(petId: string | undefined) {
+  const { data: maintenance } = useMaintenance();
+  return useMemo(
+    () => (petId ? maintenance?.filter((m) => m.petId === petId && !m.isArchived) || [] : []),
+    [maintenance, petId],
+  );
+}
+
+export function usePetMaintenance() {
+  const { data: maintenance } = useMaintenance();
+  return useMemo(() => maintenance?.filter((m) => !!m.petId && !m.applianceId && !m.vehicleId) || [], [maintenance]);
+}
+
 // All appliance and home feature maintenance (the home maintenance tab)
 export function useApplianceMaintenance() {
   const { data: maintenance } = useMaintenance();
-  return useMemo(() => maintenance?.filter((m) => (m.applianceId || m.homeFeature) && !m.vehicleId) || [], [maintenance]);
+  return useMemo(() => maintenance?.filter((m) => (m.applianceId || m.homeFeature) && !m.vehicleId && !m.petId) || [], [maintenance]);
 }
 
 export function useVehicleMaintenance() {
   const { data: maintenance } = useMaintenance();
-  return useMemo(() => maintenance?.filter((m) => m.vehicleId && !m.applianceId) || [], [maintenance]);
+  return useMemo(() => maintenance?.filter((m) => m.vehicleId && !m.applianceId && !m.petId) || [], [maintenance]);
 }
 
 export function useHomeFeatureMaintenance() {
   const { data: maintenance } = useMaintenance();
-  return useMemo(() => maintenance?.filter((m) => m.homeFeature && !m.applianceId && !m.vehicleId) || [], [maintenance]);
+  return useMemo(() => maintenance?.filter((m) => m.homeFeature && !m.applianceId && !m.vehicleId && !m.petId) || [], [maintenance]);
 }
 
 export function useMaintenanceByCompanyId(companyId: string | undefined) {
@@ -106,14 +131,17 @@ export function useMaintenanceActions() {
   const { ensureFeature } = useCustomHomeFeatures();
 
   const fields = async (d: MaintenanceInput): Promise<Record<string, unknown>> => {
-    const feature_id = !d.applianceId && !d.vehicleId && d.homeFeature ? await ensureFeature(d.homeFeature) : null;
+    const feature_id = !d.applianceId && !d.vehicleId && !d.petId && d.homeFeature ? await ensureFeature(d.homeFeature) : null;
     const logOnly = !!d.isLogOnly;
     const hasFreq = !logOnly && d.frequency != null && d.frequency > 0 && !!d.frequencyUnit;
     const hasUsage = !logOnly && d.mileageInterval != null && d.mileageInterval > 0;
+    const isPet = !!d.petId;
     return {
       item_id: d.applianceId || null,
       vehicle_id: d.vehicleId || null,
       feature_id,
+      pet_id: d.petId || null,
+      care_type: isPet ? (d.careType || 'care') : null,
       description: d.description.trim(),
       is_log_only: logOnly,
       frequency_value: hasFreq ? d.frequency! : null,
@@ -121,6 +149,9 @@ export function useMaintenanceActions() {
       usage_interval: hasUsage ? d.mileageInterval! : null,
       usage_unit: hasUsage ? (d.intervalType === 'hours' ? 'hours' : 'miles') : null,
       parts: toServerParts(d.parts),
+      ...(isPet || d.dosage !== undefined ? { dosage: d.dosage?.trim() || null } : {}),
+      ...(isPet || d.pharmacy !== undefined ? { pharmacy: d.pharmacy?.trim() || null } : {}),
+      ...(isPet || d.rxNumber !== undefined ? { rx_number: d.rxNumber?.trim() || null } : {}),
     };
   };
 
@@ -282,7 +313,8 @@ export function calculateNextDueDate(
 export function resolveMaintenanceDueStatus(
   maint: MaintenanceSchedule,
   fallbackReferenceDate?: string,
-  lastCompletionDate?: string
+  lastCompletionDate?: string,
+  dueSoonDays?: number,
 ): { nextDue: Date | null; overdue: boolean; dueSoon: boolean } {
   if (maint.isLogOnly) {
     return { nextDue: null, overdue: false, dueSoon: false };
@@ -302,10 +334,11 @@ export function resolveMaintenanceDueStatus(
 
   const dueDay = new Date(nextDue.getFullYear(), nextDue.getMonth(), nextDue.getDate());
   const today = startOfToday();
-  const sevenDaysFromToday = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 7);
+  const leadDays = dueSoonDays ?? (maint.petId ? 30 : 7);
+  const threshold = new Date(today.getFullYear(), today.getMonth(), today.getDate() + leadDays);
 
   const overdue = dueDay < today;
-  const dueSoon = !overdue && dueDay <= sevenDaysFromToday;
+  const dueSoon = !overdue && dueDay <= threshold;
   return { nextDue, overdue, dueSoon };
 }
 

@@ -297,13 +297,16 @@ final class DailyReminderRunner {
     final Set<String> cats = config.categories;
     List<Callable<List<ReminderItem>>> tasks = new ArrayList<>();
 
-    if (cats.contains(DailyReminderStore.CAT_MAINTENANCE)) {
+    if (cats.contains(DailyReminderStore.CAT_MAINTENANCE) || cats.contains(DailyReminderStore.CAT_PETS)) {
+      final boolean includeUsageCache = cats.contains(DailyReminderStore.CAT_MAINTENANCE);
       final List<ReminderItem> usageOnlyFromCache = new ArrayList<>();
-      for (ReminderItem item : cachedItems) {
-        if (DailyReminderStore.CAT_MAINTENANCE.equals(item.category)
-          && item.dueDate == null
-          && item.usageLabel != null) {
-          usageOnlyFromCache.add(item);
+      if (includeUsageCache) {
+        for (ReminderItem item : cachedItems) {
+          if (DailyReminderStore.CAT_MAINTENANCE.equals(item.category)
+            && item.dueDate == null
+            && item.usageLabel != null) {
+            usageOnlyFromCache.add(item);
+          }
         }
       }
       tasks.add(() -> {
@@ -460,17 +463,46 @@ final class DailyReminderRunner {
       String nextDue = optDate(row, "next_due_date");
       if (id.isEmpty() || description.isEmpty() || nextDue == null) continue;
       JSONObject subject = row.optJSONObject("subject");
-      String subtitle = optStr(subject, "title");
-      out.add(new ReminderItem(
-        "maint-" + id,
-        DailyReminderStore.CAT_MAINTENANCE,
-        description,
-        subtitle,
-        nextDue,
-        "Due",
-        null,
-        null
-      ));
+      String subjectRef = optStr(subject, "ref");
+      String subjectTitle = optStr(subject, "title");
+      String careType = optStr(row, "care_type");
+      if (subjectRef.startsWith("cypherlog:pet:")) {
+        String careLabel;
+        if ("vaccine".equals(careType)) {
+          careLabel = "Vaccine";
+        } else if ("prescription".equals(careType)) {
+          careLabel = "Prescription";
+        } else if ("care".equals(careType)) {
+          careLabel = "Care";
+        } else {
+          careLabel = "";
+        }
+        String subtitle = subjectTitle;
+        if (!careLabel.isEmpty()) {
+          subtitle = subtitle.isEmpty() ? careLabel : subtitle + " · " + careLabel;
+        }
+        out.add(new ReminderItem(
+          "pet-care-" + id,
+          DailyReminderStore.CAT_PETS,
+          description,
+          subtitle,
+          nextDue,
+          "Due",
+          null,
+          null
+        ));
+      } else {
+        out.add(new ReminderItem(
+          "maint-" + id,
+          DailyReminderStore.CAT_MAINTENANCE,
+          description,
+          subjectTitle,
+          nextDue,
+          "Due",
+          null,
+          null
+        ));
+      }
     }
     return out;
   }

@@ -19,6 +19,7 @@ import { usePets } from './usePets';
 import { useVetVisits } from './useVetVisits';
 import { useProjects } from './useProjects';
 import { useAllProjectTasks } from './useProjectTasks';
+import { getPetCareTypeMeta } from '@/lib/petCarePresets';
 import type { MaintenanceCompletion, MaintenanceSchedule, ProjectTask, Vehicle } from '@/lib/types';
 import type { DailyReminderCategory, DailyReminderItem } from '@/lib/capacitor/dailyRemindersPlugin';
 
@@ -29,6 +30,7 @@ export type AttentionCategory =
   | 'warranty'
   | 'vehicle-expiry'
   | 'pet-followup'
+  | 'pet-care'
   | 'project-task'
   | 'project-target';
 
@@ -97,6 +99,7 @@ function mapReminderCategory(category: AttentionCategory): DailyReminderCategory
     case 'vehicle-expiry':
       return 'vehicles';
     case 'pet-followup':
+    case 'pet-care':
       return 'pets';
     case 'project-task':
     case 'project-target':
@@ -229,6 +232,38 @@ export function useAttentionItems(options?: AttentionHorizonOptions): {
           vehicle,
           lastCompletion: status.lastCompletion,
           usageStatus: status.usage,
+        });
+      } else if (maint.petId) {
+        const pet = petById.get(maint.petId);
+        if (!pet || pet.isArchived) continue;
+
+        const status = resolveCombinedMaintenanceStatus(maint, {
+          fallbackReferenceDate: pet.adoptionDate || pet.birthDate,
+          completions,
+        });
+
+        const petHorizon = Math.max(maintenanceHorizonDays, 30);
+        const withinDateWindow = status.daysUntil !== null && status.daysUntil <= petHorizon;
+        if (!status.overdue && !status.dueSoon && !withinDateWindow) continue;
+
+        const severity: AttentionSeverity = status.overdue
+          ? 'overdue'
+          : status.dueSoon
+            ? 'due-soon'
+            : 'upcoming';
+
+        list.push({
+          id: `pet-care-${maint.id}`,
+          category: 'pet-care',
+          severity,
+          title: maint.description,
+          subtitle: [pet.name, getPetCareTypeMeta(maint.careType).shortLabel].join(' · '),
+          statusLabel: status.daysUntil !== null ? formatRelativeDays(status.daysUntil, 'Due') : 'Due soon',
+          dueDate: status.nextDue,
+          daysUntil: status.daysUntil,
+          maintenance: maint,
+          lastCompletion: status.lastCompletion,
+          route: `/pet/${encodeURIComponent(pet.id)}`,
         });
       } else if (maint.applianceId || maint.homeFeature) {
         const appliance = maint.applianceId ? applianceById.get(maint.applianceId) : undefined;

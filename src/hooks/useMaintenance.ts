@@ -13,7 +13,14 @@ import { useCustomHomeFeatures } from './useCustomHomeFeatures';
 import type { RecordLink, ServerRecord } from '@/lib/api/records';
 import { createdAt, num, str, toServerMoney } from '@/lib/api/convert';
 import { logger } from '@/lib/logger';
-import type { MaintenanceSchedule, MaintenancePart, MaintenanceCompletion, PetCareType, Vehicle } from '@/lib/types';
+import type {
+  MaintenanceSchedule,
+  MaintenancePart,
+  MaintenanceCompletion,
+  PetCareType,
+  Vehicle,
+  VehicleServiceCategoryId,
+} from '@/lib/types';
 
 type MaintenanceInput = Omit<MaintenanceSchedule, 'id' | 'pubkey' | 'createdAt'>;
 
@@ -25,6 +32,16 @@ function readExtStr(r: ServerRecord, key: string): string | undefined {
   if (top) return top;
   const ext = r.extensions as Record<string, unknown> | undefined;
   return str(ext?.[key]);
+}
+
+function readExtStringArray(r: ServerRecord, key: string): string[] | undefined {
+  const raw = r[key] ?? (r.extensions as Record<string, unknown> | undefined)?.[key];
+  if (!Array.isArray(raw)) return undefined;
+  const cleaned = raw
+    .filter((v): v is string => typeof v === 'string')
+    .map((v) => v.trim())
+    .filter(Boolean);
+  return cleaned.length > 0 ? cleaned : undefined;
 }
 
 /** Parts as the server keeps them, `[{name, part_number?, cost_amount?}]`. */
@@ -63,6 +80,7 @@ export function toMaintenance(r: ServerRecord, featureName: (id: unknown) => str
     frequencyUnit: str(r.frequency_unit) as MaintenanceSchedule['frequencyUnit'],
     mileageInterval: num(r.usage_interval),
     intervalType: usageUnit === 'hours' ? 'hours' : usageUnit ? 'miles' : undefined,
+    serviceCategories: readExtStringArray(r, 'service_categories') as VehicleServiceCategoryId[] | undefined,
     isLogOnly: !!r.is_log_only,
     nextDueDate: str(r.next_due_date),
     isArchived: !!r.is_archived,
@@ -152,6 +170,9 @@ export function useMaintenanceActions() {
       ...(isPet || d.dosage !== undefined ? { dosage: d.dosage?.trim() || null } : {}),
       ...(isPet || d.pharmacy !== undefined ? { pharmacy: d.pharmacy?.trim() || null } : {}),
       ...(isPet || d.rxNumber !== undefined ? { rx_number: d.rxNumber?.trim() || null } : {}),
+      ...(d.vehicleId || d.serviceCategories !== undefined
+        ? { service_categories: d.serviceCategories && d.serviceCategories.length > 0 ? d.serviceCategories : null }
+        : {}),
     };
   };
 

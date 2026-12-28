@@ -1,11 +1,27 @@
 import { useState, useEffect, useRef } from 'react';
-import { Info, Home, Car, Plus, TreePine, CheckCircle2, Wrench, X, Package, Calendar, Gauge } from 'lucide-react';
+import {
+  Info,
+  Home,
+  Car,
+  Plus,
+  TreePine,
+  CheckCircle2,
+  Wrench,
+  X,
+  Package,
+  Calendar,
+  Gauge,
+  Receipt,
+  ImagePlus,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DateInput } from '@/components/ui/date-input';
+import { VehicleServiceCategoryPicker } from '@/components/vehicles/VehicleServiceCategoryPicker';
 import { useAppliances } from '@/hooks/useAppliances';
 import { useVehicles } from '@/hooks/useVehicles';
 import { useCompanies } from '@/hooks/useCompanies';
@@ -22,8 +38,16 @@ import {
 } from '@/hooks/useMaintenance';
 import { useCompletionsByMaintenance, useMaintenanceCompletionActions } from '@/hooks/useMaintenanceCompletions';
 import { useCurrency } from '@/hooks/useCurrency';
+import { RECEIPT_FILE_ACCEPT, useReceiptPicker } from '@/hooks/useReceiptPicker';
 import { toast } from '@/hooks/useToast';
-import { FREQUENCY_UNITS, INTERVAL_TYPES, type MaintenanceSchedule, type MaintenancePart, type IntervalType } from '@/lib/types';
+import {
+  FREQUENCY_UNITS,
+  INTERVAL_TYPES,
+  type MaintenanceSchedule,
+  type MaintenancePart,
+  type IntervalType,
+  type VehicleServiceCategoryId,
+} from '@/lib/types';
 import { logger } from '@/lib/logger';
 
 type TrackingMode = 'time' | 'usage' | 'both';
@@ -42,14 +66,28 @@ interface MaintenanceDialogProps {
   preselectedVehicleId?: string;
   preselectedHomeFeature?: string;
   initialDescription?: string;
+  initialServiceCategories?: VehicleServiceCategoryId[];
   mode?: 'appliance' | 'vehicle'; // Which type of maintenance
+  allowModeSwitch?: boolean;
   onSaved?: (maintenanceId: string) => void | Promise<void>;
 }
 
 // Special value for "Add custom feature" option
 const ADD_CUSTOM_FEATURE = '__add_custom__';
 
-export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApplianceId, preselectedVehicleId, preselectedHomeFeature, initialDescription, mode = 'appliance', onSaved }: MaintenanceDialogProps) {
+export function MaintenanceDialog({
+  isOpen,
+  onClose,
+  maintenance,
+  preselectedApplianceId,
+  preselectedVehicleId,
+  preselectedHomeFeature,
+  initialDescription,
+  initialServiceCategories,
+  mode = 'appliance',
+  allowModeSwitch = false,
+  onSaved,
+}: MaintenanceDialogProps) {
   const { data: appliances = [] } = useAppliances();
   const { data: vehicles = [] } = useVehicles();
   const { data: companies = [] } = useCompanies();
@@ -57,14 +95,23 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
   const { createMaintenance, updateMaintenance } = useMaintenanceActions();
   const { createCompletion } = useMaintenanceCompletionActions();
   const { formatForDisplay } = useCurrency();
+  const receipt = useReceiptPicker();
+  const { isAndroidApp, resetReceipt } = receipt;
 
   const vehiclesRef = useRef(vehicles);
   vehiclesRef.current = vehicles;
+  const wasOpenRef = useRef(false);
+  const autoFilledDescRef = useRef('');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitStep, setSubmitStep] = useState<'upload' | 'save' | null>(null);
   const [showCustomFeatureInput, setShowCustomFeatureInput] = useState(false);
   const [customFeatureName, setCustomFeatureName] = useState('');
   const [trackingMode, setTrackingMode] = useState<TrackingMode>('both');
+  const [activeMode, setActiveMode] = useState<'appliance' | 'vehicle'>(
+    maintenance ? (maintenance.vehicleId ? 'vehicle' : 'appliance') : mode,
+  );
+  const [serviceCategories, setServiceCategories] = useState<VehicleServiceCategoryId[]>([]);
 
   // Parts state
   const [parts, setParts] = useState<MaintenancePart[]>([]);
@@ -87,7 +134,7 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
   });
 
   const isEditing = !!maintenance;
-  const isVehicleMode = mode === 'vehicle' || (isEditing && maintenance.vehicleId);
+  const isVehicleMode = activeMode === 'vehicle';
   const isLogOnly = !!(isEditing && maintenance?.isLogOnly);
   const showTimeFields = !isLogOnly && (!isVehicleMode || trackingMode === 'time' || trackingMode === 'both');
   const showUsageFields = !!isVehicleMode && !isLogOnly && (trackingMode === 'usage' || trackingMode === 'both');
@@ -130,54 +177,74 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
     ? baselineUsageReading + parsedPreviewUsage
     : null;
 
-  // Reset form when dialog opens
+  // Reset form only on closed -> open so returning from Android's native picker never wipes state.
   useEffect(() => {
-    if (isOpen) {
-      setShowCustomFeatureInput(false);
-      setCustomFeatureName('');
-      setParts(maintenance?.parts ? [...maintenance.parts] : []);
-      setShowAddPart(false);
-      setNewPart({ name: '', partNumber: '', cost: '' });
-      if (maintenance) {
-        const hasFreq = !!(maintenance.frequency && maintenance.frequency > 0);
-        const hasUsage = !!(maintenance.mileageInterval && maintenance.mileageInterval > 0);
-        setTrackingMode(hasFreq && hasUsage ? 'both' : hasUsage ? 'usage' : 'time');
-        setFormData({
-          applianceId: maintenance.applianceId || '',
-          vehicleId: maintenance.vehicleId || '',
-          homeFeature: maintenance.homeFeature || '',
-          companyId: maintenance.companyId || '',
-          description: maintenance.description,
-          partNumber: maintenance.partNumber || '',
-          frequency: maintenance.frequency?.toString() || '',
-          frequencyUnit: maintenance.frequencyUnit || 'months',
-          mileageInterval: maintenance.mileageInterval?.toString() || '',
-          intervalType: maintenance.intervalType || 'miles',
-          lastCompletedDate: '', // Not editable when editing - use the completion records
-          lastCompletedMileage: '',
-        });
-      } else {
-        const preselectedVehicle = preselectedVehicleId
-          ? vehiclesRef.current.find(v => v.id === preselectedVehicleId)
-          : undefined;
-        setTrackingMode('both');
-        setFormData({
-          applianceId: preselectedApplianceId || '',
-          vehicleId: preselectedVehicleId || '',
-          homeFeature: preselectedHomeFeature || '',
-          companyId: '',
-          description: initialDescription || '',
-          partNumber: '',
-          frequency: '',
-          frequencyUnit: 'months',
-          mileageInterval: '',
-          intervalType: preselectedVehicle ? getVehicleUsageUnit(preselectedVehicle) : 'miles',
-          lastCompletedDate: '',
-          lastCompletedMileage: '',
-        });
-      }
+    const opening = isOpen && !wasOpenRef.current;
+    wasOpenRef.current = isOpen;
+    if (!opening) return;
+
+    setShowCustomFeatureInput(false);
+    setCustomFeatureName('');
+    setParts(maintenance?.parts ? [...maintenance.parts] : []);
+    setShowAddPart(false);
+    setNewPart({ name: '', partNumber: '', cost: '' });
+    setSubmitStep(null);
+    autoFilledDescRef.current = '';
+    resetReceipt();
+
+    if (maintenance) {
+      const hasFreq = !!(maintenance.frequency && maintenance.frequency > 0);
+      const hasUsage = !!(maintenance.mileageInterval && maintenance.mileageInterval > 0);
+      setActiveMode(maintenance.vehicleId ? 'vehicle' : 'appliance');
+      setTrackingMode(hasFreq && hasUsage ? 'both' : hasUsage ? 'usage' : 'time');
+      setServiceCategories(maintenance.serviceCategories ? [...maintenance.serviceCategories] : []);
+      setFormData({
+        applianceId: maintenance.applianceId || '',
+        vehicleId: maintenance.vehicleId || '',
+        homeFeature: maintenance.homeFeature || '',
+        companyId: maintenance.companyId || '',
+        description: maintenance.description,
+        partNumber: maintenance.partNumber || '',
+        frequency: maintenance.frequency?.toString() || '',
+        frequencyUnit: maintenance.frequencyUnit || 'months',
+        mileageInterval: maintenance.mileageInterval?.toString() || '',
+        intervalType: maintenance.intervalType || 'miles',
+        lastCompletedDate: '', // Not editable when editing - use the completion records
+        lastCompletedMileage: '',
+      });
+    } else {
+      const preselectedVehicle = preselectedVehicleId
+        ? vehiclesRef.current.find(v => v.id === preselectedVehicleId)
+        : undefined;
+      setActiveMode(mode);
+      setTrackingMode('both');
+      setServiceCategories(initialServiceCategories ? [...initialServiceCategories] : []);
+      setFormData({
+        applianceId: preselectedApplianceId || '',
+        vehicleId: preselectedVehicleId || '',
+        homeFeature: preselectedHomeFeature || '',
+        companyId: '',
+        description: initialDescription || '',
+        partNumber: '',
+        frequency: '',
+        frequencyUnit: 'months',
+        mileageInterval: '',
+        intervalType: preselectedVehicle ? getVehicleUsageUnit(preselectedVehicle) : 'miles',
+        lastCompletedDate: '',
+        lastCompletedMileage: '',
+      });
     }
-  }, [isOpen, maintenance, preselectedApplianceId, preselectedVehicleId, preselectedHomeFeature, initialDescription]);
+  }, [
+    isOpen,
+    maintenance,
+    mode,
+    preselectedApplianceId,
+    preselectedVehicleId,
+    preselectedHomeFeature,
+    initialDescription,
+    initialServiceCategories,
+    resetReceipt,
+  ]);
 
   const handleHomeFeatureChange = (value: string) => {
     if (value === ADD_CUSTOM_FEATURE) {
@@ -310,7 +377,21 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
     }
 
     setIsSubmitting(true);
+    const initialDate = formData.lastCompletedDate.trim();
+    const initialMileage = showUsageFields ? formData.lastCompletedMileage.trim() : '';
+    const hasBaselineReceipt = !isEditing && !!receipt.receiptFile;
+    setSubmitStep(hasBaselineReceipt ? 'upload' : 'save');
     try {
+      let receiptImetaRow: string[] | undefined;
+      if (hasBaselineReceipt) {
+        try {
+          receiptImetaRow = await receipt.uploadSelectedReceipt();
+          setSubmitStep('save');
+        } catch {
+          return;
+        }
+      }
+
       const data = {
         applianceId: isVehicleMode ? undefined : (formData.applianceId || undefined),
         vehicleId: isVehicleMode ? formData.vehicleId : undefined,
@@ -323,6 +404,9 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
         frequencyUnit: isLogOnly || !validFreq ? undefined : formData.frequencyUnit,
         mileageInterval: isLogOnly ? undefined : validUsage,
         intervalType: isLogOnly || !validUsage ? undefined : formData.intervalType,
+        serviceCategories: isVehicleMode
+          ? (serviceCategories.length > 0 ? serviceCategories : [])
+          : undefined,
         ...(isEditing && maintenance?.isArchived !== undefined ? { isArchived: maintenance.isArchived } : {}),
       };
 
@@ -334,17 +418,26 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
         });
       } else {
         const maintenanceId = await createMaintenance(data);
-        
-        const initialDate = formData.lastCompletedDate.trim();
-        const initialMileage = showUsageFields ? formData.lastCompletedMileage.trim() : '';
-        // If a last completed date or baseline mileage/hours was provided, create an initial completion record
-        if (initialDate || initialMileage) {
+
+        // If a last completed date, baseline mileage/hours, or receipt was provided, create an initial completion record
+        if (initialDate || initialMileage || receiptImetaRow) {
           try {
-            await createCompletion(
-              maintenanceId,
-              initialDate || getTodayFormatted(),
-              initialMileage || undefined,
-            );
+            if (receiptImetaRow) {
+              await createCompletion(
+                maintenanceId,
+                initialDate || getTodayFormatted(),
+                initialMileage || undefined,
+                undefined,
+                undefined,
+                receiptImetaRow,
+              );
+            } else {
+              await createCompletion(
+                maintenanceId,
+                initialDate || getTodayFormatted(),
+                initialMileage || undefined,
+              );
+            }
           } catch (completionError) {
             logger.error('Failed to create initial completion record:', completionError);
             // Don't fail the whole operation if completion creation fails
@@ -352,7 +445,7 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
         }
 
         await onSaved?.(maintenanceId);
-        
+
         toast({
           title: 'Maintenance added',
           description: 'Your maintenance schedule has been added.',
@@ -367,6 +460,7 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
       });
     } finally {
       setIsSubmitting(false);
+      setSubmitStep(null);
     }
   };
 
@@ -374,8 +468,36 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
   const canSubmitHomeMaintenance = formData.applianceId || formData.homeFeature;
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-[95vw] sm:max-w-lg max-h-[90dvh] overflow-y-auto">
+    <>
+    {!isAndroidApp && (
+      <input
+        ref={receipt.receiptInputRef}
+        type="file"
+        accept={RECEIPT_FILE_ACCEPT}
+        className="sr-only"
+        tabIndex={-1}
+        onChange={receipt.handleReceiptChange}
+      />
+    )}
+
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open && !isAndroidApp) {
+          onClose();
+        }
+      }}
+    >
+      <DialogContent
+        hideCloseButton={isAndroidApp}
+        className="max-w-[95vw] sm:max-w-lg max-h-[90dvh] overflow-y-auto"
+        onPointerDownOutside={(e) => e.preventDefault()}
+        onFocusOutside={(e) => e.preventDefault()}
+        onInteractOutside={(e) => e.preventDefault()}
+        onEscapeKeyDown={(e) => {
+          if (isAndroidApp) e.preventDefault();
+        }}
+      >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {isVehicleMode ? (
@@ -388,6 +510,65 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
         </DialogHeader>
 
         <div className="space-y-4 py-4">
+          {allowModeSwitch && !isEditing && (
+            <div className="space-y-2">
+              <Label>Maintenance Target</Label>
+              <div
+                role="group"
+                aria-label="Maintenance Target"
+                className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1"
+              >
+                <button
+                  type="button"
+                  aria-pressed={!isVehicleMode}
+                  onClick={() => {
+                    if (!isVehicleMode) return;
+                    setActiveMode('appliance');
+                    setServiceCategories([]);
+                    setFormData((prev) => ({
+                      ...prev,
+                      vehicleId: '',
+                      mileageInterval: '',
+                      lastCompletedMileage: '',
+                    }));
+                  }}
+                  className={`flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                    !isVehicleMode
+                      ? 'bg-background text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <Home className="h-3.5 w-3.5 shrink-0" />
+                  <span>Home / Appliance</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={isVehicleMode}
+                  onClick={() => {
+                    if (isVehicleMode) return;
+                    setActiveMode('vehicle');
+                    setTrackingMode('both');
+                    setShowCustomFeatureInput(false);
+                    setCustomFeatureName('');
+                    setFormData((prev) => ({
+                      ...prev,
+                      applianceId: '',
+                      homeFeature: '',
+                    }));
+                  }}
+                  className={`flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                    isVehicleMode
+                      ? 'bg-background text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <Car className="h-3.5 w-3.5 shrink-0" />
+                  <span>Vehicle</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Appliance or Vehicle Selection */}
           {isVehicleMode ? (
             <div className="space-y-2">
@@ -541,13 +722,38 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
             </>
           )}
 
+          {/* Vehicle Service Component / Category */}
+          {isVehicleMode && (
+            <VehicleServiceCategoryPicker
+              vehicleType={selectedVehicle?.vehicleType}
+              selected={serviceCategories}
+              onChange={setServiceCategories}
+              disabled={isSubmitting}
+              onAutoFillDescription={(suggested) => {
+                setFormData((prev) => {
+                  if (!prev.description.trim() || prev.description === autoFilledDescRef.current) {
+                    autoFilledDescRef.current = suggested;
+                    return { ...prev, description: suggested };
+                  }
+                  return prev;
+                });
+              }}
+            />
+          )}
+
           {/* Maintenance Description */}
           <div className="space-y-2">
             <Label htmlFor="description">Maintenance Description *</Label>
             <Input
               id="description"
               value={formData.description}
-              onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val !== autoFilledDescRef.current) {
+                  autoFilledDescRef.current = '';
+                }
+                setFormData(prev => ({ ...prev, description: val }));
+              }}
               placeholder="e.g., Change filter, Clean coils, etc."
             />
           </div>
@@ -855,6 +1061,52 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
                   </p>
                 </div>
               )}
+
+              {/* Optional receipt for baseline completion */}
+              <div className="space-y-2">
+                <Label className="flex items-center gap-2 text-sm font-medium">
+                  <Receipt className="h-4 w-4 text-muted-foreground" />
+                  Receipt for Baseline (optional)
+                </Label>
+                {!receipt.canUploadReceipt ? (
+                  <Alert>
+                    <Info className="h-4 w-4" />
+                    <AlertTitle className="text-sm">Receipt attachment</AlertTitle>
+                    <AlertDescription className="text-xs">
+                      File uploads are only available to household owners and contributors.
+                    </AlertDescription>
+                  </Alert>
+                ) : receipt.receiptFile ? (
+                  <div className="flex items-center gap-2 flex-wrap rounded-md border p-2 bg-muted/30">
+                    <span className="text-sm truncate flex-1 min-w-0">{receipt.receiptFile.name}</span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="shrink-0"
+                      disabled={isSubmitting}
+                      onClick={() => receipt.setReceiptFile(null)}
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-full sm:w-auto"
+                    onClick={receipt.handleChooseReceipt}
+                    disabled={isSubmitting || receipt.isPickingReceipt}
+                  >
+                    <ImagePlus className="h-4 w-4 mr-2" />
+                    {receipt.isPickingReceipt ? 'Opening picker...' : 'Choose receipt (image or PDF)'}
+                  </Button>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  Optional. Attaching a receipt records a baseline completion for today if no date is entered.
+                </p>
+              </div>
             </div>
           )}
 
@@ -887,11 +1139,15 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
 
         {/* Action Buttons - Bottom Left */}
         <div className="flex justify-start gap-2 pt-4 border-t">
-          <Button 
-            onClick={handleSubmit} 
+          <Button
+            onClick={handleSubmit}
             disabled={isSubmitting || (isVehicleMode ? vehicles.length === 0 : !canSubmitHomeMaintenance)}
           >
-            {isSubmitting ? 'Saving...' : 'Save'}
+            {isSubmitting
+              ? submitStep === 'upload'
+                ? 'Uploading receipt...'
+                : 'Saving...'
+              : 'Save'}
           </Button>
           <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
             Discard
@@ -899,5 +1155,6 @@ export function MaintenanceDialog({ isOpen, onClose, maintenance, preselectedApp
         </div>
       </DialogContent>
     </Dialog>
+    </>
   );
 }

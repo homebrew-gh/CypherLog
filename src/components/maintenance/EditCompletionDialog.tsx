@@ -46,6 +46,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { MaintenanceReceiptThumb } from '@/components/MaintenanceReceiptThumb';
 import { RecommendationDraftEditor } from '@/components/maintenance/RecommendationDraftEditor';
+import { VehicleServiceCategoryPicker } from '@/components/vehicles/VehicleServiceCategoryPicker';
 import { useApplianceById } from '@/hooks/useAppliances';
 import { useCompanies } from '@/hooks/useCompanies';
 import { useCurrency } from '@/hooks/useCurrency';
@@ -65,6 +66,7 @@ import type {
   MaintenanceCompletion,
   MaintenancePart,
   MaintenanceSchedule,
+  VehicleServiceCategoryId,
 } from '@/lib/types';
 
 const DATE_REGEX = /^(0?[1-9]|1[0-2])\/(0?[1-9]|[12]\d|3[01])\/\d{4}$/;
@@ -113,6 +115,9 @@ export function EditCompletionDialog({
 
   const [description, setDescription] = useState(maintenance.description);
   const [companyId, setCompanyId] = useState(maintenance.companyId || '');
+  const [serviceCategories, setServiceCategories] = useState<VehicleServiceCategoryId[]>(
+    () => (maintenance.serviceCategories ? [...maintenance.serviceCategories] : []),
+  );
   const [completedDate, setCompletedDate] = useState(completion.completedDate);
   const [mileage, setMileage] = useState(completion.mileageAtCompletion || '');
   const [cost, setCost] = useState(completion.cost || '');
@@ -139,6 +144,7 @@ export function EditCompletionDialog({
 
     setDescription(maintenance.description);
     setCompanyId(maintenance.companyId || '');
+    setServiceCategories(maintenance.serviceCategories ? [...maintenance.serviceCategories] : []);
     setCompletedDate(completion.completedDate);
     setMileage(completion.mileageAtCompletion || '');
     setCost(completion.cost || '');
@@ -209,9 +215,15 @@ export function EditCompletionDialog({
         }
       }
 
+      const prevCats = [...(maintenance.serviceCategories ?? [])].sort().join(',');
+      const nextCats = [...serviceCategories].sort().join(',');
+      const categoriesChanged = isVehicle && prevCats !== nextCats;
+
       if (
         isLogOnly &&
-        (trimmedDesc !== maintenance.description || (companyId || '') !== (maintenance.companyId || ''))
+        (trimmedDesc !== maintenance.description ||
+          (companyId || '') !== (maintenance.companyId || '') ||
+          categoriesChanged)
       ) {
         await updateMaintenance(maintenance.id, {
           applianceId: maintenance.applianceId,
@@ -226,6 +238,9 @@ export function EditCompletionDialog({
           frequencyUnit: maintenance.frequencyUnit,
           mileageInterval: maintenance.mileageInterval,
           intervalType: maintenance.intervalType,
+          serviceCategories: isVehicle
+            ? (serviceCategories.length > 0 ? serviceCategories : [])
+            : maintenance.serviceCategories,
           isArchived: maintenance.isArchived,
         });
       }
@@ -449,6 +464,15 @@ export function EditCompletionDialog({
                     disabled={isSaving}
                   />
                 </div>
+
+                {isVehicle && (
+                  <VehicleServiceCategoryPicker
+                    vehicleType={vehicle?.vehicleType}
+                    selected={serviceCategories}
+                    onChange={setServiceCategories}
+                    disabled={isSaving}
+                  />
+                )}
 
                 <div className="space-y-2">
                   <Label className="flex items-center gap-2">

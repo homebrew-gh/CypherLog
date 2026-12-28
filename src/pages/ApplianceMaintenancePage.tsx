@@ -171,7 +171,7 @@ function ApplianceMaintenanceContent() {
       }
       actions={
         <>
-          <Button variant="outline" size="sm" asChild>
+          <Button variant="outline" size="sm" asChild className="hidden sm:inline-flex">
             <Link to={parentUrl}>View Item</Link>
           </Button>
           <Button
@@ -179,15 +179,15 @@ function ApplianceMaintenanceContent() {
             size="sm"
             onClick={() => setLogDialogOpen(true)}
           >
-            <ClipboardList className="h-4 w-4 sm:mr-2" />
-            <span className="hidden sm:inline">Log Task</span>
+            <ClipboardList className="h-4 w-4 mr-1.5" />
+            Log Task
           </Button>
           <Button
             size="sm"
             onClick={handleAddMaintenance}
           >
-            <Plus className="h-4 w-4 sm:mr-2" />
-            <span className="hidden sm:inline">Add Recurring</span>
+            <Plus className="h-4 w-4 mr-1.5" />
+            Add Recurring
           </Button>
         </>
       }

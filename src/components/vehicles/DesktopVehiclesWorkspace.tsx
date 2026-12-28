@@ -43,6 +43,7 @@ import { LogMaintenanceDialog } from '@/components/LogMaintenanceDialog';
 import { MaintenanceDetailDialog } from '@/components/MaintenanceDetailDialog';
 import { MaintenanceDialog } from '@/components/MaintenanceDialog';
 import { VehicleDialog } from '@/components/VehicleDialog';
+import { VehicleServiceSnapshotCard } from '@/components/vehicles/VehicleServiceSnapshotCard';
 import { OpenRecommendationsCard } from '@/components/maintenance/OpenRecommendationsCard';
 import { QuickCompleteButton } from '@/components/maintenance/QuickCompleteButton';
 import {
@@ -74,7 +75,8 @@ import { useCompanies } from '@/hooks/useCompanies';
 import { useCurrency } from '@/hooks/useCurrency';
 import { toast } from '@/hooks/useToast';
 import { cn } from '@/lib/utils';
-import { FUEL_TYPES, type MaintenanceSchedule, type Vehicle } from '@/lib/types';
+import type { VehicleServiceCategoryDef } from '@/lib/vehicleServiceCategories';
+import { FUEL_TYPES, type MaintenanceSchedule, type Vehicle, type VehicleServiceCategoryId } from '@/lib/types';
 
 function getFuelTypeLabel(value: string): string {
   return FUEL_TYPES.find((f) => f.value === value)?.label ?? value;
@@ -123,7 +125,11 @@ export function DesktopVehiclesWorkspace({ scrollTarget }: DesktopVehiclesWorksp
   const [deleteTarget, setDeleteTarget] = useState<Vehicle | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
-  const [logServiceVehicleId, setLogServiceVehicleId] = useState<string | undefined>(undefined);
+  const [logServiceTarget, setLogServiceTarget] = useState<{
+    vehicleId?: string;
+    initialDescription?: string;
+    initialServiceCategories?: VehicleServiceCategoryId[];
+  }>({});
   const [logServiceOpen, setLogServiceOpen] = useState(false);
   const [scheduleVehicleId, setScheduleVehicleId] = useState<string | null>(null);
   const [detailMaintenance, setDetailMaintenance] = useState<{
@@ -442,7 +448,7 @@ export function DesktopVehiclesWorkspace({ scrollTarget }: DesktopVehiclesWorksp
               variant="outline"
               size="sm"
               onClick={() => {
-                setLogServiceVehicleId(selected?.id);
+                setLogServiceTarget({ vehicleId: selected?.id });
                 setLogServiceOpen(true);
               }}
               className="h-8 text-xs"
@@ -707,7 +713,7 @@ export function DesktopVehiclesWorkspace({ scrollTarget }: DesktopVehiclesWorksp
                         <Button
                           size="sm"
                           onClick={() => {
-                            setLogServiceVehicleId(selected.id);
+                            setLogServiceTarget({ vehicleId: selected.id });
                             setLogServiceOpen(true);
                           }}
                           className="h-7 text-xs gap-1"
@@ -1006,6 +1012,28 @@ export function DesktopVehiclesWorkspace({ scrollTarget }: DesktopVehiclesWorksp
                     </section>
                   )}
 
+                  {/* At-a-Glance Service Snapshot */}
+                  <VehicleServiceSnapshotCard
+                    vehicle={selected}
+                    maintenance={selectedMaintenance}
+                    completions={completions}
+                    variant="inspector"
+                    onSelectEntry={(sched, editCompletionId) =>
+                      setDetailMaintenance({
+                        maintenance: sched,
+                        initialEditCompletionId: editCompletionId ?? null,
+                      })
+                    }
+                    onQuickLogCategory={(cat: VehicleServiceCategoryDef) => {
+                      setLogServiceTarget({
+                        vehicleId: selected.id,
+                        initialDescription: cat.defaultTitle,
+                        initialServiceCategories: [cat.id],
+                      });
+                      setLogServiceOpen(true);
+                    }}
+                  />
+
                   {/* Maintenance Schedules & Recent Logbook */}
                   <section className="px-6 py-4 space-y-3 text-xs">
                     <div className="flex items-center justify-between gap-2">
@@ -1265,9 +1293,11 @@ export function DesktopVehiclesWorkspace({ scrollTarget }: DesktopVehiclesWorksp
         isOpen={logServiceOpen}
         onClose={() => {
           setLogServiceOpen(false);
-          setLogServiceVehicleId(undefined);
+          setLogServiceTarget({});
         }}
-        preselectedVehicleId={logServiceVehicleId}
+        preselectedVehicleId={logServiceTarget.vehicleId}
+        initialDescription={logServiceTarget.initialDescription}
+        initialServiceCategories={logServiceTarget.initialServiceCategories}
       />
 
       {scheduleVehicleId && (

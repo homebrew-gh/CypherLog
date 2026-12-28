@@ -46,6 +46,7 @@ import { GlobalSearchDialog, type QuickAddAction } from '@/components/GlobalSear
 import { SearchButton } from '@/components/SearchButton';
 import { MaintenanceDetailDialog } from '@/components/MaintenanceDetailDialog';
 import { MaintenanceDialog } from '@/components/MaintenanceDialog';
+import { PetCareDialog } from '@/components/pets/PetCareDialog';
 import { ApplianceDialog } from '@/components/ApplianceDialog';
 import { VehicleDialog } from '@/components/VehicleDialog';
 import { LogHomeMaintenanceDialog } from '@/components/LogHomeMaintenanceDialog';
@@ -219,7 +220,7 @@ const Index = () => {
         <VehicleDialog isOpen onClose={() => setQuickAddAction(null)} />
       )}
       {quickAddAction === 'maintenance' && (
-        <MaintenanceDialog isOpen onClose={() => setQuickAddAction(null)} mode="appliance" />
+        <MaintenanceDialog isOpen onClose={() => setQuickAddAction(null)} mode="appliance" allowModeSwitch />
       )}
       {quickAddAction === 'log-home-maintenance' && (
         <LogHomeMaintenanceDialog isOpen onClose={() => setQuickAddAction(null)} />
@@ -255,12 +256,21 @@ const Index = () => {
       )}
 
       {editingMaintenance && (
-        <MaintenanceDialog
-          isOpen={!!editingMaintenance}
-          onClose={() => setEditingMaintenance(undefined)}
-          maintenance={editingMaintenance}
-          mode={editingMaintenance.vehicleId ? 'vehicle' : 'appliance'}
-        />
+        editingMaintenance.petId ? (
+          <PetCareDialog
+            isOpen={!!editingMaintenance}
+            onClose={() => setEditingMaintenance(undefined)}
+            petId={editingMaintenance.petId}
+            maintenance={editingMaintenance}
+          />
+        ) : (
+          <MaintenanceDialog
+            isOpen={!!editingMaintenance}
+            onClose={() => setEditingMaintenance(undefined)}
+            maintenance={editingMaintenance}
+            mode={editingMaintenance.vehicleId ? 'vehicle' : 'appliance'}
+          />
+        )
       )}
     </>
   );

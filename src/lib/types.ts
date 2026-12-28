@@ -116,6 +116,23 @@ export const PET_CARE_TYPES = [
 
 export type PetCareType = typeof PET_CARE_TYPES[number]['value'];
 
+export type VehicleServiceCategoryId =
+  | 'oil_change'
+  | 'tires'
+  | 'tire_rotation'
+  | 'brakes'
+  | 'rotors'
+  | 'battery'
+  | 'tune_up'
+  | 'filters'
+  | 'fluids'
+  | 'alignment'
+  | 'wipers'
+  | 'belts_hoses'
+  | 'chain_belt'
+  | 'blades_impeller'
+  | 'inspection';
+
 export interface MaintenanceSchedule {
   id: string;
   applianceId?: string; // Optional - for appliance maintenance
@@ -135,6 +152,7 @@ export interface MaintenanceSchedule {
   // Additional fields for mileage/hours-based maintenance
   mileageInterval?: number; // e.g., every 5000 miles or 100 hours
   intervalType?: IntervalType; // 'miles' or 'hours' - defaults to 'miles' for backwards compatibility
+  serviceCategories?: VehicleServiceCategoryId[]; // Optional component tags for vehicle at-a-glance snapshot (stored in server extensions)
   isLogOnly?: boolean; // If true, this is log-only tracking without a recurring schedule
   nextDueDate?: string; // Server-computed YYYY-MM-DD next due date when available
   isArchived?: boolean; // Whether this maintenance is archived

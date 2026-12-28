@@ -41,6 +41,10 @@ import {
 import { ArchiveConfirmDialog } from '@/components/ArchiveConfirmDialog';
 import { MediaDocumentLink } from '@/components/MediaDisplay';
 import { VehicleDialog } from '@/components/VehicleDialog';
+import { LogMaintenanceDialog } from '@/components/LogMaintenanceDialog';
+import { MaintenanceDetailDialog } from '@/components/MaintenanceDetailDialog';
+import { MaintenanceDialog } from '@/components/MaintenanceDialog';
+import { VehicleServiceSnapshotCard } from '@/components/vehicles/VehicleServiceSnapshotCard';
 import { OpenRecommendationsCard } from '@/components/maintenance/OpenRecommendationsCard';
 import {
   DetailField,
@@ -55,11 +59,13 @@ import {
 } from '@/components/detail/AssetRelatedSections';
 import { useVehicles, useVehicleById, useVehicleActions } from '@/hooks/useVehicles';
 import { useMaintenanceByVehicle, getVehicleUsageUnit } from '@/hooks/useMaintenance';
+import { useMaintenanceCompletions } from '@/hooks/useMaintenanceCompletions';
 import { useWarrantiesByVehicleId } from '@/hooks/useWarranties';
 import { useCompanies } from '@/hooks/useCompanies';
 import { useCurrency } from '@/hooks/useCurrency';
 import { toast } from '@/hooks/useToast';
-import { FUEL_TYPES } from '@/lib/types';
+import type { VehicleServiceCategoryDef } from '@/lib/vehicleServiceCategories';
+import { FUEL_TYPES, type MaintenanceSchedule, type VehicleServiceCategoryId } from '@/lib/types';
 
 function getVehicleIcon(type: string) {
   switch (type) {
@@ -93,10 +99,20 @@ export function VehicleDetailContent({ id }: { id: string }) {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
+  const [detailTarget, setDetailTarget] = useState<{
+    maintenance: MaintenanceSchedule;
+    initialEditCompletionId?: string | null;
+  } | null>(null);
+  const [editingMaintenance, setEditingMaintenance] = useState<MaintenanceSchedule | null>(null);
+  const [quickLogTarget, setQuickLogTarget] = useState<{
+    initialDescription: string;
+    initialServiceCategories: VehicleServiceCategoryId[];
+  } | null>(null);
   const { isLoading: isVehiclesLoading } = useVehicles();
   const { archiveVehicle, deleteVehicle } = useVehicleActions();
   const vehicle = useVehicleById(id);
   const maintenance = useMaintenanceByVehicle(id);
+  const { data: allCompletions = [] } = useMaintenanceCompletions();
   const warranties = useWarrantiesByVehicleId(id);
   const { data: companies = [] } = useCompanies();
   const { formatForDisplay } = useCurrency();
@@ -416,6 +432,23 @@ export function VehicleDetailContent({ id }: { id: string }) {
         </section>
       )}
 
+      {/* At-a-Glance Service Snapshot */}
+      <VehicleServiceSnapshotCard
+        vehicle={vehicle}
+        maintenance={maintenance}
+        completions={allCompletions}
+        variant="card"
+        onSelectEntry={(sched, editCompletionId) =>
+          setDetailTarget({ maintenance: sched, initialEditCompletionId: editCompletionId ?? null })
+        }
+        onQuickLogCategory={(cat: VehicleServiceCategoryDef) =>
+          setQuickLogTarget({
+            initialDescription: cat.defaultTitle,
+            initialServiceCategories: [cat.id],
+          })
+        }
+      />
+
       {/* Open Recommendations */}
       <OpenRecommendationsCard vehicleId={vehicle.id} />
 
@@ -505,6 +538,39 @@ export function VehicleDetailContent({ id }: { id: string }) {
         onClose={() => setEditDialogOpen(false)}
         vehicle={vehicle}
       />
+
+      {quickLogTarget && (
+        <LogMaintenanceDialog
+          isOpen
+          onClose={() => setQuickLogTarget(null)}
+          preselectedVehicleId={vehicle.id}
+          initialDescription={quickLogTarget.initialDescription}
+          initialServiceCategories={quickLogTarget.initialServiceCategories}
+        />
+      )}
+
+      {detailTarget && (
+        <MaintenanceDetailDialog
+          isOpen
+          onClose={() => setDetailTarget(null)}
+          maintenance={detailTarget.maintenance}
+          initialEditCompletionId={detailTarget.initialEditCompletionId ?? null}
+          onEdit={() => {
+            const target = detailTarget.maintenance;
+            setDetailTarget(null);
+            setEditingMaintenance(target);
+          }}
+        />
+      )}
+
+      {editingMaintenance && (
+        <MaintenanceDialog
+          isOpen
+          onClose={() => setEditingMaintenance(null)}
+          maintenance={editingMaintenance}
+          mode={editingMaintenance.vehicleId ? 'vehicle' : 'appliance'}
+        />
+      )}
 
       <ArchiveConfirmDialog
         isOpen={archiveDialogOpen}

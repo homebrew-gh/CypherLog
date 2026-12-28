@@ -36,8 +36,9 @@ import { RECEIPT_FILE_ACCEPT, useReceiptPicker } from '@/hooks/useReceiptPicker'
 import { toast } from '@/hooks/useToast';
 import { OpenRecommendationsBanner } from '@/components/maintenance/OpenRecommendationsBanner';
 import { RecommendationDraftEditor } from '@/components/maintenance/RecommendationDraftEditor';
+import { VehicleServiceCategoryPicker } from '@/components/vehicles/VehicleServiceCategoryPicker';
 import { useRecommendationDrafts } from '@/hooks/useRecommendationDrafts';
-import type { MaintenancePart } from '@/lib/types';
+import type { MaintenancePart, VehicleServiceCategoryId } from '@/lib/types';
 
 interface LogMaintenanceDialogProps {
   isOpen: boolean;
@@ -45,6 +46,7 @@ interface LogMaintenanceDialogProps {
   preselectedVehicleId?: string;
   initialDescription?: string;
   initialCost?: string;
+  initialServiceCategories?: VehicleServiceCategoryId[];
   onLogged?: (maintenanceId: string, completionId: string) => void | Promise<void>;
 }
 
@@ -59,6 +61,7 @@ export function LogMaintenanceDialog({
   preselectedVehicleId,
   initialDescription,
   initialCost,
+  initialServiceCategories,
   onLogged,
 }: LogMaintenanceDialogProps) {
   const { data: vehicles = [] } = useVehicles();
@@ -72,6 +75,7 @@ export function LogMaintenanceDialog({
   const recDrafts = useRecommendationDrafts();
   const { reset: resetRecommendations } = recDrafts;
   const prevIsOpenRef = useRef(false);
+  const autoFilledDescRef = useRef('');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   /** Shown while isSubmitting: upload runs before saving record to server. */
@@ -86,6 +90,7 @@ export function LogMaintenanceDialog({
     notes: '',
     completedDate: getTodayFormatted(),
   });
+  const [serviceCategories, setServiceCategories] = useState<VehicleServiceCategoryId[]>([]);
 
   // Parts state
   const [parts, setParts] = useState<MaintenancePart[]>([]);
@@ -112,12 +117,22 @@ export function LogMaintenanceDialog({
       notes: '',
       completedDate: getTodayFormatted(),
     });
+    setServiceCategories(initialServiceCategories ? [...initialServiceCategories] : []);
+    autoFilledDescRef.current = '';
     setParts([]);
     setShowAddPart(false);
     setNewPart({ name: '', partNumber: '', cost: '' });
     resetReceipt();
     resetRecommendations();
-  }, [isOpen, preselectedVehicleId, initialDescription, initialCost, resetReceipt, resetRecommendations]);
+  }, [
+    isOpen,
+    preselectedVehicleId,
+    initialDescription,
+    initialCost,
+    initialServiceCategories,
+    resetReceipt,
+    resetRecommendations,
+  ]);
 
   const handleAddPart = () => {
     if (!newPart.name.trim()) {
@@ -193,6 +208,7 @@ export function LogMaintenanceDialog({
         vehicleId: formData.vehicleId,
         description: formData.description.trim(),
         companyId: formData.companyId || undefined,
+        serviceCategories: serviceCategories.length > 0 ? serviceCategories : undefined,
         isLogOnly: true,
       });
 
@@ -321,13 +337,36 @@ export function LogMaintenanceDialog({
           {/* Open recommendations recall banner */}
           <OpenRecommendationsBanner vehicleId={formData.vehicleId || undefined} />
 
+          {/* Service Component / Category */}
+          <VehicleServiceCategoryPicker
+            vehicleType={selectedVehicle?.vehicleType}
+            selected={serviceCategories}
+            onChange={setServiceCategories}
+            disabled={isSubmitting}
+            onAutoFillDescription={(suggested) => {
+              setFormData((prev) => {
+                if (!prev.description.trim() || prev.description === autoFilledDescRef.current) {
+                  autoFilledDescRef.current = suggested;
+                  return { ...prev, description: suggested };
+                }
+                return prev;
+              });
+            }}
+          />
+
           {/* Description */}
           <div className="space-y-2">
             <Label htmlFor="description">Description *</Label>
             <Textarea
               id="description"
               value={formData.description}
-              onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val !== autoFilledDescRef.current) {
+                  autoFilledDescRef.current = '';
+                }
+                setFormData(prev => ({ ...prev, description: val }));
+              }}
               placeholder="Describe the maintenance performed (e.g., Oil change, Brake pad replacement)"
               rows={2}
             />

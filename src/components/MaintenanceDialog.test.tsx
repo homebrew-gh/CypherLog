@@ -70,6 +70,25 @@ vi.mock('@/hooks/useMaintenanceCompletions', () => ({
   }),
 }));
 
+const uploadSelectedReceiptMock = vi.fn().mockResolvedValue(['imeta', 'url https://example.com/r.pdf']);
+let mockReceiptFile: File | null = null;
+
+vi.mock('@/hooks/useReceiptPicker', () => ({
+  RECEIPT_FILE_ACCEPT: 'image/*,application/pdf',
+  useReceiptPicker: () => ({
+    receiptFile: mockReceiptFile,
+    setReceiptFile: (file: File | null) => { mockReceiptFile = file; },
+    isPickingReceipt: false,
+    receiptInputRef: { current: null },
+    canUploadReceipt: true,
+    isAndroidApp: false,
+    handleReceiptChange: vi.fn(),
+    handleChooseReceipt: vi.fn(),
+    uploadSelectedReceipt: uploadSelectedReceiptMock,
+    resetReceipt: vi.fn(),
+  }),
+}));
+
 vi.mock('@/hooks/useToast', () => ({
   toast: (...args: unknown[]) => toastMock(...args),
 }));
@@ -78,6 +97,7 @@ describe('MaintenanceDialog (usage-only vehicle schedules)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockCompletions = [];
+    mockReceiptFile = null;
   });
 
   it('hides time frequency in Mileage / Hours mode and saves a mileage-only vehicle schedule', async () => {
@@ -227,5 +247,86 @@ describe('MaintenanceDialog (usage-only vehicle schedules)', () => {
       );
     });
     expect(createMaintenanceMock).not.toHaveBeenCalled();
+  });
+
+  it('switches from home to vehicle with allowModeSwitch and saves selected serviceCategories', async () => {
+    if (!Element.prototype.scrollIntoView) {
+      Element.prototype.scrollIntoView = () => undefined;
+    }
+    const onClose = vi.fn();
+    render(
+      <MaintenanceDialog
+        isOpen
+        onClose={onClose}
+        mode="appliance"
+        allowModeSwitch
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Vehicle' }));
+
+    const [vehicleTrigger] = screen.getAllByRole('combobox');
+    fireEvent.keyDown(vehicleTrigger, { key: 'ArrowDown' });
+    fireEvent.click(await screen.findByRole('option', { name: /2020 Subaru Outback/i }));
+
+    fireEvent.click(screen.getByRole('button', { name: '+ More' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tires' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Alignment' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mileage / Hours' }));
+    fireEvent.change(screen.getByLabelText(/Mileage Interval/i), {
+      target: { value: '50000' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(createMaintenanceMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          vehicleId: 'veh-1',
+          description: 'Tires & Alignment',
+          serviceCategories: ['tires', 'alignment'],
+          mileageInterval: 50000,
+          intervalType: 'miles',
+        }),
+      );
+    });
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('uploads an optional baseline receipt and attaches it to the initial completion', async () => {
+    mockReceiptFile = new File(['receipt'], 'baseline.pdf', { type: 'application/pdf' });
+    const onClose = vi.fn();
+    render(
+      <MaintenanceDialog
+        isOpen
+        onClose={onClose}
+        mode="vehicle"
+        preselectedVehicleId="veh-1"
+      />,
+    );
+
+    expect(screen.getByText('baseline.pdf')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Maintenance Description/i), {
+      target: { value: 'Oil Change' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Mileage / Hours' }));
+    fireEvent.change(screen.getByLabelText(/Mileage Interval/i), {
+      target: { value: '5000' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(uploadSelectedReceiptMock).toHaveBeenCalledTimes(1);
+      expect(createMaintenanceMock).toHaveBeenCalledTimes(1);
+      expect(createCompletionMock).toHaveBeenCalledWith(
+        'maint-new',
+        expect.stringMatching(/^\d{2}\/\d{2}\/\d{4}$/),
+        undefined,
+        undefined,
+        undefined,
+        ['imeta', 'url https://example.com/r.pdf'],
+      );
+    });
+    expect(onClose).toHaveBeenCalled();
   });
 });

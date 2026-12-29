@@ -10,6 +10,7 @@ import {
   Shield,
   Users,
   Wrench,
+  Zap,
 } from 'lucide-react';
 import { useTabPreferences, type TabId } from '@/hooks/useTabPreferences';
 import { useAttentionItems } from '@/hooks/useAttentionItems';
@@ -25,6 +26,7 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   Users,
   FolderKanban,
   PawPrint,
+  Zap,
   Plus,
 };
 

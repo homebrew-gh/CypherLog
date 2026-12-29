@@ -14,7 +14,10 @@ import { useAllProjectMaterials } from './useProjectMaterials';
 import { useAllProjectEntries } from './useProjectEntries';
 import { useAllProjectResearch } from './useProjectResearch';
 import { useProperty } from './useProperty';
+import { useUtilityReadings } from './useUtilityReadings';
 import { getPropertyWifiNetworks } from '@/lib/propertyWifi';
+import { formatCurrency } from '@/lib/currency';
+import { UTILITY_TYPE_META, UTILITY_UNIT_LABELS, formatPeriodSpan, formatUsageNumber } from '@/lib/utilityAnalytics';
 import { useCustomHomeFeatures } from './useCustomHomeFeatures';
 import { usePlaceRecords } from './server/usePlaces';
 import type { ServerRecord } from '@/lib/api/records';
@@ -35,6 +38,7 @@ import {
   type ProjectEntry,
   type ProjectResearchNote,
   type Property,
+  type UtilityReading,
 } from '@/lib/types';
 
 // Search result types - extensible for future data types
@@ -51,7 +55,8 @@ export type SearchResultType =
   | 'vet_visit'
   | 'work_log'
   | 'project'
-  | 'project_item';
+  | 'project_item'
+  | 'utility_reading';
 
 export interface HomeFeatureSearchItem {
   name: string;
@@ -83,7 +88,8 @@ export interface SearchResult {
     | ProjectTask
     | ProjectMaterial
     | ProjectEntry
-    | ProjectResearchNote;
+    | ProjectResearchNote
+    | UtilityReading;
 }
 
 export interface GroupedSearchResults {
@@ -100,6 +106,7 @@ export interface GroupedSearchResults {
   workLogs: SearchResult[];
   projects: SearchResult[];
   projectItems: SearchResult[];
+  utilityReadings: SearchResult[];
 }
 
 export interface GlobalSearchOptions {
@@ -132,7 +139,8 @@ function countGroupResults(groups: GroupedSearchResults): number {
     groups.vetVisits.length +
     groups.workLogs.length +
     groups.projects.length +
-    groups.projectItems.length
+    groups.projectItems.length +
+    groups.utilityReadings.length
   );
 }
 
@@ -150,6 +158,7 @@ const EMPTY_RESULTS: GroupedSearchResults = {
   workLogs: [],
   projects: [],
   projectItems: [],
+  utilityReadings: [],
 };
 
 // Individual search functions
@@ -788,6 +797,52 @@ function searchProjectItems(
   return sortActiveFirst(results);
 }
 
+function searchUtilityReadings(
+  readings: UtilityReading[],
+  companyMap: Map<string, Company>,
+  query: string,
+  includeArchived: boolean,
+): SearchResult[] {
+  return sortActiveFirst(
+    readings
+      .filter((r) => {
+        if (!includeArchived && r.isArchived) return false;
+        const meta = UTILITY_TYPE_META[r.utilityType];
+        const companyName = r.companyId ? companyMap.get(r.companyId)?.name : undefined;
+        return matchesQuery(
+          query,
+          meta.label,
+          r.utilityType,
+          r.unit,
+          UTILITY_UNIT_LABELS[r.unit],
+          r.periodStart,
+          r.periodEnd,
+          r.meterId,
+          r.notes,
+          companyName,
+          'utility bill reading meter',
+        );
+      })
+      .map((r) => {
+        const meta = UTILITY_TYPE_META[r.utilityType];
+        const companyName = r.companyId ? companyMap.get(r.companyId)?.name : undefined;
+        const parsedAmount = r.billAmount ? Number(r.billAmount) : NaN;
+        const costText = Number.isFinite(parsedAmount)
+          ? ` · ${formatCurrency(parsedAmount, r.currency ?? 'USD')}`
+          : '';
+        return {
+          type: 'utility_reading' as const,
+          id: r.id,
+          title: `${meta.label} (${formatPeriodSpan(r.periodStart, r.periodEnd)})`,
+          subtitle: companyName,
+          meta: `${formatUsageNumber(r.usageAmount)} ${UTILITY_UNIT_LABELS[r.unit]}${costText}`,
+          isArchived: !!r.isArchived,
+          item: r,
+        };
+      }),
+  );
+}
+
 /**
  * Global search hook that searches across all data types, child records,
  * home features, and property essentials with multi-token matching.
@@ -821,6 +876,7 @@ export function useGlobalSearch(
   const { data: projectMaterials = [], isLoading: materialsLoading } = useAllProjectMaterials();
   const { data: projectEntries = [], isLoading: entriesLoading } = useAllProjectEntries();
   const { data: projectResearch = [], isLoading: researchLoading } = useAllProjectResearch();
+  const { data: utilityReadings = [], isLoading: utilitiesLoading } = useUtilityReadings();
 
   const isLoading =
     featuresLoading ||
@@ -837,7 +893,8 @@ export function useGlobalSearch(
     tasksLoading ||
     materialsLoading ||
     entriesLoading ||
-    researchLoading;
+    researchLoading ||
+    utilitiesLoading;
 
   const trimmedQuery = query.trim();
   const hasQuery = trimmedQuery.length > 0;
@@ -876,6 +933,7 @@ export function useGlobalSearch(
         trimmedQuery,
         withArchived,
       ),
+      utilityReadings: searchUtilityReadings(utilityReadings, companyMap, trimmedQuery, withArchived),
     });
 
     const activeResults = buildGroups(includeArchived);
@@ -913,6 +971,7 @@ export function useGlobalSearch(
     projectMaterials,
     projectEntries,
     projectResearch,
+    utilityReadings,
   ]);
 
   return {
@@ -952,6 +1011,7 @@ export function useFlatSearchResults(
       ...results.vetVisits,
       ...results.projects,
       ...results.projectItems,
+      ...results.utilityReadings,
     ];
   }, [results]);
 

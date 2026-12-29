@@ -21,6 +21,7 @@ import {
   Stethoscope,
   TreePine,
   Wrench,
+  Zap,
 } from 'lucide-react';
 import {
   CommandDialog,
@@ -50,7 +51,8 @@ export type QuickAddAction =
   | 'company'
   | 'warranty'
   | 'pet'
-  | 'project';
+  | 'project'
+  | 'utility';
 
 const RESULT_PREVIEW_LIMIT = 5;
 
@@ -68,6 +70,7 @@ const typeIcons: Record<SearchResultType, React.ReactNode> = {
   vet_visit: <Stethoscope className="h-4 w-4" />,
   project: <Hammer className="h-4 w-4" />,
   project_item: <ListTodo className="h-4 w-4" />,
+  utility_reading: <Zap className="h-4 w-4" />,
 };
 
 interface ResultGroupConfig {
@@ -89,6 +92,7 @@ const RESULT_GROUPS: ResultGroupConfig[] = [
   { key: 'vetVisits', label: 'Vet Visits' },
   { key: 'projects', label: 'Projects' },
   { key: 'projectItems', label: 'Project Tasks, Materials & Notes' },
+  { key: 'utilityReadings', label: 'Utilities' },
 ];
 
 interface QuickAddConfig {
@@ -103,6 +107,7 @@ const QUICK_ADD_ITEMS: QuickAddConfig[] = [
   { action: 'vehicle', label: 'Add Vehicle', keywords: 'new add create car truck boat plane tractor vehicle', icon: <Car className="h-4 w-4" /> },
   { action: 'maintenance', label: 'Add Maintenance Schedule', keywords: 'new add create recurring schedule task maintenance filter oil', icon: <Wrench className="h-4 w-4" /> },
   { action: 'log-home-maintenance', label: 'Log Home Maintenance', keywords: 'log record home feature maintenance done completed one-time', icon: <ClipboardList className="h-4 w-4" /> },
+  { action: 'utility', label: 'Log Utility Bill', keywords: 'utility bill electric gas water sewer propane oil solar kwh meter usage reading', icon: <Zap className="h-4 w-4" /> },
   { action: 'company', label: 'Add Company / Service', keywords: 'new add create contractor plumber vet electrician company service contact', icon: <Building2 className="h-4 w-4" /> },
   { action: 'warranty', label: 'Add Warranty', keywords: 'new add create warranty coverage protection receipt', icon: <Shield className="h-4 w-4" /> },
   { action: 'pet', label: 'Add Pet', keywords: 'new add create pet dog cat animal vet', icon: <PawPrint className="h-4 w-4" /> },
@@ -226,6 +231,9 @@ function GlobalSearchDialogBody({
           break;
         case 'project_item':
           navigate(`/project/${encodeURIComponent(result.parentId ?? result.id)}`);
+          break;
+        case 'utility_reading':
+          navigate('/?tab=utilities');
           break;
       }
       onClose();

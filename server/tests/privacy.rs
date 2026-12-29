@@ -25,6 +25,8 @@ const ID_FILTERS: &[(&str, &str, &str)] = &[
     ("tasks", "project_id", "project"),
     ("materials", "project_id", "project"),
     ("research-notes", "project_id", "project"),
+    ("utility-readings", "property_id", "property"),
+    ("utility-readings", "company_id", "company"),
 ];
 
 /// History takes these types.
@@ -48,7 +50,7 @@ async fn TestInvHiddenEqualsMissingSweep() {
     // Hidden kind 3: soft-deleted household records, seen by a member who may not restore them.
     let deleted = make_all(ts, b(&w.owner), "home", "household", 2).await;
     // Every top-level record, so nothing visible still points at a deleted one.
-    for t in ["property", "item", "vehicle", "company", "maintenance", "warranty", "pet", "project"] {
+    for t in ["property", "item", "vehicle", "company", "maintenance", "warranty", "pet", "project", "utility_reading"] {
         let r = ts.delete(&format!("/api/v1/households/home/{}/{}", plural(t), of(&deleted, t)), b(&w.owner)).await;
         assert_eq!(r.code(), 204, "delete {t}");
     }

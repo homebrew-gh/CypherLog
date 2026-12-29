@@ -27,6 +27,8 @@ const PROJECT_STATUS: &[&str] = &["planning", "in_progress", "on_hold", "complet
 const PRIORITY: &[&str] = &["low", "medium", "high"];
 const MATERIAL_CATEGORIES: &[&str] = &["materials", "labor", "rentals", "permits", "tools", "delivery", "other"];
 const ANCHOR_SOURCES: &[&str] = &["subject", "created", "person"];
+pub const UTILITY_TYPES: &[&str] = &["electric", "gas", "water", "sewer", "propane", "oil", "solar", "other"];
+pub const UTILITY_UNITS: &[&str] = &["kWh", "therms", "CCF", "MCF", "gallons", "cu_ft", "liters", "m3", "other"];
 
 const NAME: Kind = Kind::Text(200);
 const SHORT: Kind = Kind::Text(200);
@@ -403,6 +405,33 @@ pub fn record_types() -> Vec<RecordType> {
         )
         .child_of("project_id", "project")
         .hooks(h("research_note")),
+        RecordType::new(
+            "utility_reading",
+            "utility-readings",
+            "utility_readings",
+            vec![
+                f("property_id", Kind::Ref("property")),
+                f("company_id", Kind::Ref("company")),
+                req("utility_type", Kind::Enum(UTILITY_TYPES)),
+                req("period_start", Kind::Date),
+                req("period_end", Kind::Date),
+                req("usage_amount", READING),
+                req("unit", Kind::Enum(UTILITY_UNITS)),
+                f("meter_start", READING),
+                f("meter_end", READING),
+                f("meter_id", SHORT),
+                f("bill_amount", Kind::Money),
+                f("currency", Kind::Currency),
+                f("unit_rate", Kind::Money),
+                flag("is_estimated"),
+                f("notes", LONG),
+                flag("is_archived"),
+            ],
+        )
+        .filters(&["property_id", "company_id", "utility_type"])
+        .archived("is_archived")
+        .order_by("period_end", true)
+        .hooks(h("utility_reading")),
     ]
 }
 
@@ -430,6 +459,13 @@ impl RecordHooks for Hooks {
                 if let (Some(a), Some(z)) = (s(m, "date_start"), s(m, "date_end")) {
                     if a > z {
                         return Err(invalid("date_end"));
+                    }
+                }
+            }
+            "utility_reading" => {
+                if let (Some(a), Some(z)) = (s(m, "period_start"), s(m, "period_end")) {
+                    if a > z {
+                        return Err(invalid("period_end"));
                     }
                 }
             }
@@ -598,12 +634,21 @@ impl RecordHooks for Hooks {
     }
 
     fn search_text(&self, rt: &RecordType, rec: &Record) -> String {
-        rt.fields
-            .iter()
-            .filter(|f| matches!(f.kind, Kind::Text(_) | Kind::LongText(_)))
-            .filter_map(|f| rec.str(f.name))
-            .collect::<Vec<_>>()
-            .join(" ")
+        let mut parts: Vec<&str> = Vec::new();
+        if self.t == "utility_reading" {
+            for k in ["utility_type", "unit"] {
+                if let Some(v) = rec.str(k) {
+                    parts.push(v);
+                }
+            }
+        }
+        parts.extend(
+            rt.fields
+                .iter()
+                .filter(|f| matches!(f.kind, Kind::Text(_) | Kind::LongText(_)))
+                .filter_map(|f| rec.str(f.name)),
+        );
+        parts.join(" ")
     }
 }
 
@@ -796,6 +841,22 @@ pub fn title_of(rec: &Record) -> String {
         "research_note" => rec.str("title").unwrap_or("").to_string(),
         "completion" => rec.str("completed_date").unwrap_or("").to_string(),
         "vet_visit" => rec.str("visit_type").unwrap_or("").to_string(),
+        "utility_reading" => {
+            let label = match rec.str("utility_type").unwrap_or("other") {
+                "electric" => "Electric",
+                "gas" => "Gas",
+                "water" => "Water",
+                "sewer" => "Sewer",
+                "propane" => "Propane",
+                "oil" => "Heating Oil",
+                "solar" => "Solar",
+                _ => "Utility",
+            };
+            match rec.str("period_end") {
+                Some(end) => format!("{label} ({end})"),
+                None => label.to_string(),
+            }
+        }
         _ => rec.str("name").unwrap_or("").to_string(),
     }
 }

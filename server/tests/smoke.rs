@@ -9,7 +9,7 @@ async fn every_type_round_trips() {
     let w = world();
     let ts = &w.ts;
     let made = make_all(ts, b(&w.owner), "home", "household", 1).await;
-    assert_eq!(made.len(), 17);
+    assert_eq!(made.len(), 18);
     for (t, i) in &made {
         let pl = plural(t);
         let r = ts.get(&format!("/api/v1/households/home/{pl}/{i}"), b(&w.member)).await;
@@ -50,6 +50,7 @@ async fn every_type_round_trips() {
     for p in [
         "/api/v1/households/home/maintenance/due?within_days=366".to_string(),
         "/api/v1/households/home/warranties/expiring?within_days=730".to_string(),
+        "/api/v1/households/home/utility-readings/summary".to_string(),
         format!("/api/v1/households/home/projects/{}/summary", get("project")),
         format!("/api/v1/households/home/history?ref=cypherlog:item:{}", get("item")),
     ] {

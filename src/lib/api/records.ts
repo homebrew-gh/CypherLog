@@ -23,6 +23,7 @@ export const RECORD_PLURALS = {
   task: 'tasks',
   material: 'materials',
   research_note: 'research-notes',
+  utility_reading: 'utility-readings',
 } as const;
 
 export type RecordType = keyof typeof RECORD_PLURALS;

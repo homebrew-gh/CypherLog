@@ -25,6 +25,7 @@ import {
   Users,
   Wrench,
   X,
+  Zap,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -57,6 +58,7 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   Users,
   FolderKanban,
   PawPrint,
+  Zap,
   Plus,
 };
 

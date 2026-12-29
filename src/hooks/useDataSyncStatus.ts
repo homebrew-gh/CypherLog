@@ -9,7 +9,7 @@ import { useIsFetching } from '@tanstack/react-query';
 const CATEGORIES = [
   'appliances', 'vehicles', 'maintenance', 'companies', 'companyWorkLogs', 'warranties',
   'completions', 'pets', 'projects', 'projectEntries', 'projectTasks', 'projectMaterials', 'projectResearch',
-  'properties', 'vetVisits',
+  'properties', 'vetVisits', 'utilityReadings',
 ] as const;
 
 type Categories = Record<(typeof CATEGORIES)[number], { synced: boolean; count: number }>;

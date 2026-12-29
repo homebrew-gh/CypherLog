@@ -64,6 +64,7 @@ pub const TYPES: &[(&str, &str)] = &[
     ("task", "tasks"),
     ("material", "materials"),
     ("research_note", "research-notes"),
+    ("utility_reading", "utility-readings"),
 ];
 
 pub fn plural(t: &str) -> &'static str {
@@ -91,6 +92,7 @@ pub fn body_for(t: &str, parents: &std::collections::HashMap<&'static str, Strin
         "task" => json!({"project_id": p("project"), "description": "Buy lumber", "priority": "high", "due_date": "2024-07-01"}),
         "material" => json!({"project_id": p("project"), "name": "Lumber", "category": "materials", "total_amount": "1200", "actual_amount": "1150.5", "currency": "USD", "is_purchased": true}),
         "research_note" => json!({"project_id": p("project"), "title": "Stain options", "body": "Oil based lasts longer", "quotes": ["Quote A"]}),
+        "utility_reading" => json!({"property_id": p("property"), "company_id": p("company"), "utility_type": "electric", "period_start": "2024-04-01", "period_end": "2024-05-01", "usage_amount": 840.5, "unit": "kWh", "bill_amount": "132.40", "currency": "USD"}),
         _ => panic!("type {t}"),
     }
 }

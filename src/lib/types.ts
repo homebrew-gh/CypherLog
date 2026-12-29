@@ -655,3 +655,57 @@ export interface VetVisit {
   pubkey: string;
   createdAt: number;
 }
+
+export const UTILITY_TYPES = [
+  'electric',
+  'gas',
+  'water',
+  'sewer',
+  'propane',
+  'oil',
+  'solar',
+  'other',
+] as const;
+
+export type UtilityType = typeof UTILITY_TYPES[number];
+
+export const UTILITY_UNITS = [
+  'kWh',
+  'therms',
+  'CCF',
+  'MCF',
+  'gallons',
+  'cu_ft',
+  'liters',
+  'm3',
+  'other',
+] as const;
+
+export type UtilityUnit = typeof UTILITY_UNITS[number];
+
+export interface UtilityReading {
+  id: string;
+  propertyId?: string;
+  companyId?: string;
+  utilityType: UtilityType;
+  /** MM/DD/YYYY display format (converted from YYYY-MM-DD on server). */
+  periodStart: string;
+  /** MM/DD/YYYY display format (converted from YYYY-MM-DD on server). */
+  periodEnd: string;
+  usageAmount: number;
+  unit: UtilityUnit;
+  meterStart?: number;
+  meterEnd?: number;
+  meterId?: string;
+  billAmount?: string;
+  currency?: string;
+  unitRate?: string;
+  isEstimated?: boolean;
+  notes?: string;
+  billUrl?: string;
+  billName?: string;
+  isArchived?: boolean;
+  extensions?: Record<string, unknown>;
+  pubkey: string;
+  createdAt: number;
+}

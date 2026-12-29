@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "cypherlog API",
-    "version": "0.3.2"
+    "version": "0.3.4"
   },
   "paths": {
     "/api/v1/admin/credentials": {
@@ -3360,6 +3360,232 @@
       "post": {
         "operationId": "post_households_slug_tasks_id_restore",
         "summary": "Restore a soft-deleted task",
+        "x-access": "token:write",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/households/{slug}/utility-readings": {
+      "get": {
+        "operationId": "get_households_slug_utility_readings",
+        "summary": "List utility readings, with the type's filters and paging",
+        "x-access": "token:read",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "operationId": "post_households_slug_utility_readings",
+        "summary": "Create a utility reading (a repeated external_id returns the existing one)",
+        "x-access": "token:write",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/households/{slug}/utility-readings/summary": {
+      "get": {
+        "operationId": "get_households_slug_utility_readings_summary",
+        "summary": "Usage totals, daily averages, bill totals, effective unit rates, prior-period and year-over-year changes per utility type",
+        "x-access": "token:read",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/households/{slug}/utility-readings/{id}": {
+      "delete": {
+        "operationId": "delete_households_slug_utility_readings_id",
+        "summary": "Delete a utility reading: soft by default, ?hard=true removes it for good (people only)",
+        "x-access": "token:write",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "get": {
+        "operationId": "get_households_slug_utility_readings_id",
+        "summary": "Read a utility reading",
+        "x-access": "token:read",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "patch_households_slug_utility_readings_id",
+        "summary": "Edit a utility reading; expected_version must match, else 409",
+        "x-access": "token:write",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/households/{slug}/utility-readings/{id}/files/{file_id}": {
+      "get": {
+        "operationId": "get_households_slug_utility_readings_id_files_file_id",
+        "summary": "Download a file attached to a utility reading",
+        "x-access": "token:read",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/households/{slug}/utility-readings/{id}/links": {
+      "delete": {
+        "operationId": "delete_households_slug_utility_readings_id_links",
+        "summary": "Remove a link from a utility reading",
+        "x-access": "token:write",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "operationId": "post_households_slug_utility_readings_id_links",
+        "summary": "Link a utility reading to another record",
+        "x-access": "token:write",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/households/{slug}/utility-readings/{id}/restore": {
+      "post": {
+        "operationId": "post_households_slug_utility_readings_id_restore",
+        "summary": "Restore a soft-deleted utility reading",
         "x-access": "token:write",
         "parameters": [
           {

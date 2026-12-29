@@ -26,6 +26,7 @@ pub const LIST_FILTERS: &[(&str, &str, &[&str])] = &[
     ("task", "tasks", &["project_id", "is_completed"]),
     ("material", "materials", &["project_id", "is_purchased"]),
     ("research_note", "research-notes", &["project_id"]),
+    ("utility_reading", "utility-readings", &["property_id", "company_id", "utility_type", "include_archived"]),
 ];
 
 fn s(d: &str) -> Value {
@@ -63,7 +64,7 @@ pub fn tools() -> Vec<McpTool> {
         ),
         tool(
             "list_records",
-            "List records of one type (property, room, feature, item, vehicle, company, work_log, maintenance, completion, warranty, pet, vet_visit, project, project_entry, task, material, research_note), with that type's filters.",
+            "List records of one type (property, room, feature, item, vehicle, company, work_log, maintenance, completion, warranty, pet, vet_visit, project, project_entry, task, material, research_note, utility_reading), with that type's filters.",
             json!({
                 "household": s("household slug"),
                 "type": s("record type"),
@@ -149,6 +150,35 @@ pub fn tools() -> Vec<McpTool> {
             json!({"household": s("household slug"), "ref": s("cypherlog:<type>:<id>")}),
             &["household", "ref"],
             Arc::new(|a| Ok((Method::GET, format!("/api/v1/households/{}/history?ref={}", enc(arg(a, "household")?), enc(arg(a, "ref")?)), None))),
+        ),
+        tool(
+            "utility_summary",
+            "Usage totals, daily averages, bill totals, effective unit rates, prior-period and year-over-year changes per utility type.",
+            json!({
+                "household": s("household slug"),
+                "utility_type": s("optional utility type: electric, gas, water, sewer, propane, oil, solar, other"),
+                "property_id": s("optional property id"),
+                "months": {"type": "integer", "description": "window in months (1-60, default 12)"},
+            }),
+            &["household"],
+            Arc::new(|a| {
+                let mut q = vec![];
+                if let Some(u) = a.get("utility_type").and_then(Value::as_str) {
+                    q.push(format!("utility_type={}", enc(u)));
+                }
+                if let Some(pr) = a.get("property_id").and_then(Value::as_str) {
+                    q.push(format!("property_id={}", enc(pr)));
+                }
+                if let Some(m) = opt_int(a, "months")? {
+                    q.push(format!("months={m}"));
+                }
+                let mut p = format!("/api/v1/households/{}/utility-readings/summary", enc(arg(a, "household")?));
+                if !q.is_empty() {
+                    p.push('?');
+                    p.push_str(&q.join("&"));
+                }
+                Ok((Method::GET, p, None))
+            }),
         ),
     ]
 }

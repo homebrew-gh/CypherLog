@@ -25,6 +25,7 @@ import {
   SlidersHorizontal,
   Users,
   Wrench,
+  Zap,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuLabel } from '@/components/ui/dropdown-menu';
@@ -55,6 +56,7 @@ import { CompanyDialog } from '@/components/CompanyDialog';
 import { WarrantyDialog } from '@/components/WarrantyDialog';
 import { PetDialog } from '@/components/PetDialog';
 import { ProjectDialog } from '@/components/ProjectDialog';
+import { UtilityReadingDialog } from '@/components/utilities/UtilityReadingDialog';
 import { cn } from '@/lib/utils';
 import type { MaintenanceSchedule } from '@/lib/types';
 import {
@@ -66,6 +68,7 @@ import {
   CompaniesTab,
   ProjectsTab,
   PetsTab,
+  UtilitiesTab,
 } from '@/components/tabs';
 import { useTabPreferences, AVAILABLE_TABS, type TabId } from '@/hooks/useTabPreferences';
 import { useDataSyncStatus } from '@/hooks/useDataSyncStatus';
@@ -80,6 +83,7 @@ const FULL_BLEED_DESKTOP_TABS = new Set<TabId>([
   'warranties',
   'companies',
   'pets',
+  'utilities',
 ]);
 const MOBILE_FULL_BLEED_TABS = new Set<TabId>([
   'home',
@@ -89,6 +93,7 @@ const MOBILE_FULL_BLEED_TABS = new Set<TabId>([
   'warranties',
   'companies',
   'pets',
+  'utilities',
 ]);
 
 type IndexQuickAddAction = QuickAddAction | 'log-vehicle-maintenance';
@@ -173,6 +178,8 @@ const Index = () => {
         return <ProjectsTab />;
       case 'pets':
         return <PetsTab scrollTarget={scrollTarget} />;
+      case 'utilities':
+        return <UtilitiesTab scrollTarget={scrollTarget} />;
       default:
         return (
           <HomeTab 
@@ -227,6 +234,9 @@ const Index = () => {
       )}
       {quickAddAction === 'log-vehicle-maintenance' && (
         <LogMaintenanceDialog isOpen onClose={() => setQuickAddAction(null)} />
+      )}
+      {quickAddAction === 'utility' && (
+        <UtilityReadingDialog isOpen onClose={() => setQuickAddAction(null)} />
       )}
       {quickAddAction === 'company' && (
         <CompanyDialog isOpen onClose={() => setQuickAddAction(null)} />
@@ -345,6 +355,10 @@ const Index = () => {
                     <DropdownMenuItem onClick={() => setQuickAddAction('log-vehicle-maintenance')}>
                       <Car className="h-4 w-4 mr-2" />
                       Log Vehicle Maintenance
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setQuickAddAction('utility')}>
+                      <Zap className="h-4 w-4 mr-2" />
+                      Log Utility Bill
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuLabel>Quick Add</DropdownMenuLabel>

@@ -132,11 +132,11 @@ async fn TestInvUnknownFieldsSurvive() {
         assert_eq!(r.code(), 200, "{t} approve: {}", String::from_utf8_lossy(&r.body));
         rewrites += 1;
     }
-    // Narrowing a parent rewrites its children (C1). A property can't be narrowed while household
-    // items point at it (C2), so only parents nothing else points at are narrowed.
+    // Narrowing a parent rewrites its children (C1). A property or company can't be narrowed while
+    // household records (`project`/`utility_reading`) point at it (C2), so only unreferenced parents are narrowed.
     for t in ["property", "company", "maintenance", "pet", "project"] {
         let i = of(&made, t);
-        for vis in if t == "property" { &[][..] } else { &["private", "household"][..] } {
+        for vis in if t == "property" || t == "company" { &[][..] } else { &["private", "household"][..] } {
             let r = ts.patch(&url(t, &i), b(&w.owner), &json!({"expected_version": ver(t, &i), "visibility": vis})).await;
             assert_eq!(r.code(), 200, "{t} -> {vis}: {}", String::from_utf8_lossy(&r.body));
             rewrites += 1;

@@ -14,6 +14,7 @@ import {
   Users,
   Wrench,
   X,
+  Zap,
 } from 'lucide-react';
 import {
   Dialog,
@@ -47,6 +48,7 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   Users,
   FolderKanban,
   PawPrint,
+  Zap,
   Plus,
 };
 

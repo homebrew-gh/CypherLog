@@ -30,6 +30,7 @@ fn describe(m: &str, path: &str) -> String {
                 ("GET", ["{id}", "files", "{file_id}"]) => format!("Download a file attached to a {t}"),
                 ("GET", ["due"]) => "Maintenance due within ?within_days (default 30, at most 366), overdue first".into(),
                 ("GET", ["expiring"]) => "Warranties ending within ?within_days (default 60, at most 730) and those ended in the last 30".into(),
+                ("GET", ["summary"]) if parts[2] == "utility-readings" => "Usage totals, daily averages, bill totals, effective unit rates, prior-period and year-over-year changes per utility type".into(),
                 ("GET", ["{id}", "summary"]) => "A project's budget, spending by category and currency, tasks and diary".into(),
                 _ => format!("{m} {path}"),
             };

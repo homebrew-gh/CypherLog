@@ -13,6 +13,7 @@ async fn derived_view(ts: &TestServer, cred: Cred<'_>, made: &[(&'static str, St
     let mut paths = vec![
         "/api/v1/households/home/maintenance/due?within_days=366".to_string(),
         "/api/v1/households/home/warranties/expiring?within_days=730".to_string(),
+        "/api/v1/households/home/utility-readings/summary".to_string(),
         format!("/api/v1/households/home/projects/{}/summary", of(made, "project")),
         format!("/api/v1/households/home/search?q={SECRET}"),
         "/api/v1/households/home/search?q=Fridge".to_string(),
@@ -34,6 +35,8 @@ async fn derived_view(ts: &TestServer, cred: Cred<'_>, made: &[(&'static str, St
         ("items", "property_id", "property"),
         ("materials", "project_id", "project"),
         ("tasks", "project_id", "project"),
+        ("utility-readings", "property_id", "property"),
+        ("utility-readings", "company_id", "company"),
     ] {
         let v = if key == "covers" { format!("cypherlog:{t}:{}", of(made, t)) } else { of(made, t) };
         paths.push(format!("/api/v1/households/home/{pl}?{key}={v}"));
@@ -74,6 +77,7 @@ async fn TestInvDerivedFollowsSource() {
         ("projects", json!({"visibility": "private", "name": format!("{SECRET} project"), "property_id": of(&made, "property"), "budget_amount": "7731.29", "currency": "USD"})),
         ("items", json!({"visibility": "private", "name": format!("{SECRET} Fridge"), "room_id": of(&made, "room")})),
         ("companies", json!({"visibility": "private", "name": format!("{SECRET} co"), "service_type": "Plumber", "links": [{"ref": format!("cypherlog:item:{item}")}]})),
+        ("utility-readings", json!({"visibility": "private", "property_id": of(&made, "property"), "company_id": of(&made, "company"), "utility_type": "electric", "period_start": "2025-01-01", "period_end": "2025-02-01", "usage_amount": 900.0, "unit": "kWh", "bill_amount": "8842.19", "currency": "USD", "notes": format!("{SECRET} meter")})),
     ] {
         let r = ts.post(&format!("{p}/{pl}"), b(&w.owner), &body).await;
         assert_eq!(r.code(), 201, "{pl}: {}", String::from_utf8_lossy(&r.body));
@@ -96,7 +100,7 @@ async fn TestInvDerivedFollowsSource() {
     let mut checked = 0;
     for (who, before, after) in [("member", &before_member, &after_member), ("household-only token", &before_narrow, &after_narrow)] {
         for ((p, a), (_, z)) in before.iter().zip(after.iter()) {
-            assert!(!z.contains(SECRET) && !z.contains("9917.83") && !z.contains("7731.29"), "[B2] {who}: {p} names a hidden record: {z}");
+            assert!(!z.contains(SECRET) && !z.contains("9917.83") && !z.contains("7731.29") && !z.contains("8842.19"), "[B2] {who}: {p} names a hidden record: {z}");
             for (_, hid) in &hidden {
                 assert!(!z.contains(hid.as_str()), "[B2] {who}: {p} names hidden id {hid}");
             }
@@ -114,7 +118,7 @@ async fn TestInvDerivedFollowsSource() {
     assert_eq!(s.json["tasks"], json!({"open": 0, "done": 0}));
     // The owner sees the difference on each kind of derived data (B19: the hidden records were real).
     let differs = |needle: &str| before_owner.iter().zip(after_owner.iter()).any(|((p, a), (_, z))| p.contains(needle) && a != z);
-    for needle in ["maintenance/due", "warranties/expiring", "history?ref=cypherlog:item", "history?ref=cypherlog:vehicle", "history?ref=cypherlog:pet", "search?q=ZZ", "search?q=Fridge", &format!("cards/cypherlog:item:{item}"), &format!("cards/cypherlog:pet:{pet}"), &format!("links?ref=cypherlog:item:{item}"), "maintenance?item_id", "maintenance?pet_id", "warranties?covers", "projects?property_id", "items?property_id", "feed"] {
+    for needle in ["maintenance/due", "warranties/expiring", "utility-readings/summary", "utility-readings?property_id", "utility-readings?company_id", "history?ref=cypherlog:item", "history?ref=cypherlog:vehicle", "history?ref=cypherlog:pet", "search?q=ZZ", "search?q=Fridge", &format!("cards/cypherlog:item:{item}"), &format!("cards/cypherlog:pet:{pet}"), &format!("links?ref=cypherlog:item:{item}"), "maintenance?item_id", "maintenance?pet_id", "warranties?covers", "projects?property_id", "items?property_id", "feed"] {
         assert!(differs(needle), "[B19] the owner's {needle} didn't change; the hidden records tested nothing");
     }
     assert!(checked >= 2 * 60, "[B19] only {checked} derived views were compared");

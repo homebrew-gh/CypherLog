@@ -9,6 +9,7 @@ import {
   Shield,
   Users,
   Wrench,
+  Zap,
 } from 'lucide-react';
 import {
   Drawer,
@@ -42,6 +43,12 @@ const LOG_ACTIONS: {
     label: 'Log Home Maintenance',
     description: 'Filter swap, repair notes & receipt photo',
     icon: Wrench,
+  },
+  {
+    action: 'utility',
+    label: 'Log Utility Bill',
+    description: 'Electric, gas, water usage & bill PDF',
+    icon: Zap,
   },
   {
     action: 'maintenance',

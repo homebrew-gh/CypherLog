@@ -44,6 +44,12 @@ fn money(amount: Option<&str>, currency: Option<&str>) -> Option<String> {
     })
 }
 
+fn trim_float(v: f64) -> String {
+    let s = format!("{v:.2}");
+    let s = s.trim_end_matches('0');
+    s.trim_end_matches('.').to_string()
+}
+
 fn fig(label: &str, value: impl Into<String>) -> (String, String) {
     (label.to_string(), value.into())
 }
@@ -273,6 +279,28 @@ pub fn card(tx: &Transaction<'_>, st: &State, caller: &Caller, t: &str, rec: &Re
         "research_note" => {
             c.summary = first_line(g("body"));
             c.date = Some(rec.created_utc[..10].to_string());
+        }
+        "utility_reading" => {
+            let provider = parent_title("company", "company_id")?;
+            let period = match (g("period_start"), g("period_end")) {
+                (Some(a), Some(b)) => Some(format!("{a} – {b}")),
+                _ => g("period_end").map(str::to_string),
+            };
+            let estimated = rec.fields.get("is_estimated").and_then(serde_json::Value::as_bool).unwrap_or(false);
+            c.summary = join(&[provider.as_deref(), period.as_deref(), estimated.then_some("estimated")]);
+            c.date = g("period_end").map(str::to_string);
+            let unit = g("unit").unwrap_or("");
+            let usage = rec.fields.get("usage_amount").and_then(serde_json::Value::as_f64).unwrap_or(0.0);
+            let days = match (g("period_start").and_then(crate::rules::parse_date), g("period_end").and_then(crate::rules::parse_date)) {
+                (Some(a), Some(b)) => (b - a).whole_days().max(1),
+                _ => 1,
+            };
+            let daily = (usage / days as f64 * 100.0).round() / 100.0;
+            c.figures = vec![
+                fig("Usage", format!("{} {unit}", trim_float(usage))),
+                fig("Daily avg", format!("{} {unit}/day", trim_float(daily))),
+                fig("Bill", dash(money(g("bill_amount"), g("currency")))),
+            ];
         }
         _ => {}
     }

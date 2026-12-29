@@ -60,6 +60,7 @@ pub fn page_of(t: &str, rec: &Record) -> String {
         "maintenance" if !of("item_id").is_empty() => format!("/appliance/{}/maintenance", of("item_id")),
         "maintenance" if !of("vehicle_id").is_empty() => format!("/vehicle/{}/maintenance", of("vehicle_id")),
         "maintenance" if !of("pet_id").is_empty() => format!("/pet/{}", of("pet_id")),
+        "utility_reading" => "/?tab=utilities".into(),
         _ => "/".into(),
     }
 }

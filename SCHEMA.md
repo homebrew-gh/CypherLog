@@ -846,6 +846,9 @@ CypherLog adds:
 | `warranties_expiring` | `{household, within_days?}` | `GET …/warranties/expiring` | `read` |
 | `project_summary` | `{household, project_id}` | `GET …/projects/{id}/summary` | `read` |
 | `record_history` | `{household, ref}` | `GET …/history` | `read` |
+| `utility_summary` | `{household, utility_type?, property_id?, months?}` | `GET …/utility-readings/summary` | `read` |
+
+`utility_readings` (`/utility-readings`, `cypherlog:utility_reading:<id>`, migration `cypherlog_0005`) tracks home utility consumption (`electric`, `gas`, `water`, `sewer`, `propane`, `oil`, `solar`, `other`), billing periods (`period_start <= period_end`), optional meter readings, optional `bill_amount`/`currency`/`unit_rate` for trend analysis (FiatLife remains the accounting source of truth), `is_estimated`, notes, and attached bill PDFs (`files` with role `invoice`). Agents draft readings via `create_draft` and read aggregates via `utility_summary` or `list_records(type="utility_reading")`.
 
 An unknown `type` is a tool error `{"status": 400, "error": "unknown type"}` and no route is called.
 Agents never hard-delete.

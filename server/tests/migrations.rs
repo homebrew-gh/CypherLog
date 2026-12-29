@@ -77,6 +77,7 @@ async fn TestInvMigrationsRerunnable() {
                 let tables = match *crash_at {
                     "cypherlog_0001" => "'properties', 'maintenance', 'record_files', 'due_notices'",
                     "cypherlog_0002" => "'payment_receipts', 'idx_payment_receipts_once', 'idx_payment_receipts_record'",
+                    "cypherlog_0005" => "'utility_readings', 'idx_utility_readings_property', 'idx_utility_readings_company', 'idx_utility_readings_type_period'",
                     other => panic!("[B19] say what {other} makes"),
                 };
                 assert!(want.iter().any(|w| w.contains(tables.split('\'').nth(1).unwrap())), "[B19]");

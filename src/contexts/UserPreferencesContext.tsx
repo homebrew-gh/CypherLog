@@ -13,7 +13,8 @@ export type TabId =
   | 'warranties'
   | 'companies'
   | 'projects'
-  | 'pets';
+  | 'pets'
+  | 'utilities';
 
 export interface TabDefinition {
   id: TabId;
@@ -30,6 +31,7 @@ export const AVAILABLE_TABS: TabDefinition[] = [
   { id: 'companies', label: 'Companies/Services', icon: 'Users', description: 'Keep contact info for service providers' },
   { id: 'projects', label: 'Projects', icon: 'FolderKanban', description: 'Plan and track home improvement projects' },
   { id: 'pets', label: 'Pets & Animals', icon: 'PawPrint', description: 'Track your pets and their care information' },
+  { id: 'utilities', label: 'Utilities', icon: 'Zap', description: 'Track electric, gas, water, and home utility usage & bills' },
 ];
 
 const KNOWN_TABS = new Set<string>(['home', ...AVAILABLE_TABS.map((t) => t.id)]);

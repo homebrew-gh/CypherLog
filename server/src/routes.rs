@@ -28,6 +28,7 @@ pub fn register(t: &mut RouteTable) {
     t.add(Method::GET, "/households/{slug}/warranties/expiring", Access::Token(Scope::Read), expiring_route);
     t.add(Method::GET, "/households/{slug}/projects/{id}/summary", Access::Token(Scope::Read), summary_route);
     t.add(Method::GET, "/households/{slug}/history", Access::Token(Scope::Read), history_route);
+    t.add(Method::GET, "/households/{slug}/utility-readings/summary", Access::Token(Scope::Read), utility_summary_route);
 }
 
 /// `within_days` in `[0, max]`, default `def`; anything else is a validation error.
@@ -273,6 +274,172 @@ async fn history_route(AxState(s): AxState<State>, Extension(ctx): Extension<Ctx
                 "warranties": warranties,
                 "bills": bills,
                 "vet_visits": vet_visits,
+            }))
+        })
+        .await?;
+    Ok(Json(v).into_response())
+}
+
+fn round_n(v: f64, places: i32) -> f64 {
+    let factor = 10_f64.powi(places);
+    (v * factor).round() / factor
+}
+
+fn billing_days(rec: &Record) -> i64 {
+    match (rec.str("period_start"), rec.str("period_end")) {
+        (Some(a), Some(b)) => days_between(a, b).unwrap_or(1).max(1),
+        _ => 1,
+    }
+}
+
+fn daily_usage_of(rec: &Record) -> f64 {
+    let usage = rec.fields.get("usage_amount").and_then(Value::as_f64).unwrap_or(0.0);
+    usage / billing_days(rec) as f64
+}
+
+fn pct_change(current: f64, baseline: f64) -> Option<f64> {
+    if baseline <= 0.0 {
+        return None;
+    }
+    Some(round_n((current - baseline) / baseline * 100.0, 1))
+}
+
+async fn utility_summary_route(
+    AxState(s): AxState<State>,
+    Extension(ctx): Extension<Ctx>,
+    Path(slug): Path<String>,
+    Query(q): Q,
+) -> ApiResult<Response> {
+    let caller = ctx.caller()?.clone();
+    let months: i64 = match q.get("months") {
+        None => 12,
+        Some(v) => v.parse::<i64>().ok().filter(|n| (1..=60).contains(n)).ok_or(ApiError::Validation("months".into()))?,
+    };
+    let utility_type_filter = match q.get("utility_type") {
+        None => None,
+        Some(u) if crate::types::UTILITY_TYPES.contains(&u.as_str()) => Some(u.clone()),
+        Some(_) => return Err(ApiError::Validation("utility_type".into())),
+    };
+    let property_filter = q.get("property_id").map(|p| p.to_ascii_lowercase());
+    let st = s.clone();
+    let v = s
+        .db
+        .read(move |tx| -> ApiResult<Value> {
+            let h = household_tx(tx, &caller, &slug)?;
+            let today = st.today();
+            let cutoff = rules::parse_date(&today)
+                .and_then(|d| rules::add_months(d, -months))
+                .map(rules::fmt_date)
+                .unwrap_or_else(|| today.clone());
+
+            let mut cond = "r.household_id = ? AND r.is_archived = 0".to_string();
+            let mut args = vec![SqlValue::Text(h.id.clone())];
+            if let Some(ref ut) = utility_type_filter {
+                cond.push_str(" AND r.utility_type = ?");
+                args.push(SqlValue::Text(ut.clone()));
+            }
+            if let Some(ref pid) = property_filter {
+                cond.push_str(" AND r.property_id = ?");
+                args.push(SqlValue::Text(pid.clone()));
+            }
+            let rows = visible_rows(tx, &st, &caller, "utility_reading", &cond, args, "r.utility_type, r.period_end DESC, r.id DESC")?;
+
+            let mut grouped: std::collections::BTreeMap<String, Vec<Record>> = std::collections::BTreeMap::new();
+            for row in rows {
+                let ut = row.str("utility_type").unwrap_or("other").to_string();
+                grouped.entry(ut).or_default().push(row);
+            }
+
+            let mut utilities = vec![];
+            for (ut, list) in grouped {
+                let latest = &list[0];
+                let unit = latest.str("unit").unwrap_or("other");
+                let latest_days = billing_days(latest);
+                let latest_usage = latest.fields.get("usage_amount").and_then(Value::as_f64).unwrap_or(0.0);
+                let latest_daily = latest_usage / latest_days as f64;
+
+                let mut total_cost = rules::Sums::default();
+                let mut total_usage = 0.0_f64;
+                let mut total_days = 0_i64;
+                let mut reading_count = 0_usize;
+                for r in &list {
+                    let end = r.str("period_end").unwrap_or("");
+                    if end >= cutoff.as_str() {
+                        reading_count += 1;
+                        total_cost.add(r.str("bill_amount"), r.str("currency"));
+                        if r.str("unit") == Some(unit) {
+                            total_usage += r.fields.get("usage_amount").and_then(Value::as_f64).unwrap_or(0.0);
+                            total_days += billing_days(r);
+                        }
+                    }
+                }
+                let avg_daily_usage = if total_days > 0 { round_n(total_usage / total_days as f64, 2) } else { 0.0 };
+                let effective_unit_rate = if total_usage > 0.0 {
+                    Value::Object(
+                        total_cost
+                            .0
+                            .iter()
+                            .map(|(cur, amount)| (cur.clone(), json!(format!("{:.4}", (*amount as f64 / 100_000_000.0) / total_usage))))
+                            .collect(),
+                    )
+                } else {
+                    json!({})
+                };
+
+                let same_unit: Vec<&Record> = list.iter().filter(|r| r.str("unit") == Some(unit)).collect();
+                let previous_period_daily_pct = same_unit.get(1).and_then(|prev| pct_change(latest_daily, daily_usage_of(prev)));
+
+                let yoy_daily_pct = latest
+                    .str("period_end")
+                    .and_then(rules::parse_date)
+                    .and_then(|d| rules::add_months(d, -12))
+                    .map(rules::fmt_date)
+                    .and_then(|target| {
+                        same_unit
+                            .iter()
+                            .skip(1)
+                            .filter_map(|cand| {
+                                let cand_end = cand.str("period_end")?;
+                                let diff = days_between(&target, cand_end)?.abs();
+                                (diff <= 45).then_some((diff, *cand))
+                            })
+                            .min_by_key(|(diff, _)| *diff)
+                            .and_then(|(_, cand)| pct_change(latest_daily, daily_usage_of(cand)))
+                    });
+
+                utilities.push(json!({
+                    "utility_type": ut,
+                    "unit": unit,
+                    "reading_count": reading_count,
+                    "total_usage": round_n(total_usage, 2),
+                    "total_days": total_days,
+                    "avg_daily_usage": avg_daily_usage,
+                    "total_cost": total_cost.to_json(),
+                    "effective_unit_rate": effective_unit_rate,
+                    "latest": {
+                        "ref": st.ref_of("utility_reading", &latest.id),
+                        "id": latest.id,
+                        "period_start": latest.str("period_start"),
+                        "period_end": latest.str("period_end"),
+                        "days": latest_days,
+                        "usage_amount": latest_usage,
+                        "daily_usage": round_n(latest_daily, 2),
+                        "unit": unit,
+                        "bill_amount": latest.str("bill_amount"),
+                        "currency": latest.str("currency"),
+                        "unit_rate": latest.str("unit_rate"),
+                        "is_estimated": latest.fields.get("is_estimated").and_then(Value::as_bool).unwrap_or(false),
+                        "company_id": latest.str("company_id"),
+                    },
+                    "previous_period_daily_pct": previous_period_daily_pct,
+                    "yoy_daily_pct": yoy_daily_pct,
+                }));
+            }
+
+            Ok(json!({
+                "months": months,
+                "as_of": today,
+                "utilities": utilities,
             }))
         })
         .await?;

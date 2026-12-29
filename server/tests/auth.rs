@@ -139,7 +139,7 @@ async fn TestInvTokensCantBecomePeople() {
     // Over MCP, CypherLog's tools only read; the only writing tool is the crate's create_draft.
     let list = ts.post("/mcp", Cred::Bearer(&mcp_tok), &json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})).await;
     let tools: Vec<String> = list.json["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap().to_string()).collect();
-    for own in ["list_properties", "list_records", "maintenance_due", "warranties_expiring", "project_summary", "record_history"] {
+    for own in ["list_properties", "list_records", "maintenance_due", "warranties_expiring", "project_summary", "utility_summary", "record_history"] {
         assert!(tools.contains(&own.to_string()), "[B6] MCP is missing {own}");
     }
     for t in &tools {

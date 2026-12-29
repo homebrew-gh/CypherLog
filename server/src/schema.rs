@@ -37,7 +37,7 @@ CREATE INDEX idx_", $t, "_list ON ", $t, " (household_id, deleted_utc, created_u
     };
 }
 
-pub const MIGRATIONS: &[Migration] = &[INITIAL, PAYMENT_RECEIPTS, ALLOW_USAGE_ONLY_MAINTENANCE, ADD_PET_MAINTENANCE];
+pub const MIGRATIONS: &[Migration] = &[INITIAL, PAYMENT_RECEIPTS, ALLOW_USAGE_ONLY_MAINTENANCE, ADD_PET_MAINTENANCE, ADD_UTILITY_READINGS];
 
 const INITIAL: Migration = Migration {
     id: "cypherlog_0001",
@@ -520,6 +520,41 @@ CREATE INDEX idx_completions_schedule ON completions (maintenance_id, completed_
 INSERT INTO completions SELECT * FROM _cypherlog_0004_completions;
 DROP TABLE _cypherlog_0004_completions;
 DROP TABLE _cypherlog_0004_maintenance;
+"
+    ),
+};
+
+/// Add `utility_readings` for tracking electricity, gas, water, and other home utility bills
+/// and usage trends (SCHEMA §2.18).
+const ADD_UTILITY_READINGS: Migration = Migration {
+    id: "cypherlog_0005",
+    sql: concat!(
+        "CREATE TABLE utility_readings (", record_columns!(), "
+  property_id     TEXT REFERENCES properties(id),
+  company_id      TEXT REFERENCES companies(id),
+  utility_type    TEXT NOT NULL
+                  CHECK (utility_type IN ('electric', 'gas', 'water', 'sewer', 'propane', 'oil', 'solar', 'other')),
+  period_start    TEXT NOT NULL,
+  period_end      TEXT NOT NULL,
+  usage_amount    REAL NOT NULL CHECK (usage_amount >= 0),
+  unit            TEXT NOT NULL
+                  CHECK (unit IN ('kWh', 'therms', 'CCF', 'MCF', 'gallons', 'cu_ft', 'liters', 'm3', 'other')),
+  meter_start     REAL CHECK (meter_start IS NULL OR meter_start >= 0),
+  meter_end       REAL CHECK (meter_end IS NULL OR meter_end >= 0),
+  meter_id        TEXT,
+  bill_amount     TEXT,
+  currency        TEXT,
+  unit_rate       TEXT,
+  is_estimated    INTEGER NOT NULL DEFAULT 0 CHECK (is_estimated IN (0, 1)),
+  notes           TEXT,
+  is_archived     INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1)),
+  CHECK (period_start <= period_end)
+);
+", record_indexes!("utility_readings"), "
+CREATE INDEX idx_utility_readings_property ON utility_readings (property_id);
+CREATE INDEX idx_utility_readings_company ON utility_readings (company_id);
+CREATE INDEX idx_utility_readings_type_period ON utility_readings (household_id, utility_type, period_end DESC, id DESC)
+  WHERE deleted_utc IS NULL AND is_archived = 0;
 "
     ),
 };

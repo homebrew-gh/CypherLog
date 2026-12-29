@@ -40,6 +40,7 @@ const RECORD_TYPE_LABELS: Record<string, string> = {
   task: 'Task',
   material: 'Material',
   research_note: 'Research Note',
+  utility_reading: 'Utility Bill',
   link: 'Link Change',
 };
 

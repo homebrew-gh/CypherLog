@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bell, Link2, ListChecks, Palette } from 'lucide-react';
+import { Bell, Link2, ListChecks, Palette, Shield } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -11,10 +11,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AppearanceSettingsPanel } from '@/components/settings/AppearanceSettingsPanel';
 import { ListsSettingsPanel } from '@/components/settings/ListsSettingsPanel';
 import { AndroidRemindersPanel } from '@/components/settings/AndroidRemindersPanel';
+import { AndroidSecurityPanel } from '@/components/settings/AndroidSecurityPanel';
 import { ConnectedAppsPanel } from '@/components/settings/ConnectedAppsPanel';
 import { isNativeApp } from '@/lib/api/server';
 
-export type SettingsSection = 'appearance' | 'lists' | 'apps' | 'reminders';
+export type SettingsSection = 'appearance' | 'lists' | 'apps' | 'reminders' | 'security';
 
 interface SettingsDialogProps {
   open: boolean;
@@ -27,16 +28,16 @@ export function SettingsDialog({
   onOpenChange,
   initialSection = 'appearance',
 }: SettingsDialogProps) {
-  const showReminders = isNativeApp();
-  const safeInitial: SettingsSection =
-    initialSection === 'reminders' && !showReminders ? 'appearance' : initialSection;
-  const [section, setSection] = useState<SettingsSection>(safeInitial);
+  const showAndroidTabs = isNativeApp();
+  const sanitizeSection = (target: SettingsSection): SettingsSection =>
+    (target === 'reminders' || target === 'security') && !showAndroidTabs ? 'appearance' : target;
+  const [section, setSection] = useState<SettingsSection>(() => sanitizeSection(initialSection));
 
   useEffect(() => {
     if (open) {
-      setSection(initialSection === 'reminders' && !showReminders ? 'appearance' : initialSection);
+      setSection((initialSection === 'reminders' || initialSection === 'security') && !showAndroidTabs ? 'appearance' : initialSection);
     }
-  }, [open, initialSection, showReminders]);
+  }, [open, initialSection, showAndroidTabs]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -44,8 +45,8 @@ export function SettingsDialog({
         <DialogHeader>
           <DialogTitle>Settings</DialogTitle>
           <DialogDescription>
-            {showReminders
-              ? 'Customize appearance, units, categories, connected apps, and Android daily reminders.'
+            {showAndroidTabs
+              ? 'Customize appearance, units, categories, connected apps, daily reminders, and app security.'
               : 'Customize appearance, units, the categories used across your home records, and connected apps.'}
           </DialogDescription>
         </DialogHeader>
@@ -56,7 +57,7 @@ export function SettingsDialog({
             onValueChange={(v) => setSection(v as SettingsSection)}
             className="space-y-4 pt-2"
           >
-            <TabsList className={`grid w-full h-auto ${showReminders ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
+            <TabsList className={`grid w-full h-auto ${showAndroidTabs ? 'grid-cols-2 sm:grid-cols-5' : 'grid-cols-3'}`}>
               <TabsTrigger value="appearance" className="gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-1.5 text-xs sm:text-sm min-w-0">
                 <Palette className="h-4 w-4 shrink-0" />
                 <span className="sm:hidden truncate">Appearance</span>
@@ -72,10 +73,16 @@ export function SettingsDialog({
                 <span className="sm:hidden truncate">Apps</span>
                 <span className="hidden sm:inline truncate">Connected apps</span>
               </TabsTrigger>
-              {showReminders && (
+              {showAndroidTabs && (
                 <TabsTrigger value="reminders" className="gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-1.5 text-xs sm:text-sm min-w-0">
                   <Bell className="h-4 w-4 shrink-0" />
                   <span className="truncate">Reminders</span>
+                </TabsTrigger>
+              )}
+              {showAndroidTabs && (
+                <TabsTrigger value="security" className="gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-1.5 text-xs sm:text-sm min-w-0">
+                  <Shield className="h-4 w-4 shrink-0" />
+                  <span className="truncate">Security</span>
                 </TabsTrigger>
               )}
             </TabsList>
@@ -89,9 +96,14 @@ export function SettingsDialog({
             <TabsContent value="apps" className="mt-0">
               <ConnectedAppsPanel />
             </TabsContent>
-            {showReminders && (
+            {showAndroidTabs && (
               <TabsContent value="reminders" className="mt-0">
                 <AndroidRemindersPanel />
+              </TabsContent>
+            )}
+            {showAndroidTabs && (
+              <TabsContent value="security" className="mt-0">
+                <AndroidSecurityPanel />
               </TabsContent>
             )}
           </Tabs>

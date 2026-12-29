@@ -7,13 +7,50 @@
  *   bearer token kept on the device, and requests go through Capacitor's native HTTP (no CORS).
  */
 import { Capacitor } from '@capacitor/core';
+import { AppLock } from '@/lib/capacitor/appLockPlugin';
 
-const SERVER_URL_KEY = 'cypherlog:server-url';
-const TOKEN_KEY = 'cypherlog:session-token';
-const HOUSEHOLD_KEY = 'cypherlog:household';
+export const SERVER_URL_KEY = 'cypherlog:server-url';
+export const TOKEN_KEY = 'cypherlog:session-token';
+export const HOUSEHOLD_KEY = 'cypherlog:household';
+
+const nativeCache = new Map<string, string>();
 
 export function isNativeApp(): boolean {
   return Capacitor.isNativePlatform();
+}
+
+function readKey(key: string): string | null {
+  if (isNativeApp()) {
+    return nativeCache.get(key) ?? null;
+  }
+  return localStorage.getItem(key);
+}
+
+function writeKey(key: string, value: string | null): void {
+  if (isNativeApp()) {
+    if (value) nativeCache.set(key, value);
+    else nativeCache.delete(key);
+    void AppLock.setVaultItems({ entries: { [key]: value ?? null } }).catch(() => {});
+    return;
+  }
+  if (value) localStorage.setItem(key, value);
+  else localStorage.removeItem(key);
+}
+
+/** Populate the in-memory native cache from the decrypted Android vault snapshot. */
+export function __hydrateServerVault(entries: Record<string, string>): void {
+  nativeCache.clear();
+  for (const key of [SERVER_URL_KEY, TOKEN_KEY, HOUSEHOLD_KEY]) {
+    const val = entries[key];
+    if (typeof val === 'string' && val.length > 0) {
+      nativeCache.set(key, val);
+    }
+  }
+}
+
+/** Clear the in-memory native cache on vault lock or wipe without touching disk. */
+export function __clearServerVaultCache(): void {
+  nativeCache.clear();
 }
 
 /** A server address as the person typed it, or null if it isn't one. */
@@ -33,12 +70,11 @@ export function normalizeServerUrl(input: string): string | null {
 
 /** The stored server address (Android), or null before first run. */
 export function getStoredServerUrl(): string | null {
-  return localStorage.getItem(SERVER_URL_KEY);
+  return readKey(SERVER_URL_KEY);
 }
 
 export function setStoredServerUrl(url: string | null): void {
-  if (url) localStorage.setItem(SERVER_URL_KEY, url);
-  else localStorage.removeItem(SERVER_URL_KEY);
+  writeKey(SERVER_URL_KEY, url);
 }
 
 /** The server's base URL: the stored address on Android, this page's origin on the web. */
@@ -48,20 +84,23 @@ export function serverBase(): string | null {
 }
 
 export function getSessionToken(): string | null {
-  return isNativeApp() ? localStorage.getItem(TOKEN_KEY) : null;
+  return isNativeApp() ? readKey(TOKEN_KEY) : null;
 }
 
 export function setSessionToken(token: string | null): void {
-  if (token) localStorage.setItem(TOKEN_KEY, token);
-  else localStorage.removeItem(TOKEN_KEY);
+  if (!isNativeApp()) {
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
+    return;
+  }
+  writeKey(TOKEN_KEY, token);
 }
 
 /** The household (slug) the person last worked in. */
 export function getStoredHousehold(): string | null {
-  return localStorage.getItem(HOUSEHOLD_KEY);
+  return readKey(HOUSEHOLD_KEY);
 }
 
 export function setStoredHousehold(slug: string | null): void {
-  if (slug) localStorage.setItem(HOUSEHOLD_KEY, slug);
-  else localStorage.removeItem(HOUSEHOLD_KEY);
+  writeKey(HOUSEHOLD_KEY, slug);
 }

@@ -154,6 +154,8 @@ final class DailyReminderStore {
       .apply();
   }
 
+  private static final String AAD_REMINDER_PREFIX = "cypherlog:reminders:v1:";
+
   static void saveSyncState(
     Context context,
     String serverUrl,
@@ -162,32 +164,67 @@ final class DailyReminderStore {
     String itemsJson,
     long updatedAtMs
   ) {
+    String cleanUrl = trimTrailingSlashes(serverUrl);
+    String cleanToken = sessionToken == null ? "" : sessionToken.trim();
+    String cleanSlug = householdSlug == null ? "" : householdSlug.trim();
+    String cleanItems = (itemsJson == null || itemsJson.isEmpty()) ? "[]" : itemsJson;
+
     prefs(context)
       .edit()
-      .putString(KEY_SERVER_URL, trimTrailingSlashes(serverUrl))
-      .putString(KEY_SESSION_TOKEN, sessionToken == null ? "" : sessionToken.trim())
-      .putString(KEY_HOUSEHOLD_SLUG, householdSlug == null ? "" : householdSlug.trim())
-      .putString(KEY_CACHED_ITEMS_JSON, itemsJson == null || itemsJson.isEmpty() ? "[]" : itemsJson)
+      .putString(KEY_SERVER_URL, encryptField(context, KEY_SERVER_URL, cleanUrl))
+      .putString(KEY_SESSION_TOKEN, encryptField(context, KEY_SESSION_TOKEN, cleanToken))
+      .putString(KEY_HOUSEHOLD_SLUG, encryptField(context, KEY_HOUSEHOLD_SLUG, cleanSlug))
+      .putString(KEY_CACHED_ITEMS_JSON, encryptField(context, KEY_CACHED_ITEMS_JSON, cleanItems))
       .putLong(KEY_CACHE_UPDATED_AT, updatedAtMs)
       .apply();
   }
 
+  private static String encryptField(Context context, String key, String value) {
+    if (value == null || value.isEmpty()) {
+      return "";
+    }
+    return DeviceKeystoreCrypto.encryptString(context, value, AAD_REMINDER_PREFIX + key);
+  }
+
+  private static String readSecretField(Context context, String key, String fallback) {
+    SharedPreferences sp = prefs(context);
+    String raw = sp.getString(key, null);
+    if (raw == null || raw.isEmpty()) {
+      return fallback;
+    }
+    String aad = AAD_REMINDER_PREFIX + key;
+    if (DeviceKeystoreCrypto.isEncryptedValue(raw)) {
+      String decrypted = DeviceKeystoreCrypto.decryptString(context, raw, aad);
+      if (decrypted == null) {
+        sp.edit().remove(key).apply();
+        return fallback;
+      }
+      return decrypted;
+    }
+    // Transparently migrate legacy plaintext value to device-Keystore-encrypted storage.
+    try {
+      String encrypted = DeviceKeystoreCrypto.encryptString(context, raw, aad);
+      sp.edit().putString(key, encrypted).apply();
+    } catch (Exception ignored) {
+      // Best-effort migration; still return value for this call.
+    }
+    return raw;
+  }
+
   static String getServerUrl(Context context) {
-    return trimTrailingSlashes(prefs(context).getString(KEY_SERVER_URL, ""));
+    return trimTrailingSlashes(readSecretField(context, KEY_SERVER_URL, ""));
   }
 
   static String getSessionToken(Context context) {
-    String v = prefs(context).getString(KEY_SESSION_TOKEN, "");
-    return v == null ? "" : v;
+    return readSecretField(context, KEY_SESSION_TOKEN, "");
   }
 
   static String getHouseholdSlug(Context context) {
-    String v = prefs(context).getString(KEY_HOUSEHOLD_SLUG, "");
-    return v == null ? "" : v;
+    return readSecretField(context, KEY_HOUSEHOLD_SLUG, "");
   }
 
   static String getCachedItemsJson(Context context) {
-    String v = prefs(context).getString(KEY_CACHED_ITEMS_JSON, "[]");
+    String v = readSecretField(context, KEY_CACHED_ITEMS_JSON, "[]");
     return v == null || v.isEmpty() ? "[]" : v;
   }
 

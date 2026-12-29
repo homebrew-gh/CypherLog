@@ -129,6 +129,9 @@ export function AndroidRemindersPanel() {
         ...patch,
       });
       setState(updated);
+      if (updated.config.enabled) {
+        window.dispatchEvent(new Event('cypherlog:reminders-config-changed'));
+      }
     } catch {
       toast({
         title: 'Could not save setting',

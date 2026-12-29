@@ -110,6 +110,7 @@ public class DailyRemindersPlugin extends Plugin {
       call.resolve(ret);
       return;
     }
+    AppLockManager.getInstance(getContext()).suppressNextBackgroundLock();
     requestPermissionForAlias("notifications", call, "notificationPermissionCallback");
   }
 
@@ -159,7 +160,9 @@ public class DailyRemindersPlugin extends Plugin {
     if (updated.enabled) {
       DailyReminderScheduler.scheduleNext(context);
     } else {
+      DailyReminderStore.clearSession(context);
       DailyReminderScheduler.cancel(context);
+      DailyReminderRunner.cancelNotification(context);
     }
     call.resolve(buildStateObject());
   }
@@ -167,6 +170,17 @@ public class DailyRemindersPlugin extends Plugin {
   @PluginMethod
   public void syncState(PluginCall call) {
     Context context = getContext();
+    DailyReminderStore.Config config = DailyReminderStore.loadConfig(context);
+    if (!config.enabled) {
+      DailyReminderStore.clearSession(context);
+      DailyReminderScheduler.cancel(context);
+      JSObject ret = new JSObject();
+      ret.put("cachedItemCount", 0);
+      ret.put("nextTriggerAt", 0L);
+      call.resolve(ret);
+      return;
+    }
+
     String serverUrl = call.getString("serverUrl", "");
     String sessionToken = call.getString("sessionToken", "");
     String householdSlug = call.getString("householdSlug", "");
@@ -182,13 +196,7 @@ public class DailyRemindersPlugin extends Plugin {
       System.currentTimeMillis()
     );
 
-    DailyReminderStore.Config config = DailyReminderStore.loadConfig(context);
-    long nextTriggerAt = config.enabled
-      ? DailyReminderScheduler.scheduleNext(context)
-      : 0L;
-    if (!config.enabled) {
-      DailyReminderScheduler.cancel(context);
-    }
+    long nextTriggerAt = DailyReminderScheduler.scheduleNext(context);
 
     JSObject ret = new JSObject();
     ret.put("cachedItemCount", itemsArr != null ? itemsArr.length() : 0);

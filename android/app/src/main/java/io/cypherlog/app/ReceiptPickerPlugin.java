@@ -1,6 +1,7 @@
 package io.cypherlog.app;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
@@ -22,6 +23,7 @@ import java.io.InputStream;
 
 @CapacitorPlugin(name = "ReceiptPicker")
 public class ReceiptPickerPlugin extends Plugin {
+  private static final long STALE_RECEIPT_AGE_MS = 10L * 60L * 1000L;
 
   @PluginMethod
   public void pickReceipt(PluginCall call) {
@@ -30,6 +32,7 @@ public class ReceiptPickerPlugin extends Plugin {
     intent.setType("*/*");
     intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[] { "image/*", "application/pdf" });
     intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    AppLockManager.getInstance(getContext()).suppressNextBackgroundLock();
     startActivityForResult(call, intent, "pickReceiptResult");
   }
 
@@ -126,6 +129,41 @@ public class ReceiptPickerPlugin extends Plugin {
       }
       output.flush();
       return outFile.getAbsolutePath();
+    }
+  }
+
+  static void clearAllReceiptCache(Context context) {
+    if (context == null) {
+      return;
+    }
+    File cacheDir = new File(context.getApplicationContext().getCacheDir(), "receipts");
+    File[] files = cacheDir.listFiles();
+    if (files == null) {
+      return;
+    }
+    for (File file : files) {
+      if (file.isFile()) {
+        //noinspection ResultOfMethodCallIgnored
+        file.delete();
+      }
+    }
+  }
+
+  static void cleanStaleReceiptCache(Context context) {
+    if (context == null) {
+      return;
+    }
+    File cacheDir = new File(context.getApplicationContext().getCacheDir(), "receipts");
+    File[] files = cacheDir.listFiles();
+    if (files == null) {
+      return;
+    }
+    long cutoff = System.currentTimeMillis() - STALE_RECEIPT_AGE_MS;
+    for (File file : files) {
+      if (file.isFile() && file.lastModified() < cutoff) {
+        //noinspection ResultOfMethodCallIgnored
+        file.delete();
+      }
     }
   }
 }

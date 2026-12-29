@@ -9,11 +9,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { ApiError, NoServerError, ServerUnreachableError } from '@/lib/api/client';
-import { loadSnapshot, saveSnapshot } from '@/lib/api/offline';
+import { clearAllOfflineData, __clearOfflineVaultCache, loadSnapshot, saveSnapshot } from '@/lib/api/offline';
 import {
+  __hydrateServerVault,
   getStoredHousehold,
   getStoredServerUrl,
   isNativeApp,
+  SERVER_URL_KEY,
   setSessionToken,
   setStoredHousehold,
   setStoredServerUrl,
@@ -25,6 +27,8 @@ import {
   type Household,
   type Profile,
 } from '@/lib/api/session';
+import { clearAuthorizedBlobCache } from '@/hooks/server/useAuthorizedUrl';
+import { AppLock } from '@/lib/capacitor/appLockPlugin';
 import { DailyReminders } from '@/lib/capacitor/dailyRemindersPlugin';
 
 export type SessionStatus = 'no-server' | 'loading' | 'signed-out' | 'signed-in' | 'unreachable';
@@ -120,19 +124,39 @@ export function ServerSessionProvider({ children }: { children: ReactNode }) {
     } catch {
       // Signed out locally either way.
     }
-    setSessionToken(null);
-    saveSnapshot('session', undefined);
-    if (isNativeApp()) void DailyReminders.clearSession().catch(() => {});
+    if (isNativeApp()) {
+      const keepServerUrl = getStoredServerUrl();
+      __hydrateServerVault(keepServerUrl ? { [SERVER_URL_KEY]: keepServerUrl } : {});
+      __clearOfflineVaultCache();
+      clearAuthorizedBlobCache();
+      void DailyReminders.clearSession().catch(() => {});
+      void AppLock.clearVaultEntries({ preserveServerUrl: keepServerUrl }).catch(() => {});
+    } else {
+      setSessionToken(null);
+      saveSnapshot('session', undefined);
+      clearAllOfflineData();
+      clearAuthorizedBlobCache();
+    }
     qc.clear();
   }, [qc]);
 
   const setServerUrl = useCallback(
     (url: string | null) => {
-      setSessionToken(null);
-      setStoredHousehold(null);
-      setStoredServerUrl(url);
-      setStoredServer(url);
-      if (isNativeApp()) void DailyReminders.clearSession().catch(() => {});
+      if (isNativeApp()) {
+        __hydrateServerVault(url ? { [SERVER_URL_KEY]: url } : {});
+        __clearOfflineVaultCache();
+        clearAuthorizedBlobCache();
+        setStoredServer(url);
+        void DailyReminders.clearSession().catch(() => {});
+        void AppLock.clearVaultEntries({ preserveServerUrl: url }).catch(() => {});
+      } else {
+        setSessionToken(null);
+        setStoredHousehold(null);
+        setStoredServerUrl(url);
+        setStoredServer(url);
+        clearAllOfflineData();
+        clearAuthorizedBlobCache();
+      }
       qc.clear();
     },
     [qc],

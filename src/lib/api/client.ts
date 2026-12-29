@@ -130,6 +130,7 @@ export async function apiRequest<T = unknown>(path: string, opts: RequestOptions
       headers,
       body,
       credentials: 'same-origin',
+      cache: isNativeApp() ? 'no-store' : undefined,
       signal: opts.signal,
     });
   } catch (e) {
@@ -207,6 +208,7 @@ export async function authorizedBlobUrl(url: string, signal?: AbortSignal): Prom
   const res = await fetch(fetchUrl, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
     credentials: 'same-origin',
+    cache: isNativeApp() ? 'no-store' : undefined,
     signal,
   });
   if (!res.ok) throw new ApiError(res.status, 'file request failed');

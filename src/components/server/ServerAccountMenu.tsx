@@ -1,6 +1,7 @@
 /** The signed-in person's menu: who they are, which household, settings links, and signing out. */
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bell, Bot, Check, ChevronDown, Home, Inbox, LogOut, Server, ShieldCheck, Users } from 'lucide-react';
+import { Bell, Bot, Check, ChevronDown, Home, Inbox, Lock, LogOut, Server, ShieldCheck, Users } from 'lucide-react';
 import { useNostrLogin } from '@nostrify/react/login';
 
 import { Badge } from '@/components/ui/badge';
@@ -16,11 +17,27 @@ import {
 import { useServerSession } from '@/contexts/ServerSessionContext';
 import { useDrafts } from '@/hooks/server/useDrafts';
 import { isNativeApp } from '@/lib/api/server';
+import { AppLock } from '@/lib/capacitor/appLockPlugin';
 
 export function ServerAccountMenu() {
   const { profile, households, household, setHousehold, signOut, setServerUrl } = useServerSession();
   const { data: drafts = [] } = useDrafts();
   const { logins, removeLogin } = useNostrLogin();
+  const native = isNativeApp();
+  const [pinEnabled, setPinEnabled] = useState(false);
+
+  const refreshLockState = () => {
+    if (!native) return;
+    void AppLock.getState()
+      .then((state) => setPinEnabled(state.pinEnabled))
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    refreshLockState();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [native]);
+
   if (!profile) return null;
 
   const fullSignOut = async () => {
@@ -33,7 +50,7 @@ export function ServerAccountMenu() {
   const hasDrafts = drafts.length > 0;
 
   return (
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={(open) => { if (open) refreshLockState(); }}>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" className="relative gap-1 sm:gap-2 rounded-full pl-1 pr-1.5 sm:pr-3 h-9 shrink-0" aria-label="Account menu">
           <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-primary/15 text-primary text-sm font-semibold">
@@ -100,7 +117,12 @@ export function ServerAccountMenu() {
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        {isNativeApp() && (
+        {native && pinEnabled && (
+          <DropdownMenuItem onClick={() => void AppLock.lockNow().catch(() => {})}>
+            <Lock className="h-4 w-4 mr-2" />Lock app
+          </DropdownMenuItem>
+        )}
+        {native && (
           <DropdownMenuItem onClick={() => setServerUrl(null)}>
             <Server className="h-4 w-4 mr-2" />Change server
           </DropdownMenuItem>

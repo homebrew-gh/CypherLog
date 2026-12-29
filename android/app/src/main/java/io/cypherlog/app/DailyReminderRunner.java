@@ -1,6 +1,7 @@
 package io.cypherlog.app;
 
 import android.Manifest;
+import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -138,7 +139,15 @@ final class DailyReminderRunner {
       NotificationManager.IMPORTANCE_DEFAULT
     );
     channel.setDescription("Daily summary of upcoming and overdue CypherLog items");
+    channel.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
     nm.createNotificationChannel(channel);
+  }
+
+  static void cancelNotification(Context context) {
+    if (context == null) {
+      return;
+    }
+    NotificationManagerCompat.from(context.getApplicationContext()).cancel(NOTIFICATION_ID);
   }
 
   static boolean canPostNotifications(Context context) {
@@ -899,6 +908,25 @@ final class DailyReminderRunner {
       if (offlineFallback) {
         builder.setSubText("Offline cache");
       }
+    }
+
+    if (AppLockManager.isPinEnabled(context)) {
+      String publicText;
+      if (items.isEmpty()) {
+        publicText = "Daily reminder";
+      } else if (items.size() == 1) {
+        publicText = "1 reminder needs attention";
+      } else {
+        publicText = items.size() + " reminders need attention";
+      }
+      NotificationCompat.Builder publicBuilder = new NotificationCompat.Builder(context, CHANNEL_ID)
+        .setSmallIcon(R.drawable.ic_stat_cypherlog)
+        .setContentTitle("Cypher Log")
+        .setContentText(publicText)
+        .setVisibility(NotificationCompat.VISIBILITY_PUBLIC);
+      builder
+        .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+        .setPublicVersion(publicBuilder.build());
     }
 
     try {

@@ -7,15 +7,19 @@
  * Stored in localStorage, per server and household. The web app is served by the server itself,
  * so it doesn't keep these.
  */
+import { AppLock } from '@/lib/capacitor/appLockPlugin';
 import type { FileInput, RecordLink, RecordType, ServerRecord, Visibility } from './records';
-import { serverBase } from './server';
+import { isNativeApp, serverBase } from './server';
 
-const PREFIX = 'cypherlog:offline:';
-const scope = () => `${PREFIX}${serverBase() ?? ''}:`;
+export const OFFLINE_PREFIX = 'cypherlog:offline:';
+const scope = () => `${OFFLINE_PREFIX}${serverBase() ?? ''}:`;
+
+const nativeOfflineCache = new Map<string, string>();
 
 function read<T>(key: string, fallback: T): T {
   try {
-    const raw = localStorage.getItem(scope() + key);
+    const fullKey = scope() + key;
+    const raw = isNativeApp() ? (nativeOfflineCache.get(fullKey) ?? null) : localStorage.getItem(fullKey);
     return raw ? (JSON.parse(raw) as T) : fallback;
   } catch {
     return fallback;
@@ -24,8 +28,20 @@ function read<T>(key: string, fallback: T): T {
 
 function write(key: string, value: unknown): void {
   try {
-    if (value === undefined) localStorage.removeItem(scope() + key);
-    else localStorage.setItem(scope() + key, JSON.stringify(value));
+    const fullKey = scope() + key;
+    if (isNativeApp()) {
+      if (value === undefined) {
+        nativeOfflineCache.delete(fullKey);
+        void AppLock.setVaultItems({ entries: { [fullKey]: null } }).catch(() => {});
+      } else {
+        const serialized = JSON.stringify(value);
+        nativeOfflineCache.set(fullKey, serialized);
+        void AppLock.setVaultItems({ entries: { [fullKey]: serialized } }).catch(() => {});
+      }
+      return;
+    }
+    if (value === undefined) localStorage.removeItem(fullKey);
+    else localStorage.setItem(fullKey, JSON.stringify(value));
   } catch {
     // Storage full: the copy is only a convenience; the outbox is small.
   }
@@ -38,6 +54,50 @@ function changed() {
 export function onOfflineChange(f: () => void): () => void {
   listeners.add(f);
   return () => listeners.delete(f);
+}
+
+/** Populate the in-memory native offline cache from the decrypted Android vault snapshot. */
+export function __hydrateOfflineVault(entries: Record<string, string>): void {
+  nativeOfflineCache.clear();
+  for (const [key, value] of Object.entries(entries)) {
+    if (key.startsWith(OFFLINE_PREFIX) && typeof value === 'string') {
+      nativeOfflineCache.set(key, value);
+    }
+  }
+  changed();
+}
+
+/** Clear the in-memory native offline cache on vault lock or wipe without touching disk. */
+export function __clearOfflineVaultCache(): void {
+  nativeOfflineCache.clear();
+  changed();
+}
+
+/** Clear all offline snapshots, outbox entries, and conflicts (used on sign-out or server switch). */
+export function clearAllOfflineData(): void {
+  if (isNativeApp()) {
+    const removals: Record<string, null> = {};
+    for (const key of nativeOfflineCache.keys()) {
+      removals[key] = null;
+    }
+    nativeOfflineCache.clear();
+    if (Object.keys(removals).length > 0) {
+      void AppLock.setVaultItems({ entries: removals }).catch(() => {});
+    }
+    changed();
+    return;
+  }
+  const toRemove: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key && key.startsWith(OFFLINE_PREFIX)) {
+      toRemove.push(key);
+    }
+  }
+  for (const key of toRemove) {
+    localStorage.removeItem(key);
+  }
+  changed();
 }
 
 // ---- last copy of what the server sent ------------------------------------------------------

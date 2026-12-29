@@ -14,6 +14,7 @@ import { AppProvider } from '@/components/AppProvider';
 import { UserPreferencesProvider } from '@/contexts/UserPreferencesContext';
 import { AppConfig } from '@/contexts/AppContext';
 import { ServerSync } from '@/components/server/ServerSync';
+import { NativeVaultGate } from '@/components/NativeVaultGate';
 import { ServerSessionProvider } from '@/contexts/ServerSessionContext';
 import { DEFAULT_RELAY_METADATA_ENTRIES } from '@/lib/defaultAppRelays';
 import { useApplyColorTheme } from '@/hooks/useColorTheme';
@@ -55,23 +56,25 @@ export function App() {
     <UnheadProvider head={head}>
       <AppProvider storageKey="nostr:app-config" defaultConfig={defaultConfig}>
         <QueryClientProvider client={queryClient}>
-          <ServerSessionProvider>
-            <NostrLoginProvider storageKey='nostr:login'>
-              <NostrProvider>
-                <UserPreferencesProvider>
-                  <TooltipProvider>
-                    <ColorThemeManager />
-                    <Toaster />
-                    <ServerSync />
-                    <PWAManager />
-                    <Suspense>
-                      <AppRouter />
-                    </Suspense>
-                  </TooltipProvider>
-                </UserPreferencesProvider>
-              </NostrProvider>
-            </NostrLoginProvider>
-          </ServerSessionProvider>
+          <NativeVaultGate>
+            <ServerSessionProvider>
+              <NostrLoginProvider storageKey='nostr:login'>
+                <NostrProvider>
+                  <UserPreferencesProvider>
+                    <TooltipProvider>
+                      <ColorThemeManager />
+                      <Toaster />
+                      <ServerSync />
+                      <PWAManager />
+                      <Suspense>
+                        <AppRouter />
+                      </Suspense>
+                    </TooltipProvider>
+                  </UserPreferencesProvider>
+                </NostrProvider>
+              </NostrLoginProvider>
+            </ServerSessionProvider>
+          </NativeVaultGate>
         </QueryClientProvider>
       </AppProvider>
     </UnheadProvider>

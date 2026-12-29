@@ -138,6 +138,7 @@ public class AmberSignerPlugin extends Plugin {
       intent.putExtra("permissions", permissionsJson);
       attachAmberUriPayloadFix(intent);
       attachNoAnimation(intent);
+      AppLockManager.getInstance(getContext()).suppressNextBackgroundLock();
       startActivityForResult(call, intent, "getPublicKeyResult");
       suppressHostTransitionAnimation();
     } catch (Exception e) {
@@ -204,6 +205,7 @@ public class AmberSignerPlugin extends Plugin {
       intent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
       attachAmberUriPayloadFix(intent);
       attachNoAnimation(intent);
+      AppLockManager.getInstance(getContext()).suppressNextBackgroundLock();
       startActivityForResult(call, intent, "signEventResult");
       suppressHostTransitionAnimation();
     } catch (Exception e) {
@@ -298,6 +300,7 @@ public class AmberSignerPlugin extends Plugin {
       intent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
       attachAmberUriPayloadFix(intent);
       attachNoAnimation(intent);
+      AppLockManager.getInstance(getContext()).suppressNextBackgroundLock();
       startActivityForResult(call, intent, callbackName);
       suppressHostTransitionAnimation();
     } catch (Exception e) {

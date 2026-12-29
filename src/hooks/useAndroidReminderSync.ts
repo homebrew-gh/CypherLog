@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useServerSession } from '@/contexts/ServerSessionContext';
 import { toDailyReminderItem, useAttentionItems } from '@/hooks/useAttentionItems';
 import { getSessionToken, getStoredServerUrl } from '@/lib/api/server';
@@ -19,6 +19,16 @@ export function AndroidReminderSync() {
     projectHorizonDays: CACHE_HORIZON_DAYS,
   });
   const lastSignatureRef = useRef<string | null>(null);
+  const [configEpoch, setConfigEpoch] = useState(0);
+
+  useEffect(() => {
+    const onConfigChanged = () => {
+      lastSignatureRef.current = null;
+      setConfigEpoch((n) => n + 1);
+    };
+    window.addEventListener('cypherlog:reminders-config-changed', onConfigChanged);
+    return () => window.removeEventListener('cypherlog:reminders-config-changed', onConfigChanged);
+  }, []);
 
   useEffect(() => {
     if (!slug || isLoading) return;
@@ -45,7 +55,7 @@ export function AndroidReminderSync() {
       lastSignatureRef.current = null;
       logger.warn('[AndroidReminderSync]', err);
     });
-  }, [slug, isLoading, items]);
+  }, [slug, isLoading, items, configEpoch]);
 
   return null;
 }

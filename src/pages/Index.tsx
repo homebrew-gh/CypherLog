@@ -452,10 +452,16 @@ const Index = () => {
                       Manage &amp; Reorder Sections
                     </DropdownMenuItem>
                     {isNativeApp() && (
-                      <DropdownMenuItem onClick={() => openSettings('reminders')}>
-                        <Bell className="h-4 w-4 mr-2" />
-                        Daily Reminders
-                      </DropdownMenuItem>
+                      <>
+                        <DropdownMenuItem onClick={() => openSettings('reminders')}>
+                          <Bell className="h-4 w-4 mr-2" />
+                          Daily Reminders
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => openSettings('security')}>
+                          <Shield className="h-4 w-4 mr-2" />
+                          App Lock &amp; Security
+                        </DropdownMenuItem>
+                      </>
                     )}
                     <DropdownMenuSeparator />
                     <DropdownMenuLabel>Quick Reference</DropdownMenuLabel>

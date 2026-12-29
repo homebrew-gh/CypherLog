@@ -90,6 +90,12 @@ public class NativeChromePlugin extends Plugin {
 
           // Keep edge-to-edge while lifting the WebView above the soft keyboard.
           view.setPadding(0, 0, 0, imeVisible ? Math.max(0, ime.bottom) : 0);
+          AppLockManager.getInstance(activity).onSystemBarInsetsChanged(
+            sysBars.top,
+            sysBars.right,
+            imeVisible ? 0 : sysBars.bottom,
+            sysBars.left
+          );
 
           float rawDensity = activity.getResources().getDisplayMetrics().density;
           float density = rawDensity <= 0f ? 1f : rawDensity;
@@ -131,6 +137,10 @@ public class NativeChromePlugin extends Plugin {
       backPressedCallback = new OnBackPressedCallback(true) {
         @Override
         public void handleOnBackPressed() {
+          if (AppLockManager.getInstance(activity).isLocked()) {
+            activity.moveTaskToBack(true);
+            return;
+          }
           if (hasListeners("backButton")) {
             WebView webView = getBridge() != null ? getBridge().getWebView() : null;
             JSObject payload = new JSObject();

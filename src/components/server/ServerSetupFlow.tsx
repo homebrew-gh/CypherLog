@@ -351,8 +351,8 @@ export function ServerSetupFlow({
       {pendingAddress ? (
         <div className="space-y-4">
           <div className="rounded-lg border bg-muted/40 p-3 space-y-1">
-            <p className="text-sm font-medium text-foreground">
-              Connect to <span className="font-mono break-all">{pendingAddress}</span>?
+            <p className="text-sm font-medium text-foreground break-words">
+              Connect to <span className="font-mono break-words">{pendingAddress}</span>?
             </p>
             {mode === 'change-server' && (
               <p className="text-xs text-muted-foreground">

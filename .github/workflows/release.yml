@@ -1,4 +1,4 @@
-# Build a Cypher Log release and publish it on GitHub: the signed Android APK and the StartOS
+# Build a CypherLog release and publish it on GitHub: the signed Android APK and the StartOS
 # package for x86_64 and aarch64 (arm boxes such as a Raspberry Pi).
 #
 # Run it from the Actions tab: Release > Run workflow, on main. The version comes from
@@ -260,7 +260,7 @@ jobs:
           } > "$RUNNER_TEMP/notes.md"
           args=(release create "$TAG" ./*
             --target "$GITHUB_SHA"
-            --title "Cypher Log $VERSION"
+            --title "CypherLog $VERSION"
             --notes-file "$RUNNER_TEMP/notes.md")
           [[ -z "$NOTES_INPUT" ]] && args+=(--generate-notes)
           [[ "$PRERELEASE" == "true" ]] && args+=(--prerelease)

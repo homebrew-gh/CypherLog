@@ -23,9 +23,9 @@ const FAQ_ITEMS = [
       'On your own CypherLog server, usually the CypherLog package on your StartOS box. Your records and attachments (receipts, manuals, photos) live in one database and one folder there, and nowhere else. The web app and the Android app read and write directly through that server.',
   },
   {
-    question: 'What can I track with Cypher Log?',
+    question: 'What can I track with CypherLog?',
     answer:
-      'Your property and home essentials (shutoff locations, Wi-Fi details, emergency contacts), rooms and home features; appliances and possessions (My Stuff); vehicles (cars, boats, planes, farm equipment) with mileage and hours tracking; maintenance schedules and completion logs; companies and service providers with work logs and invoices; warranties; pets and vet visits; and home improvement projects with a progress diary, tasks, materials, expenses, and research notes.',
+      'Your property and home essentials (shutoff locations, Wi-Fi details, emergency contacts), rooms and home features; appliances and possessions (My Stuff); vehicles (cars, boats, planes, farm equipment) with mileage and hours tracking; maintenance schedules and completion logs; utility bills and meter readings (electric, gas, water, propane, solar) with usage trends; companies and service providers with work logs and invoices; warranties; pets and vet visits; and home improvement projects with a progress diary, tasks, materials, expenses, and research notes.',
   },
   {
     question: 'How does the Needs Attention dashboard work?',
@@ -35,10 +35,10 @@ const FAQ_ITEMS = [
   {
     question: 'How do notifications and reminders work?',
     answer:
-      'Cypher Log offers two independent options: on the Android app, open Menu → Daily Reminders (or Settings → Reminders) for an on-device daily digest at your chosen time with a configurable lookahead window. It tries a quick server check when reachable and falls back automatically to your offline cache so you do not need an always-on VPN. For server-side alerts across any device, open Household & Server → Alerts to configure Email, Shoutrrr (Telegram, Discord, Pushover, Slack, ntfy, Gotify), Webhook, or Nostr DM channels — those alerts use generic reminder text so private record details never leave your server.',
+      'CypherLog offers two independent options: on the Android app, open Menu → Daily Reminders (or Settings → Reminders) for an on-device daily digest at your chosen time with a configurable lookahead window. It tries a quick server check when reachable and falls back automatically to your offline cache so you do not need an always-on VPN. For server-side alerts across any device, open Household & Server → Alerts to configure Email, Shoutrrr (Telegram, Discord, Pushover, Slack, ntfy, Gotify), Webhook, or Nostr DM channels — those alerts use generic reminder text so private record details never leave your server.',
   },
   {
-    question: 'Can I connect an AI assistant (MCP) to Cypher Log?',
+    question: 'Can I connect an AI assistant (MCP) to CypherLog?',
     answer:
       'Yes. Your CypherLog server includes an MCP endpoint at /mcp. Open Household & Server → Tokens & AI to create an MCP token and copy a ready-to-use JSON configuration for clients like Claude or Cursor. MCP assistants can search and read your household records and propose new records or edits as Drafts in your approval inbox — nothing changes until you approve it. For scripts that need direct writes, create a Personal API token instead.',
   },
@@ -50,12 +50,12 @@ const FAQ_ITEMS = [
   {
     question: 'How do I search across everything quickly?',
     answer:
-      'Use the search button in the header or press Cmd+K (Ctrl+K on Windows/Linux) to search across appliances, rooms, vehicles, maintenance schedules, warranties, companies, pets, vet visits, projects, and tasks. You can also toggle archived records and jump straight to Quick Actions to add new items.',
+      'Use the search button in the header or press Cmd+K (Ctrl+K on Windows/Linux) to search across appliances, rooms, vehicles, maintenance schedules, utility bills, warranties, companies, pets, vet visits, projects, and tasks. You can also toggle archived records and jump straight to Quick Actions to add new items.',
   },
   {
     question: 'How do I sign in?',
     answer:
-      'Sign in with a username and password, or optionally with a Nostr signer (browser extension, remote bunker, or Amber on Android). When using a Nostr signer, you sign a one-time challenge — your private key never leaves the signer and is never sent to or pasted into Cypher Log.',
+      'Sign in with a username and password, or optionally with a Nostr signer (browser extension, remote bunker, or Amber on Android). When using a Nostr signer, you sign a one-time challenge — your private key never leaves the signer and is never sent to or pasted into CypherLog.',
   },
   {
     question: 'How do I get an account?',
@@ -68,14 +68,19 @@ const FAQ_ITEMS = [
       'Yes. A household supports owners, contributors who can add and edit records, and readers. One account can belong to more than one household and switch between them from the account menu.',
   },
   {
-    question: 'Can I use Cypher Log on several devices?',
+    question: 'Can I use CypherLog on several devices?',
     answer:
       'Yes. Sign in on each device with the same account. Changes sync automatically while the app is open, and you can review or revoke remembered browsers and sessions under Household & Server → Account.',
   },
   {
     question: 'What happens when my phone is offline?',
     answer:
-      'The Android app keeps an offline copy of your records and lets you keep editing without a connection. Your changes wait on the phone and sync when you reconnect. If someone else changed the same record meanwhile, the app shows both versions side by side so you choose which to keep; nothing is lost until you choose.',
+      'The Android app keeps an offline copy of your records and lets you keep editing without a connection. Your changes wait on the phone and sync when you reconnect. Cached records and unsent edits stay on the phone if you change the server address (for example, from a .local address to StartTunnel), and signing in as a different account asks before dropping unsent edits. If someone else changed the same record meanwhile, the app shows both versions side by side so you choose which to keep; nothing is lost until you choose.',
+  },
+  {
+    question: 'How is my data protected on Android?',
+    answer:
+      'The Android app keeps its local cache, session token, and unsent offline edits inside an AES-256-GCM encrypted-at-rest vault. Under Settings → Security you can turn on an optional PIN or biometric app lock and configure lock timeout and screen privacy. Camera access is requested only when scanning your StartOS server address QR code, and decoding runs locally on the device with ZXing and no telemetry.',
   },
   {
     question: 'How do I back up my data?',
@@ -105,19 +110,19 @@ const FAQ_ITEMS = [
   {
     question: 'Can I see what I paid a company or for a project?',
     answer:
-      "Yes, if you use FiatLife on the same server. Link a payment to a company or project in FiatLife, and it shows on that page here, with what is left of the project's budget. You can add a receipt to each payment; receipts are kept only in Cypher Log. Each person connects the two apps once, in both, under Settings → Connected apps.",
+      "Yes, if you use FiatLife on the same server. Link a payment to a company or project in FiatLife, and it shows on that page here, with what is left of the project's budget. You can add a receipt to each payment; receipts are kept only in CypherLog. Each person connects the two apps once, in both, under Settings → Connected apps.",
   },
   {
     question: 'Can I archive items instead of deleting them?',
     answer:
-      'Yes. Most records (appliances, vehicles, pets, warranties, maintenance, and projects) can be archived. Archived items stay hidden from the main views and can be included in global search (Cmd+K) or restored later.',
+      'Yes. Most records (appliances, vehicles, pets, warranties, maintenance, utility bills, and projects) can be archived. Archived items stay hidden from the main views and can be included in global search (Cmd+K) or restored later.',
   },
 ];
 
 const AUTH_SECURITY = {
   title: 'Sign-In Methods & Security',
   description:
-    'Choose the sign-in method that fits each member of your household. Cypher Log never asks you to paste a private key into the app.',
+    'Choose the sign-in method that fits each member of your household. CypherLog never asks you to paste a private key into the app.',
   methods: [
     {
       name: 'Username & Password',
@@ -137,7 +142,7 @@ const AUTH_SECURITY = {
       points: [
         'Sign in using a browser extension, remote bunker, or Amber on Android',
         'Your private key never leaves your signer or touches the server',
-        'Verify sensitive actions with a fresh signature prompt',
+        'Records belong to your account — losing a key never loses server records (your Nostr identity outside our apps can’t be recovered)',
         'Link or remove multiple keys under Household & Server → Account',
       ],
     },
@@ -154,9 +159,9 @@ const AUTH_SECURITY = {
 
 export function FAQ() {
   useSeoMeta({
-    title: 'FAQ - Cypher Log',
+    title: 'FAQ - CypherLog',
     description:
-      'Frequently asked questions about Cypher Log, your self-hosted household records, reminders, AI/MCP tokens, and security.',
+      'Frequently asked questions about CypherLog, your self-hosted household records, reminders, AI/MCP tokens, and security.',
   });
 
   return (
@@ -175,7 +180,7 @@ export function FAQ() {
             </Link>
             <Link to="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
               <Logo className="h-8 w-8" />
-              <span className="font-bold text-xl text-theme-heading">Cypher Log</span>
+              <span className="font-bold text-xl text-theme-heading">CypherLog</span>
             </Link>
           </div>
           <ThemeToggle />
@@ -193,7 +198,7 @@ export function FAQ() {
             Frequently Asked Questions
           </h1>
           <p className="text-muted-foreground">
-            How Cypher Log works, where your data lives, reminders, AI/MCP access, and security
+            How CypherLog works, where your data lives, reminders, AI/MCP access, and security
           </p>
         </div>
 

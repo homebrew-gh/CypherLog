@@ -9,11 +9,11 @@ import { AppFooter } from '@/components/AppFooter';
 
 export function Privacy() {
   useSeoMeta({
-    title: 'Privacy Policy - Cypher Log',
-    description: 'Privacy policy for Cypher Log, self-hosted household records.',
+    title: 'Privacy Policy - CypherLog',
+    description: 'Privacy policy for CypherLog, self-hosted household records.',
   });
 
-  const lastUpdated = 'December 22, 2026';
+  const lastUpdated = 'December 30, 2026';
 
   return (
     <div className="min-h-screen flex flex-col bg-theme-gradient tool-pattern-bg">
@@ -31,7 +31,7 @@ export function Privacy() {
             </Link>
             <Link to="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
               <Logo className="h-8 w-8" />
-              <span className="font-bold text-xl text-theme-heading">Cypher Log</span>
+              <span className="font-bold text-xl text-theme-heading">CypherLog</span>
             </Link>
           </div>
           <ThemeToggle />
@@ -63,7 +63,7 @@ export function Privacy() {
           </CardHeader>
           <CardContent className="space-y-3 text-sm text-amber-900 dark:text-amber-100">
             <p className="font-semibold">
-              Cypher Log is designed for household logistics stored on your own self-hosted server.
+              CypherLog is designed for household logistics stored on your own self-hosted server.
               It is not a password manager or encrypted vault for high-risk secrets.
             </p>
             <p>
@@ -79,7 +79,7 @@ export function Privacy() {
             <p>
               <strong>Keep your server and backups protected.</strong> Any self-hosted server can be misconfigured,
               lost, or accessed if credentials or backup drives are left unprotected.
-              The developers of Cypher Log accept <strong>no liability</strong> for data loss or unauthorized access on
+              The developers of CypherLog accept <strong>no liability</strong> for data loss or unauthorized access on
               servers you operate.
             </p>
           </CardContent>
@@ -89,10 +89,10 @@ export function Privacy() {
         <Card className="bg-card border-border mb-6">
           <CardContent className="pt-6 space-y-3 text-sm text-muted-foreground leading-relaxed">
             <p>
-              Cypher Log is household record-keeping software that you run yourself, usually as a package on your own StartOS box or other hardware you control. This page explains where your data goes and who can see it.
+              CypherLog is household record-keeping software that you run yourself, usually as a package on your own StartOS box or other hardware you control. This page explains where your data goes and who can see it.
             </p>
             <p>
-              <strong className="text-foreground">Key Point:</strong> The developers of Cypher Log run no cloud servers, analytics, or telemetry and never receive your data. Everything you enter stays on the server you or your household operate.
+              <strong className="text-foreground">Key Point:</strong> The developers of CypherLog run no cloud servers, analytics, or telemetry and never receive your data. Everything you enter stays on the server you or your household operate.
             </p>
           </CardContent>
         </Card>
@@ -103,7 +103,7 @@ export function Privacy() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-lg text-foreground">
                 <Globe className="h-5 w-5 text-primary shrink-0" />
-                How Cypher Log Works
+                How CypherLog Works
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-sm text-muted-foreground leading-relaxed">
@@ -112,7 +112,7 @@ export function Privacy() {
               </p>
               <ul className="list-disc list-inside space-y-2 ml-2">
                 <li>The server runs on hardware you control</li>
-                <li>There is no Cypher Log cloud service, central account system, or telemetry</li>
+                <li>There is no CypherLog cloud service, central account system, or telemetry</li>
                 <li>The apps communicate only with your server, plus optional services you explicitly enable or trigger</li>
               </ul>
             </CardContent>
@@ -127,7 +127,7 @@ export function Privacy() {
             </CardHeader>
             <CardContent className="text-sm text-muted-foreground leading-relaxed">
               <p>
-                Everything you enter: property details and home essentials (shutoffs, emergency contacts, sitter sheet notes), rooms and features, appliances and possessions, vehicles, maintenance schedules and completion logs, companies and invoices, warranties, pets and vet visits, projects, and attached files. The server also stores what it needs to operate: accounts, households and member roles, sign-in sessions and remembered devices, notification channels, API/MCP tokens, pending drafts, and a change log so your devices stay in step.
+                Everything you enter: property details and home essentials (shutoffs, emergency contacts, sitter sheet notes), rooms and features, appliances and possessions, vehicles, maintenance schedules and completion logs, utility bills and meter readings, companies and invoices, warranties, pets and vet visits, projects, and attached files. The server also stores what it needs to operate: accounts, households and member roles, sign-in sessions and remembered devices, notification channels, API/MCP tokens, pending drafts, and a change log so your devices stay in step.
               </p>
             </CardContent>
           </Card>
@@ -141,10 +141,10 @@ export function Privacy() {
             </CardHeader>
             <CardContent className="space-y-3 text-sm text-muted-foreground leading-relaxed">
               <p>
-                Your data is stored on your server’s disk, readable by whoever administers that server. On StartOS it is included in system backups. The Android app also keeps an offline copy of your records and, if you enable Daily Reminders, a local upcoming-items cache and session token on the device so reminders work without an always-on VPN. Signing out or switching servers clears those local copies.
+                Your data is stored on your server’s disk, readable by whoever administers that server. On StartOS it is included in system backups. On Android, the app keeps its offline record copy, unsent edits, session token, and (if you enable Daily Reminders) a local upcoming-items cache inside an encrypted-at-rest local vault protected by the device key or an optional PIN/biometric app lock. Signing out clears those local copies. Changing the server address keeps offline records and unsent edits on the device, and signing in as a different account asks before dropping unsent edits.
               </p>
               <p>
-                Traffic between the apps and your server is encrypted in transit over HTTPS. Data on the server’s disk is not encrypted by Cypher Log itself; protect your server hardware, accounts, and backups accordingly.
+                Traffic between the apps and your server is encrypted in transit over HTTPS. Data on the server’s disk is not encrypted by CypherLog itself; protect your server hardware, accounts, and backups accordingly.
               </p>
             </CardContent>
           </Card>
@@ -177,14 +177,15 @@ export function Privacy() {
             </CardHeader>
             <CardContent className="space-y-3 text-sm text-muted-foreground leading-relaxed">
               <p>
-                Cypher Log itself sends your records to no third party. External connections happen only for features you explicitly configure or trigger:
+                CypherLog itself sends your records to no third party. External connections happen only for features you explicitly configure or trigger:
               </p>
               <ul className="list-disc list-inside space-y-2 ml-2">
                 <li>Your Nostr signer (if you choose Nostr sign-in) sees only the sign-in or step-up challenge it signs</li>
+                <li>Android camera QR scanning decodes server addresses locally on the device using ZXing and sends nothing to any third party</li>
                 <li>Notification channels you add (Email, Shoutrrr, Webhook, or Nostr DM) receive only generic reminder text — no private record content leaves your server</li>
                 <li>AI assistants or scripts receive only the access granted by the MCP or API token you create</li>
                 <li>Currency exchange rates in Settings are fetched directly from public rate APIs only when you click to refresh them</li>
-                <li>FiatLife, if you connect it, is asked by your server for the payments you linked to a company or project, and can look up their names; receipts you add stay in Cypher Log</li>
+                <li>FiatLife, if you connect it, is asked by your server for the payments you linked to a company or project, and can look up their names; receipts you add stay in CypherLog</li>
                 <li>External links you save on records open only when you click them</li>
               </ul>
               <p>
@@ -233,7 +234,7 @@ export function Privacy() {
             </CardHeader>
             <CardContent className="space-y-4 text-sm text-amber-900 dark:text-amber-100">
               <p>
-                Cypher Log is provided &quot;AS IS&quot; without warranty of any kind, express or implied. The developers and contributors of Cypher Log:
+                CypherLog is provided &quot;AS IS&quot; without warranty of any kind, express or implied. The developers and contributors of CypherLog:
               </p>
               <ul className="list-disc list-inside space-y-2 ml-2">
                 <li>Make no guarantees about the security, reliability, or availability of the application</li>
@@ -253,7 +254,7 @@ export function Privacy() {
                 <li>Securing your devices and browser</li>
               </ul>
               <p>
-                If you do not agree with these terms, do not use Cypher Log.
+                If you do not agree with these terms, do not use CypherLog.
               </p>
             </CardContent>
           </Card>
@@ -265,7 +266,7 @@ export function Privacy() {
             </CardHeader>
             <CardContent className="text-sm text-muted-foreground leading-relaxed">
               <p>
-                We may update this privacy policy from time to time. Changes will be reflected on this page with an updated revision date. Continued use of Cypher Log after changes constitutes acceptance of the updated policy.
+                We may update this privacy policy from time to time. Changes will be reflected on this page with an updated revision date. Continued use of CypherLog after changes constitutes acceptance of the updated policy.
               </p>
             </CardContent>
           </Card>
@@ -277,7 +278,7 @@ export function Privacy() {
             </CardHeader>
             <CardContent className="space-y-3 text-sm text-muted-foreground leading-relaxed">
               <p>
-                Cypher Log is an open-source project. If you have questions about this privacy policy or how Cypher Log handles data, review the source code or open an issue on GitHub:
+                CypherLog is an open-source project. If you have questions about this privacy policy or how CypherLog handles data, review the source code or open an issue on GitHub:
               </p>
               <a
                 href="https://github.com/homebrew-gh/CypherLog"

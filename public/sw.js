@@ -1,6 +1,6 @@
 // CypherLog Service Worker
 // Version should be updated when deploying new versions
-const CACHE_VERSION = 'v9';
+const CACHE_VERSION = 'v10';
 const STATIC_CACHE = `cypherlog-static-${CACHE_VERSION}`;
 const DYNAMIC_CACHE = `cypherlog-dynamic-${CACHE_VERSION}`;
 

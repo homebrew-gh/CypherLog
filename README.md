@@ -1,21 +1,21 @@
-# Cypher Log
+# CypherLog
 
-Your private home management hub. Track your property, appliances, vehicles, maintenance, warranties, service providers, pets and projects, on a server you run yourself.
+Your private home management hub. Track your property, appliances, vehicles, maintenance, utilities, warranties, service providers, pets and projects, on a server you run yourself.
 
 ## Features
 
-- **All-in-One Tracking**: property and rooms, appliances, vehicles, maintenance, companies and invoices, warranties, pets and vet visits, projects
+- **All-in-One Tracking**: property and rooms, appliances, vehicles, maintenance, utilities, companies and invoices, warranties, pets and vet visits, projects
 - **Self-Hosted**: your records and attachments live on your own CypherLog server, usually a StartOS package
 - **Households**: invite family members as owners, contributors or readers; belong to more than one household
-- **Nostr Sign-In**: sign in with a NIP-07 extension, a NIP-46 bunker or Amber on Android; your nsec never leaves your signer. Username and password accounts are there for members without Nostr
+- **Password & Optional Nostr Sign-In**: sign in with a username and password (kept in your password manager), or optionally link a NIP-07 extension, NIP-46 bunker, or Amber on Android — your private key never leaves your signer
 - **Payments from FiatLife**: with [FiatLife](https://github.com/homebrew-gh/fiatlife) on the same server, companies and projects list the payments linked to them, and keep their receipts
-- **Web and Android**: the server serves the web app; the Android app keeps working offline and syncs when it reconnects
+- **Web and Android**: the server serves the web app; the Android app supports local QR server setup, offline sync, and optional PIN/biometric app lock with an encrypted-at-rest local vault
 
 ## Getting Started
 
 ### StartOS
 
-Build and sideload the package, then run **Create First Account**. See [packages/start9/README.md](packages/start9/README.md).
+Sideload the package, and StartOS prompts you to run **Create First Account** before starting it. See the [Get started guide](https://scrappletown.com/get-started) and [packages/start9/README.md](packages/start9/README.md).
 
 ```bash
 cd packages/start9 && npm ci && make x86-import
@@ -48,7 +48,7 @@ cd server && cargo test && cargo clippy --all-targets -- -D warnings
 
 ## Technology Stack
 
-Cypher Log is built with the following open source technologies:
+CypherLog is built with the following open source technologies:
 
 ### Core Framework
 
@@ -128,7 +128,7 @@ Cypher Log is built with the following open source technologies:
 
 The CypherLog server (`server/`) is a Rust service built on the shared [homebrew-server](https://github.com/homebrew-gh/homebrew-server) crate (accounts, Nostr and password sign-in, households, the change feed, files and backups). CypherLog's own records and their schema are described in [SCHEMA.md](./SCHEMA.md); the milestones of the move off Nostr relays are in [MILESTONES.md](./MILESTONES.md).
 
-Before version 0.2, Cypher Log stored records as custom Nostr events on relays; [NIP.md](./NIP.md) documents those kinds. The relay-era code is switched off and will be removed.
+Before version 0.2, CypherLog stored records as custom Nostr events on relays; [NIP.md](./NIP.md) documents those kinds. The relay-era code has been removed.
 
 ## Project Structure
 
@@ -174,7 +174,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## Support
 
-If you find Cypher Log useful, consider supporting development:
+If you find CypherLog useful, consider supporting development:
 
 - Star this repository
 - Share with others who might benefit

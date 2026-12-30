@@ -1,4 +1,4 @@
-// Cypher Log Service Worker
+// CypherLog Service Worker
 // Version should be updated when deploying new versions
 const CACHE_VERSION = 'v9';
 const STATIC_CACHE = `cypherlog-static-${CACHE_VERSION}`;
@@ -261,7 +261,7 @@ self.addEventListener('push', (event) => {
       },
     };
     event.waitUntil(
-      self.registration.showNotification(data.title || 'Cypher Log', options)
+      self.registration.showNotification(data.title || 'CypherLog', options)
     );
   }
 });

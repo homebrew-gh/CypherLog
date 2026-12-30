@@ -6,7 +6,6 @@ import {
   ArchiveRestore,
   ArrowLeft,
   ArrowRight,
-  Bot,
   Building2,
   Edit,
   Plus,
@@ -275,42 +274,29 @@ export function DesktopUtilitiesWorkspace({ scrollTarget }: DesktopUtilitiesWork
             <Skeleton className="h-64 rounded-xl" />
           </div>
         ) : readings.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-border bg-card/50 p-10 text-center space-y-4 max-w-xl mx-auto mt-6">
-            <div className="mx-auto h-12 w-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
-              <Zap className="h-6 w-6" />
-            </div>
-            <div className="space-y-1.5">
-              <h2 className="text-lg font-semibold text-foreground">Track your home utilities</h2>
-              <p className="text-sm text-muted-foreground">
-                Log electric, gas, water, propane, or solar meter readings to compare daily usage averages, catch spikes, and track optional bill totals for trend analysis.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-              <Button onClick={openCreate}>
-                <Plus className="h-4 w-4 mr-1.5" />
-                Log First Bill
-              </Button>
-              <Button variant="outline" asChild>
-                <Link to="/household?tab=drafts">
-                  <Bot className="h-4 w-4 mr-1.5" />
-                  Open Drafts Inbox
-                </Link>
-              </Button>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Connected AI assistants and Plop workflows submit utility bills to your Drafts Inbox for review before saving.
+          <div className="rounded-2xl border border-dashed border-border bg-card/50 p-10 text-center space-y-3 max-w-xl mx-auto mt-6">
+            <Zap className="h-9 w-9 text-primary/40 mx-auto" />
+            <p className="text-sm text-muted-foreground">
+              No utility bills yet. Log electric, gas, water, or solar readings to track usage and costs.
             </p>
+            <Button size="sm" onClick={openCreate}>
+              <Plus className="h-3.5 w-3.5 mr-1.5" />
+              Add a utility bill
+            </Button>
           </div>
         ) : viewReadings.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-card/40 p-8 text-center space-y-2">
-            <p className="text-sm font-medium text-foreground">
-              {showArchived ? 'No archived utility bills.' : 'No active utility bills yet.'}
-            </p>
-            {showArchived && (
-              <Button variant="outline" size="sm" onClick={() => setShowArchived(false)}>
-                View Active Bills
-              </Button>
-            )}
+          <div className="rounded-xl border border-dashed border-border bg-card/40 p-8 text-center space-y-3">
+            <p className="text-sm text-muted-foreground">No utility bills match your filters.</p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setSelectedType('all');
+                setShowArchived(false);
+              }}
+            >
+              Clear filters
+            </Button>
           </div>
         ) : effectiveType === 'all' && !showArchived ? (
           <>

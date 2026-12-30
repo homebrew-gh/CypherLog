@@ -2,12 +2,10 @@
  * MobileUtilitiesWorkspace - Flush hairline mobile workspace for Utilities (< 1024px)
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   Archive,
   ArrowLeft,
-  Bot,
   Building2,
   ChevronRight,
   Plus,
@@ -228,39 +226,34 @@ export function MobileUtilitiesWorkspace({ scrollTarget }: MobileUtilitiesWorksp
             <Skeleton className="h-44 rounded-xl" />
           </div>
         ) : readings.length === 0 ? (
-          <div className="m-3 rounded-xl border border-dashed border-border bg-card/50 p-6 text-center space-y-3">
-            <div className="mx-auto h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-              <Zap className="h-5 w-5" />
-            </div>
-            <div className="space-y-1">
-              <h3 className="text-sm font-semibold text-foreground">Track home utilities</h3>
-              <p className="text-xs text-muted-foreground">
-                Log electric, gas, water, or solar bills to spot usage trends and spikes. Agent/Plop drafts arrive in Drafts Inbox.
-              </p>
-            </div>
-            <div className="flex flex-col gap-2">
-              <Button size="sm" onClick={openCreate}>
-                <Plus className="h-3.5 w-3.5 mr-1" />
-                Log First Bill
-              </Button>
-              <Button size="sm" variant="outline" asChild>
-                <Link to="/household?tab=drafts">
-                  <Bot className="h-3.5 w-3.5 mr-1" />
-                  Drafts Inbox
-                </Link>
-              </Button>
-            </div>
+          <div className="px-6 py-14 text-center space-y-3">
+            <Zap className="h-10 w-10 text-primary/35 mx-auto" />
+            <p className="text-sm text-muted-foreground">
+              No utility bills yet. Log electric, gas, water, or solar readings to track usage and costs.
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={openCreate}
+              className="border-primary/30 hover:bg-primary/10"
+            >
+              <Plus className="h-3.5 w-3.5 mr-1.5" />
+              Add a utility bill
+            </Button>
           </div>
         ) : viewReadings.length === 0 ? (
-          <div className="p-6 text-center space-y-2">
-            <p className="text-xs text-muted-foreground">
-              {showArchived ? 'No archived utility bills.' : 'No active utility bills yet.'}
-            </p>
-            {showArchived && (
-              <Button variant="outline" size="sm" onClick={() => setShowArchived(false)}>
-                View Active
-              </Button>
-            )}
+          <div className="px-6 py-12 text-center space-y-3">
+            <p className="text-sm text-muted-foreground">No utility bills match your filters.</p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setSelectedType('all');
+                setShowArchived(false);
+              }}
+            >
+              Clear filters
+            </Button>
           </div>
         ) : (
           <>

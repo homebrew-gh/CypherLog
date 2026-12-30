@@ -20,7 +20,7 @@ const LOGO_PATHS: Record<ColorTheme, { light: string; dark: string }> = {
  * Logo component with theme-specific cyberpunk neon styling.
  * Displays the appropriate logo based on the current color theme and dark/light mode.
  */
-export function Logo({ className = 'h-10 w-10', alt = 'Cypher Log' }: LogoProps) {
+export function Logo({ className = 'h-10 w-10', alt = 'CypherLog' }: LogoProps) {
   const { preferences } = useUserPreferences();
   const { theme } = useTheme();
   

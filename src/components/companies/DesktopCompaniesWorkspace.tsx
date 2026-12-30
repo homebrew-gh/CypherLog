@@ -509,7 +509,7 @@ export function DesktopCompaniesWorkspace({ scrollTarget }: DesktopCompaniesWork
               {hasFilters ? (
                 <>
                   <Search className="h-10 w-10 text-muted-foreground/40" />
-                  <p className="text-sm text-muted-foreground">No companies match the current filters.</p>
+                  <p className="text-sm text-muted-foreground">No companies match your filters.</p>
                   <Button
                     variant="outline"
                     size="sm"
@@ -526,12 +526,11 @@ export function DesktopCompaniesWorkspace({ scrollTarget }: DesktopCompaniesWork
                 <>
                   <Users className="h-10 w-10 text-primary/40" />
                   <p className="text-sm text-muted-foreground">
-                    Keep contact information, service history, and invoices for all your trusted companies and service
-                    providers.
+                    No companies yet. Keep contacts, notes, and work history for your service providers.
                   </p>
                   <Button size="sm" onClick={handleAddManually}>
                     <Plus className="h-3.5 w-3.5 mr-1.5" />
-                    Add Your First Service
+                    Add a company
                   </Button>
                 </>
               )}

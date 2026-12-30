@@ -921,7 +921,7 @@ final class DailyReminderRunner {
       }
       NotificationCompat.Builder publicBuilder = new NotificationCompat.Builder(context, CHANNEL_ID)
         .setSmallIcon(R.drawable.ic_stat_cypherlog)
-        .setContentTitle("Cypher Log")
+        .setContentTitle("CypherLog")
         .setContentText(publicText)
         .setVisibility(NotificationCompat.VISIBILITY_PUBLIC);
       builder

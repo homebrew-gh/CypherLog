@@ -30,6 +30,7 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PropertyAnchorBar } from '@/components/home/PropertyAnchorBar';
+import { GettingStartedCard } from '@/components/home/GettingStartedCard';
 import { MaintenanceDetailDialog } from '@/components/MaintenanceDetailDialog';
 import { MaintenanceDialog } from '@/components/MaintenanceDialog';
 import { PetCareDialog } from '@/components/pets/PetCareDialog';
@@ -508,6 +509,9 @@ export function DesktopHomeWorkspace({ onNavigateToTab, onAddTab }: DesktopHomeW
         </div>
       )}
 
+      {/* Web-only Getting started checklist */}
+      <GettingStartedCard />
+
       {/* No active sections yet */}
       {!hasActiveTabs ? (
         <div className="flex-1 flex items-center justify-center px-6 py-16">
@@ -516,7 +520,7 @@ export function DesktopHomeWorkspace({ onNavigateToTab, onAddTab }: DesktopHomeW
               <Sparkles className="h-7 w-7 text-primary" />
             </div>
             <div className="space-y-1.5">
-              <h3 className="text-xl font-semibold text-foreground">Get Started</h3>
+              <h3 className="text-xl font-semibold text-foreground">Add sections to your workspace</h3>
               <p className="text-sm text-muted-foreground">
                 Add sections to start tracking your home appliances, vehicles, maintenance schedules, warranties, and more.
               </p>

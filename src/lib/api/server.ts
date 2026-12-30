@@ -12,6 +12,9 @@ import { AppLock } from '@/lib/capacitor/appLockPlugin';
 export const SERVER_URL_KEY = 'cypherlog:server-url';
 export const TOKEN_KEY = 'cypherlog:session-token';
 export const HOUSEHOLD_KEY = 'cypherlog:household';
+export const LAST_USER_ID_KEY = 'cypherlog:last-user-id';
+export const LAST_USER_NAME_KEY = 'cypherlog:last-username';
+export const PREVIOUS_SERVER_URL_KEY = 'cypherlog:previous-server-url';
 
 const nativeCache = new Map<string, string>();
 
@@ -40,7 +43,14 @@ function writeKey(key: string, value: string | null): void {
 /** Populate the in-memory native cache from the decrypted Android vault snapshot. */
 export function __hydrateServerVault(entries: Record<string, string>): void {
   nativeCache.clear();
-  for (const key of [SERVER_URL_KEY, TOKEN_KEY, HOUSEHOLD_KEY]) {
+  for (const key of [
+    SERVER_URL_KEY,
+    TOKEN_KEY,
+    HOUSEHOLD_KEY,
+    LAST_USER_ID_KEY,
+    LAST_USER_NAME_KEY,
+    PREVIOUS_SERVER_URL_KEY,
+  ]) {
     const val = entries[key];
     if (typeof val === 'string' && val.length > 0) {
       nativeCache.set(key, val);
@@ -103,4 +113,28 @@ export function getStoredHousehold(): string | null {
 
 export function setStoredHousehold(slug: string | null): void {
   writeKey(HOUSEHOLD_KEY, slug);
+}
+
+export function getLastUserId(): string | null {
+  return readKey(LAST_USER_ID_KEY);
+}
+
+export function setLastUserId(userId: string | null): void {
+  writeKey(LAST_USER_ID_KEY, userId);
+}
+
+export function getLastUsername(): string | null {
+  return readKey(LAST_USER_NAME_KEY);
+}
+
+export function setLastUsername(username: string | null): void {
+  writeKey(LAST_USER_NAME_KEY, username);
+}
+
+export function getPreviousServerUrl(): string | null {
+  return readKey(PREVIOUS_SERVER_URL_KEY);
+}
+
+export function setPreviousServerUrl(url: string | null): void {
+  writeKey(PREVIOUS_SERVER_URL_KEY, url);
 }

@@ -263,7 +263,7 @@ export function AndroidRemindersPanel() {
           <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
           <AlertTitle className="text-sm">Android notifications are blocked</AlertTitle>
           <AlertDescription className="text-xs space-y-2 mt-1">
-            <p>Allow notifications for Cypher Log in Android system settings so daily digests can appear.</p>
+            <p>Allow notifications for CypherLog in Android system settings so daily digests can appear.</p>
             <Button
               type="button"
               variant="outline"

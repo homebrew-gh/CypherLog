@@ -5,23 +5,24 @@
  */
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, KeyRound, Loader2, LockKeyhole, Server, Home, UserPlus } from 'lucide-react';
+import { AlertTriangle, ChevronDown, KeyRound, Loader2, LockKeyhole, Home, UserPlus } from 'lucide-react';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Separator } from '@/components/ui/separator';
 import { Logo } from '@/components/Logo';
 import { AppFooter } from '@/components/AppFooter';
 import { LoginArea } from '@/components/auth/LoginArea';
 import { LoadingAnimation } from '@/components/LoadingAnimation';
+import { ServerSetupFlow } from '@/components/server/ServerSetupFlow';
 import { useServerSession } from '@/contexts/ServerSessionContext';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { nip19 } from 'nostr-tools';
 import { ApiError, ServerUnreachableError } from '@/lib/api/client';
-import { isNativeApp, normalizeServerUrl, getStoredServerUrl } from '@/lib/api/server';
+import { isNativeApp } from '@/lib/api/server';
 import {
   acceptInvitation,
   acceptInvitationSignedIn,
@@ -50,7 +51,7 @@ function Shell({ icon, title, description, children }: { icon: ReactNode; title:
         <div className="inline-flex items-center justify-center w-24 h-24 rounded-3xl mb-5 overflow-hidden shadow-xl bg-white/80 dark:bg-[#3a3a3a]">
           <Logo className="h-24 w-24 object-cover" />
         </div>
-        <h1 className="text-3xl font-bold text-theme-heading">Cypher Log</h1>
+        <h1 className="text-3xl font-bold text-theme-heading">CypherLog</h1>
       </div>
       <Card className="border-border shadow-lg">
         <CardHeader>
@@ -70,49 +71,6 @@ function ErrorLine({ text }: { text: string | null }) {
       <AlertTriangle className="h-4 w-4" />
       <AlertDescription>{text}</AlertDescription>
     </Alert>
-  );
-}
-
-/** Android, first run: which server holds this person's records. */
-function ServerAddress() {
-  const { setServerUrl } = useServerSession();
-  const [value, setValue] = useState(getStoredServerUrl() ?? '');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    const url = normalizeServerUrl(value);
-    if (!url) {
-      setError('Enter the address of your CypherLog server, like https://cypherlog.example.com');
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      const r = await fetch(`${url}/api/v1/health`, { signal: AbortSignal.timeout(15_000) });
-      if (!r.ok) throw new Error();
-      setServerUrl(url);
-    } catch {
-      setError('No CypherLog server answered at that address.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Shell icon={<Server className="h-5 w-5 text-primary" />} title="Your server" description="Cypher Log keeps your records on your own server. Enter its address.">
-      <form onSubmit={submit} className="space-y-4">
-        <div className="space-y-2">
-          <Label htmlFor="server-url">Server address</Label>
-          <Input id="server-url" inputMode="url" autoCapitalize="none" autoCorrect="off" placeholder="https://cypherlog.example.com" value={value} onChange={(e) => setValue(e.target.value)} />
-        </div>
-        <ErrorLine text={error} />
-        <Button type="submit" className="w-full" disabled={busy}>
-          {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Connect
-        </Button>
-      </form>
-    </Shell>
   );
 }
 
@@ -139,16 +97,32 @@ function PasswordForm({ onDone }: { onDone: () => void }) {
   return (
     <form onSubmit={submit} className="space-y-3">
       <div className="space-y-2">
-        <Label htmlFor="username">Username or email</Label>
-        <Input id="username" autoComplete="username" autoCapitalize="none" value={username} onChange={(e) => setUsername(e.target.value)} />
+        <Label htmlFor="username">Username</Label>
+        <Input
+          id="username"
+          name="username"
+          autoComplete="username"
+          autoCapitalize="none"
+          autoCorrect="off"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+        />
       </div>
       <div className="space-y-2">
         <Label htmlFor="password">Password</Label>
-        <Input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <Input
+          id="password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
       </div>
       <ErrorLine text={error} />
-      <Button type="submit" variant="outline" className="w-full" disabled={busy || !username || !password}>
-        {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <LockKeyhole className="h-4 w-4 mr-2" />}Sign in with password
+      <Button type="submit" className="w-full" disabled={busy || !username || !password}>
+        {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <LockKeyhole className="h-4 w-4 mr-2" />}
+        Sign in
       </Button>
     </form>
   );
@@ -196,11 +170,15 @@ function FinishAccount({ ticket, onDone }: { ticket: string; onDone: () => void 
 }
 
 function SignIn() {
-  const { refresh } = useServerSession();
+  const { refresh, serverUrl } = useServerSession();
   const { user } = useCurrentUser();
+  const native = isNativeApp();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [ticket, setTicket] = useState<string | null>(null);
+  const [nostrOpen, setNostrOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [changingServer, setChangingServer] = useState(false);
   const tried = useRef<string | null>(null);
 
   const nostrSignIn = async () => {
@@ -228,30 +206,99 @@ function SignIn() {
   useEffect(() => {
     if (user && tried.current !== user.pubkey) {
       tried.current = user.pubkey;
+      setNostrOpen(true);
       void nostrSignIn();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.pubkey]);
 
   if (ticket) return <FinishAccount ticket={ticket} onDone={() => void refresh()} />;
+  if (changingServer) {
+    return (
+      <ServerSetupFlow
+        mode="change-server"
+        onDone={() => setChangingServer(false)}
+        onCancel={() => setChangingServer(false)}
+      />
+    );
+  }
 
   return (
-    <Shell icon={<KeyRound className="h-5 w-5 text-primary" />} title="Sign in" description="Sign in with your Nostr key, or with a password if your household gave you one.">
-      <div className="space-y-3">
-        {user ? (
-          <Button className="w-full" onClick={() => void nostrSignIn()} disabled={busy}>
-            {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <KeyRound className="h-4 w-4 mr-2" />}Sign in with Nostr
-          </Button>
-        ) : (
-          <div className="flex justify-center"><LoginArea className="justify-center w-full" /></div>
-        )}
-        {user && <div className="flex justify-center"><LoginArea className="max-w-60" /></div>}
-        <ErrorLine text={error} />
-      </div>
-      <div className="flex items-center gap-3 text-xs text-muted-foreground">
-        <Separator className="flex-1" />or<Separator className="flex-1" />
-      </div>
+    <Shell
+      icon={<LockKeyhole className="h-5 w-5 text-primary" />}
+      title="Sign in"
+      description={
+        native
+          ? 'Use the username and password you saved when you set up CypherLog.'
+          : 'Sign in with your username and password.'
+      }
+    >
       <PasswordForm onDone={() => void refresh()} />
+
+      <div className="pt-2 border-t border-border space-y-2">
+        <Collapsible open={nostrOpen} onOpenChange={setNostrOpen}>
+          <CollapsibleTrigger asChild>
+            <button
+              type="button"
+              className="w-full flex items-center justify-between py-1 text-sm text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <span>Use a Nostr key instead</span>
+              <ChevronDown className={`h-4 w-4 transition-transform ${nostrOpen ? 'rotate-180' : ''}`} />
+            </button>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="space-y-3 pt-2">
+            {user ? (
+              <Button variant="outline" className="w-full" onClick={() => void nostrSignIn()} disabled={busy}>
+                {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <KeyRound className="h-4 w-4 mr-2" />}
+                Sign in with Nostr
+              </Button>
+            ) : (
+              <div className="flex justify-center">
+                <LoginArea className="justify-center w-full" />
+              </div>
+            )}
+            {user && (
+              <div className="flex justify-center">
+                <LoginArea className="max-w-60" />
+              </div>
+            )}
+            <ErrorLine text={error} />
+          </CollapsibleContent>
+        </Collapsible>
+
+        <Collapsible open={helpOpen} onOpenChange={setHelpOpen}>
+          <CollapsibleTrigger asChild>
+            <button
+              type="button"
+              className="w-full flex items-center justify-between py-1 text-sm text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <span>Can’t sign in?</span>
+              <ChevronDown className={`h-4 w-4 transition-transform ${helpOpen ? 'rotate-180' : ''}`} />
+            </button>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="pt-1.5">
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              On your server, stop CypherLog, run Reset an Account, start it again and open the link
+              it gives you.
+            </p>
+          </CollapsibleContent>
+        </Collapsible>
+      </div>
+
+      {native && serverUrl && (
+        <div className="pt-2 border-t border-border flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span className="font-mono truncate">{serverUrl}</span>
+          <Button
+            type="button"
+            variant="link"
+            size="sm"
+            className="h-auto p-0 text-xs shrink-0"
+            onClick={() => setChangingServer(true)}
+          >
+            Change server
+          </Button>
+        </div>
+      )}
     </Shell>
   );
 }
@@ -294,12 +341,26 @@ function FirstHousehold() {
 }
 
 function Unreachable() {
-  const { refresh, setServerUrl } = useServerSession();
+  const { refresh } = useServerSession();
+  const [changingServer, setChangingServer] = useState(false);
+
+  if (changingServer) {
+    return (
+      <ServerSetupFlow
+        mode="change-server"
+        onDone={() => setChangingServer(false)}
+        onCancel={() => setChangingServer(false)}
+      />
+    );
+  }
+
   return (
     <Shell icon={<AlertTriangle className="h-5 w-5 text-destructive" />} title="Can't reach your server" description="Your records are on your server, and it isn't answering right now.">
       <Button className="w-full" onClick={() => void refresh()}>Try again</Button>
       {isNativeApp() && (
-        <Button variant="outline" className="w-full" onClick={() => setServerUrl(null)}>Change server</Button>
+        <Button variant="outline" className="w-full" onClick={() => setChangingServer(true)}>
+          Change server
+        </Button>
       )}
     </Shell>
   );
@@ -401,7 +462,7 @@ export function AcceptInvitePage() {
     return (
       <StandalonePage>
         <Shell icon={<UserPlus className="h-5 w-5 text-primary" />} title="Invitation link incomplete" description="Open the full invitation link you were given, including everything after the #.">
-          <Button className="w-full" onClick={() => navigate('/')}>Go to Cypher Log</Button>
+          <Button className="w-full" onClick={() => navigate('/')}>Go to CypherLog</Button>
         </Shell>
       </StandalonePage>
     );
@@ -410,7 +471,7 @@ export function AcceptInvitePage() {
   if (session.status === 'no-server') {
     return (
       <StandalonePage>
-        <ServerAddress />
+        <ServerSetupFlow mode="first-run" />
       </StandalonePage>
     );
   }
@@ -570,7 +631,7 @@ export function ServerGate({ children }: { children: ReactNode }) {
   const s = useServerSession();
   switch (s.status) {
     case 'no-server':
-      return <ServerAddress />;
+      return <ServerSetupFlow mode="first-run" />;
     case 'loading':
       return <LoadingAnimation size="md" message="Connecting to your server..." />;
     case 'unreachable':

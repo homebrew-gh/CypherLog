@@ -29,6 +29,7 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MobilePropertyAnchor } from '@/components/home/MobilePropertyAnchor';
+import { GettingStartedCard } from '@/components/home/GettingStartedCard';
 import { MaintenanceDetailDialog } from '@/components/MaintenanceDetailDialog';
 import { MaintenanceDialog } from '@/components/MaintenanceDialog';
 import { PetCareDialog } from '@/components/pets/PetCareDialog';
@@ -450,13 +451,15 @@ export function MobileHomeWorkspace({ onNavigateToTab, onAddTab }: MobileHomeWor
         </div>
       )}
 
+      <GettingStartedCard />
+
       {!hasActiveTabs ? (
         <div className="flex-1 flex flex-col items-center justify-center px-6 py-16 text-center gap-4">
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-primary/15">
             <Sparkles className="h-7 w-7 text-primary" />
           </div>
           <div className="space-y-1">
-            <h2 className="text-lg font-semibold text-foreground">Get Started</h2>
+            <h2 className="text-lg font-semibold text-foreground">Add sections to your workspace</h2>
             <p className="text-sm text-muted-foreground max-w-xs">
               Add sections to track your appliances, vehicles, maintenance schedules, warranties, and more.
             </p>

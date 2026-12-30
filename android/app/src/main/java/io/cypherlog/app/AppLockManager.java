@@ -630,7 +630,7 @@ final class AppLockManager {
     activeBiometricSignal = BiometricHelper.authenticate(
       activity,
       decryptCipher,
-      "Unlock Cypher Log",
+      "Unlock CypherLog",
       "Verify with fingerprint or face",
       new BiometricHelper.AuthCallback() {
         @Override

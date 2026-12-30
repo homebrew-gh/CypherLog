@@ -100,6 +100,104 @@ export function clearAllOfflineData(): void {
   changed();
 }
 
+/** Remove only the cached session snapshot for the active server (preserves records, outbox, and conflicts). */
+export function clearSessionSnapshot(): void {
+  saveSnapshot('session', undefined);
+}
+
+/**
+ * Move cached records, outbox ops, and conflicts from `oldUrl` to `newUrl` when the user
+ * updates the address for the same server. Drops `snap:session` so the user must sign in again.
+ */
+export function migrateOfflineScope(oldUrl: string, newUrl: string): void {
+  if (!oldUrl || !newUrl || oldUrl === newUrl) return;
+  const oldPrefix = `${OFFLINE_PREFIX}${oldUrl}:`;
+  const newPrefix = `${OFFLINE_PREFIX}${newUrl}:`;
+
+  if (isNativeApp()) {
+    const updates: Record<string, string | null> = {};
+    const moved: Array<[string, string]> = [];
+    for (const key of Array.from(nativeOfflineCache.keys())) {
+      if (!key.startsWith(oldPrefix)) continue;
+      const suffix = key.slice(oldPrefix.length);
+      const value = nativeOfflineCache.get(key);
+      nativeOfflineCache.delete(key);
+      updates[key] = null;
+      if (suffix === 'snap:session' || value === undefined) continue;
+      const destKey = newPrefix + suffix;
+      moved.push([destKey, value]);
+      updates[destKey] = value;
+    }
+    for (const [destKey, value] of moved) {
+      nativeOfflineCache.set(destKey, value);
+    }
+    // Never carry a session snapshot across server addresses.
+    const newSessionKey = `${newPrefix}snap:session`;
+    nativeOfflineCache.delete(newSessionKey);
+    updates[newSessionKey] = null;
+
+    if (Object.keys(updates).length > 0) {
+      void AppLock.setVaultItems({ entries: updates }).catch(() => {});
+    }
+    changed();
+    return;
+  }
+
+  const keysToMove: Array<{ oldKey: string; suffix: string; value: string }> = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (!key || !key.startsWith(oldPrefix)) continue;
+    const value = localStorage.getItem(key);
+    if (value !== null) {
+      keysToMove.push({ oldKey: key, suffix: key.slice(oldPrefix.length), value });
+    }
+  }
+  for (const { oldKey, suffix, value } of keysToMove) {
+    localStorage.removeItem(oldKey);
+    if (suffix !== 'snap:session') {
+      localStorage.setItem(newPrefix + suffix, value);
+    }
+  }
+  localStorage.removeItem(`${newPrefix}snap:session`);
+  changed();
+}
+
+/** Count unsent outbox ops and unresolved conflicts across all households for a server scope. */
+export function getUnsentSummary(urlOverride?: string | null): { count: number; slugs: string[] } {
+  const base = urlOverride === undefined ? (serverBase() ?? '') : (urlOverride ?? '');
+  const prefix = `${OFFLINE_PREFIX}${base}:`;
+  const slugSet = new Set<string>();
+  let count = 0;
+
+  const inspect = (key: string, raw: string | null | undefined) => {
+    if (!raw || !key.startsWith(prefix)) return;
+    const suffix = key.slice(prefix.length);
+    if (!suffix.startsWith('outbox:') && !suffix.startsWith('conflicts:')) return;
+    try {
+      const parsed = JSON.parse(raw) as unknown;
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        count += parsed.length;
+        slugSet.add(suffix.slice(suffix.indexOf(':') + 1));
+      }
+    } catch {
+      // Ignore malformed offline entries.
+    }
+  };
+
+  if (isNativeApp()) {
+    for (const [key, value] of nativeOfflineCache.entries()) {
+      inspect(key, value);
+    }
+  } else {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key) inspect(key, localStorage.getItem(key));
+    }
+  }
+
+  return { count, slugs: Array.from(slugSet) };
+}
+
 // ---- last copy of what the server sent ------------------------------------------------------
 
 export const saveSnapshot = (key: string, value: unknown) => write(`snap:${key}`, value);

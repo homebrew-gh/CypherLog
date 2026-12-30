@@ -1,6 +1,6 @@
 {
-  "name": "Cypher Log",
-  "short_name": "Cypher Log",
+  "name": "CypherLog",
+  "short_name": "CypherLog",
   "description": "Securely manage your home appliances, vehicles, and maintenance schedules with Nostr",
   "id": "/",
   "start_url": "/",

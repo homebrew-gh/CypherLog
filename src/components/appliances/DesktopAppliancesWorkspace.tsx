@@ -490,7 +490,7 @@ export function DesktopAppliancesWorkspace({ scrollTarget }: DesktopAppliancesWo
               ) : hasFilters ? (
                 <>
                   <Search className="h-10 w-10 text-muted-foreground/40" />
-                  <p className="text-sm text-muted-foreground">No items match the current filters.</p>
+                  <p className="text-sm text-muted-foreground">No items match your filters.</p>
                   <Button
                     variant="outline"
                     size="sm"
@@ -507,7 +507,7 @@ export function DesktopAppliancesWorkspace({ scrollTarget }: DesktopAppliancesWo
                 <>
                   <Package className="h-10 w-10 text-primary/40" />
                   <p className="text-sm text-muted-foreground">
-                    No items added yet. Start tracking your appliances, electronics, and home gear.
+                    No items yet. Track your appliances, electronics, and home gear by room.
                   </p>
                   <Button
                     size="sm"
@@ -517,7 +517,7 @@ export function DesktopAppliancesWorkspace({ scrollTarget }: DesktopAppliancesWo
                     }}
                   >
                     <Plus className="h-3.5 w-3.5 mr-1.5" />
-                    Add Your First Item
+                    Add an item
                   </Button>
                 </>
               )}

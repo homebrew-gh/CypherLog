@@ -375,7 +375,7 @@ export function MobileWarrantiesWorkspace({ scrollTarget }: MobileWarrantiesWork
             {hasActiveFilters ? (
               <>
                 <Search className="h-10 w-10 text-muted-foreground/35 mx-auto" />
-                <p className="text-sm text-muted-foreground">No warranties match your current filter.</p>
+                <p className="text-sm text-muted-foreground">No warranties match your filters.</p>
                 <Button type="button" variant="outline" size="sm" onClick={clearFilters}>
                   Clear filters
                 </Button>
@@ -393,7 +393,7 @@ export function MobileWarrantiesWorkspace({ scrollTarget }: MobileWarrantiesWork
               <>
                 <Shield className="h-10 w-10 text-primary/35 mx-auto" />
                 <p className="text-sm text-muted-foreground">
-                  Store warranty documents, track expiration dates, and never miss a coverage deadline again.
+                  No warranties yet. Store coverage details, documents, and expiration dates.
                 </p>
                 <Button
                   type="button"
@@ -403,7 +403,7 @@ export function MobileWarrantiesWorkspace({ scrollTarget }: MobileWarrantiesWork
                   className="border-primary/30 hover:bg-primary/10"
                 >
                   <Plus className="h-3.5 w-3.5 mr-1.5" />
-                  Add Your First Warranty
+                  Add a warranty
                 </Button>
               </>
             )}

@@ -96,7 +96,7 @@ export function PWAManager() {
             <RefreshCw className="h-5 w-5 shrink-0" />
             <div className="flex-1">
               <p className="font-medium">Update Available</p>
-              <p className="text-sm text-sky-100">A new version of Cypher Log is ready.</p>
+              <p className="text-sm text-sky-100">A new version of CypherLog is ready.</p>
             </div>
             <Button
               size="sm"
@@ -124,7 +124,7 @@ export function PWAManager() {
               <Download className="h-5 w-5" />
             </div>
             <div className="flex-1">
-              <p className="font-medium">Install Cypher Log</p>
+              <p className="font-medium">Install CypherLog</p>
               <p className="text-sm text-slate-300">Add to your home screen for quick access.</p>
             </div>
             <Button

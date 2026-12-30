@@ -15,11 +15,6 @@ export function useLoginActions() {
   const { logins, addLogin, removeLogin } = useNostrLogin();
 
   return {
-    // Login with a Nostr secret key
-    nsec(nsec: string): void {
-      const login = NLogin.fromNsec(nsec);
-      addLogin(login);
-    },
     // Login with a NIP-46 "bunker://" URI
     async bunker(uri: string): Promise<void> {
       const login = await NLogin.fromBunker(uri, nostr);

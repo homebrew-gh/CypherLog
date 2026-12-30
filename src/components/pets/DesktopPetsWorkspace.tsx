@@ -520,7 +520,7 @@ export function DesktopPetsWorkspace({ scrollTarget }: DesktopPetsWorkspaceProps
               ) : hasFilters ? (
                 <>
                   <Search className="h-10 w-10 text-muted-foreground/40" />
-                  <p className="text-sm text-muted-foreground">No pets match the current filters.</p>
+                  <p className="text-sm text-muted-foreground">No pets match your filters.</p>
                   <Button
                     variant="outline"
                     size="sm"
@@ -536,7 +536,7 @@ export function DesktopPetsWorkspace({ scrollTarget }: DesktopPetsWorkspaceProps
                 <>
                   <PawPrint className="h-10 w-10 text-primary/40" />
                   <p className="text-sm text-muted-foreground">
-                    No pets added yet. Start tracking your furry friends!
+                    No pets yet. Keep vet visits, vaccines, prescriptions, and care schedules.
                   </p>
                   <Button
                     size="sm"
@@ -546,7 +546,7 @@ export function DesktopPetsWorkspace({ scrollTarget }: DesktopPetsWorkspaceProps
                     }}
                   >
                     <Plus className="h-3.5 w-3.5 mr-1.5" />
-                    Add Your First Pet
+                    Add a pet
                   </Button>
                 </>
               )}

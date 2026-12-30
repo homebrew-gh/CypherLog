@@ -20,7 +20,7 @@ export function AppFooter({ compact = false, className, safeAreaBottom = true }:
   const { pathname } = useLocation();
   const links = [
     ...FOOTER_LINKS.filter((link) => link.to !== pathname),
-    ...(pathname !== '/' ? [{ to: '/', label: 'Back to Cypher Log' }] : []),
+    ...(pathname !== '/' ? [{ to: '/', label: 'Back to CypherLog' }] : []),
   ];
 
   return (
@@ -50,7 +50,7 @@ export function AppFooter({ compact = false, className, safeAreaBottom = true }:
           </Fragment>
         ))}
       </p>
-      <p className="text-xs text-muted-foreground/80">Cypher Log v{APP_VERSION}</p>
+      <p className="text-xs text-muted-foreground/80">CypherLog v{APP_VERSION}</p>
     </footer>
   );
 }

@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
     registerPlugin(DailyRemindersPlugin.class);
     registerPlugin(NativeChromePlugin.class);
     registerPlugin(AppLockPlugin.class);
+    registerPlugin(ServerOnboardingPlugin.class);
     super.onCreate(savedInstanceState);
     AppLockManager.getInstance(this).onActivityCreated(this);
   }

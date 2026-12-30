@@ -10,11 +10,21 @@ import {
   __hydrateServerVault,
   HOUSEHOLD_KEY,
   isNativeApp,
+  LAST_USER_ID_KEY,
+  LAST_USER_NAME_KEY,
+  PREVIOUS_SERVER_URL_KEY,
   SERVER_URL_KEY,
   TOKEN_KEY,
 } from './server';
 
-const LEGACY_KEYS = [SERVER_URL_KEY, TOKEN_KEY, HOUSEHOLD_KEY] as const;
+const LEGACY_KEYS = [
+  SERVER_URL_KEY,
+  TOKEN_KEY,
+  HOUSEHOLD_KEY,
+  LAST_USER_ID_KEY,
+  LAST_USER_NAME_KEY,
+  PREVIOUS_SERVER_URL_KEY,
+] as const;
 
 function collectLegacyEntries(): { entries: Record<string, string>; keysToRemove: string[] } {
   const entries: Record<string, string> = {};

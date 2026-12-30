@@ -28,7 +28,6 @@ export function LoginArea({ className }: LoginAreaProps) {
   const { currentUser } = useLoggedInAccounts();
   const login = useLoginActions();
   const [loginDialogOpen, setLoginDialogOpen] = useState(false);
-  const [expandSecondaryLogin, setExpandSecondaryLogin] = useState(false);
   const [amberBusy, setAmberBusy] = useState(false);
   const [amberErr, setAmberErr] = useState<string | null>(null);
   const [amberInstalled, setAmberInstalled] = useState<boolean | null>(null);
@@ -56,14 +55,8 @@ export function LoginArea({ className }: LoginAreaProps) {
 
   const handleLogin = () => {
     setLoginDialogOpen(false);
-    setExpandSecondaryLogin(false);
     setAndroidSignInOpen(false);
     setAmberErr(null);
-  };
-
-  const openSecretKeyLogin = () => {
-    setExpandSecondaryLogin(true);
-    setLoginDialogOpen(true);
   };
 
   const handleAmberDirect = async () => {
@@ -84,7 +77,6 @@ export function LoginArea({ className }: LoginAreaProps) {
       {currentUser ? (
         <AccountSwitcher
           onAddAccountClick={() => {
-            setExpandSecondaryLogin(false);
             setLoginDialogOpen(true);
           }}
         />
@@ -99,11 +91,12 @@ export function LoginArea({ className }: LoginAreaProps) {
           <div className="flex gap-3 justify-center">
             <Button
               type="button"
+              variant="outline"
               onClick={() => setAndroidSignInOpen(true)}
               disabled={amberBusy}
-              className="flex min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-4 py-2 font-medium text-primary-foreground transition-all hover:bg-primary/90"
+              className="flex min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-4 py-2 font-medium"
             >
-              <span className="truncate">Log in</span>
+              <span className="truncate">Connect Amber</span>
             </Button>
           </div>
 
@@ -116,9 +109,9 @@ export function LoginArea({ className }: LoginAreaProps) {
           >
             <DialogContent className="sm:max-w-md">
               <DialogHeader>
-                <DialogTitle>Sign in</DialogTitle>
+                <DialogTitle>Connect a Nostr signer</DialogTitle>
                 <DialogDescription>
-                  Use Amber (NIP-55) or enter your secret key on this device.
+                  Sign in with Amber (NIP-55).
                 </DialogDescription>
               </DialogHeader>
               <div className="flex flex-col gap-3 py-1">
@@ -129,7 +122,7 @@ export function LoginArea({ className }: LoginAreaProps) {
                   </Alert>
                 )}
                 <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                  Cypher Log only asks Amber to sign a one-time NIP-98 sign-in event (kind 27235) to verify your account with your server.
+                  CypherLog only asks Amber to sign a one-time NIP-98 sign-in event (kind 27235) to verify your account with your server.
                 </div>
                 <Button
                   type="button"
@@ -137,23 +130,11 @@ export function LoginArea({ className }: LoginAreaProps) {
                   disabled={amberBusy || amberInstalled === false}
                   className="w-full rounded-full font-medium"
                 >
-                  {amberBusy ? 'Opening Amber…' : 'Log in with Amber'}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full rounded-full font-medium"
-                  disabled={amberBusy}
-                  onClick={() => {
-                    setAndroidSignInOpen(false);
-                    openSecretKeyLogin();
-                  }}
-                >
-                  Log in with secret key
+                  {amberBusy ? 'Opening Amber…' : 'Connect Amber'}
                 </Button>
                 {amberInstalled === false && (
                   <p className="text-center text-xs text-muted-foreground px-1">
-                    Install Amber (NIP-55) from F-Droid or GitHub, or use your secret key above.
+                    Install Amber (NIP-55) from F-Droid or GitHub.
                   </p>
                 )}
               </div>
@@ -166,16 +147,18 @@ export function LoginArea({ className }: LoginAreaProps) {
             /Android/i.test(navigator.userAgent) &&
             !isAndroidApp && (
               <p className="text-[11px] text-center text-muted-foreground px-1 leading-snug">
-                <strong>Log in with Amber</strong> appears when you use the installable Cypher Log Android app. In Chrome
-                or a home-screen shortcut, use Log in below (secret key, extension, or Nostr Connect).
+                Amber sign-in appears in the CypherLog Android app. In a browser, use an extension
+                or remote signer (Nostr Connect).
               </p>
             )}
           <div className="flex gap-3 justify-center">
             <Button
+              type="button"
+              variant="outline"
               onClick={() => setLoginDialogOpen(true)}
-              className="flex items-center gap-2 px-4 py-2 rounded-full bg-primary text-primary-foreground w-full font-medium transition-all hover:bg-primary/90 animate-scale-in"
+              className="flex items-center gap-2 px-4 py-2 rounded-full w-full font-medium"
             >
-              <span className="truncate">Log in</span>
+              <span className="truncate">Connect Nostr signer</span>
             </Button>
           </div>
         </div>
@@ -185,10 +168,8 @@ export function LoginArea({ className }: LoginAreaProps) {
         isOpen={loginDialogOpen}
         onClose={() => {
           setLoginDialogOpen(false);
-          setExpandSecondaryLogin(false);
         }}
         onLogin={handleLogin}
-        expandSecondaryOnOpen={expandSecondaryLogin}
       />
     </div>
   );

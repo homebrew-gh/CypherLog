@@ -502,7 +502,7 @@ export function DesktopVehiclesWorkspace({ scrollTarget }: DesktopVehiclesWorksp
               ) : hasFilters ? (
                 <>
                   <Search className="h-10 w-10 text-muted-foreground/40" />
-                  <p className="text-sm text-muted-foreground">No vehicles match the current filters.</p>
+                  <p className="text-sm text-muted-foreground">No vehicles match your filters.</p>
                   <Button
                     variant="outline"
                     size="sm"
@@ -518,7 +518,7 @@ export function DesktopVehiclesWorkspace({ scrollTarget }: DesktopVehiclesWorksp
                 <>
                   <Car className="h-10 w-10 text-primary/40" />
                   <p className="text-sm text-muted-foreground">
-                    No vehicles added yet. Track cars, boats, planes, or equipment with mileage and service logs.
+                    No vehicles yet. Track cars, boats, or equipment with mileage and service history.
                   </p>
                   <Button
                     size="sm"
@@ -528,7 +528,7 @@ export function DesktopVehiclesWorkspace({ scrollTarget }: DesktopVehiclesWorksp
                     }}
                   >
                     <Plus className="h-3.5 w-3.5 mr-1.5" />
-                    Add Your First Vehicle
+                    Add a vehicle
                   </Button>
                 </>
               )}

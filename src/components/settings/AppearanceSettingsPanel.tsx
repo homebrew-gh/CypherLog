@@ -1,4 +1,4 @@
-import { Bitcoin, Check, Clock, DollarSign, Info, Palette, RefreshCw, Scale } from 'lucide-react';
+import { Bitcoin, Check, Clock, DollarSign, Info, ListChecks, Palette, RefreshCw, Scale } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -19,6 +19,7 @@ import {
 } from '@/contexts/UserPreferencesContext';
 import { useCurrency } from '@/hooks/useCurrency';
 import { useWeight } from '@/hooks/useWeight';
+import { isNativeApp } from '@/lib/api/server';
 import { getCurrency, getGroupedCurrencies } from '@/lib/currency';
 import { cn } from '@/lib/utils';
 
@@ -27,8 +28,9 @@ const WEIGHT_OPTIONS: { value: 'kg' | 'lb'; label: string }[] = [
   { value: 'lb', label: 'Pounds (lb)' },
 ];
 
-export function AppearanceSettingsPanel() {
-  const { preferences, setColorTheme } = useUserPreferences();
+export function AppearanceSettingsPanel({ onClose }: { onClose?: () => void }) {
+  const { preferences, setColorTheme, reopenGettingStarted, setActiveTab } = useUserPreferences();
+  const native = isNativeApp();
   const {
     entryCurrency,
     displayCurrency,
@@ -70,7 +72,7 @@ export function AppearanceSettingsPanel() {
           <Label className="text-base font-medium">Color Theme</Label>
         </div>
         <p className="text-sm text-muted-foreground">
-          Choose the accent color palette used throughout Cypher Log.
+          Choose the accent color palette used throughout CypherLog.
         </p>
         <div className="grid grid-cols-3 gap-3 pt-1">
           {COLOR_THEMES.map((theme) => (
@@ -260,6 +262,33 @@ export function AppearanceSettingsPanel() {
           </p>
         )}
       </div>
+
+      {!native && (
+        <>
+          <Separator />
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <ListChecks className="h-4 w-4 text-primary" />
+              <Label className="text-base font-medium">Getting started</Label>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Bring back the first-time setup checklist on your Home screen.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                reopenGettingStarted();
+                setActiveTab('home');
+                onClose?.();
+              }}
+            >
+              Show Getting started card
+            </Button>
+          </div>
+        </>
+      )}
     </div>
   );
 }

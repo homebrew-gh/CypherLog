@@ -114,8 +114,10 @@ export function AccountSecurityTab() {
   const [email, setEmail] = useState(profile?.email ?? '');
   const [emailResetAllowed, setEmailResetAllowed] = useState(Boolean(profile?.email_reset_allowed));
 
+  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [changingPassword, setChangingPassword] = useState(false);
 
   const [newKeyLabel, setNewKeyLabel] = useState('Nostr key');
   const [signingKeyEvent, setSigningKeyEvent] = useState(false);
@@ -184,7 +186,8 @@ export function AccountSecurityTab() {
     });
   };
 
-  const handleRequestPasswordChange = () => {
+  const handleRequestPasswordChange = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     if (newPassword.length < 8) {
       toast({
         title: 'Password too short',
@@ -201,12 +204,42 @@ export function AccountSecurityTab() {
       });
       return;
     }
+    if (profile.has_password) {
+      if (!currentPassword) {
+        toast({
+          title: 'Current password required',
+          description: 'Enter your current password to save a new one.',
+          variant: 'destructive',
+        });
+        return;
+      }
+      setChangingPassword(true);
+      try {
+        await updateCredentials.mutateAsync({
+          input: { password: newPassword },
+          proof: { currentPassword },
+        });
+        setCurrentPassword('');
+        setNewPassword('');
+        setConfirmPassword('');
+        toast({ title: 'Password saved' });
+      } catch (err) {
+        toast({
+          title: 'Could not update password',
+          description: err instanceof Error ? err.message : 'Check your current password and try again.',
+          variant: 'destructive',
+        });
+      } finally {
+        setChangingPassword(false);
+      }
+      return;
+    }
     setStepUp({
       kind: 'password',
-      title: profile.has_password ? 'Change Password' : 'Set Account Password',
+      title: 'Set Account Password',
       description:
-        'Changing your password signs out your other sessions and trusted devices.',
-      confirmLabel: profile.has_password ? 'Update Password' : 'Set Password',
+        'This signs out your other devices and stops your agent keys and links to other apps. You will need to make those again.',
+      confirmLabel: 'Set Password',
       method: 'PATCH',
       path: '/api/v1/me/profile',
       body: { password: newPassword },
@@ -448,47 +481,89 @@ export function AccountSecurityTab() {
           </div>
         </CardHeader>
         <CardContent className="space-y-4 max-w-md">
-          <div className="space-y-2">
-            <Label htmlFor="acct-new-pw">
-              {profile.has_password ? 'New Password' : 'Password'}
-            </Label>
-            <Input
-              id="acct-new-pw"
-              type="password"
-              autoComplete="new-password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="At least 8 characters"
+          <form onSubmit={(e) => void handleRequestPasswordChange(e)} className="space-y-4">
+            <input
+              type="text"
+              name="username"
+              autoComplete="username"
+              value={profile.username}
+              readOnly
+              tabIndex={-1}
+              aria-hidden="true"
+              className="sr-only"
             />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="acct-confirm-pw">Confirm Password</Label>
-            <Input
-              id="acct-confirm-pw"
-              type="password"
-              autoComplete="new-password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Re-enter password"
-            />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              onClick={handleRequestPasswordChange}
-              disabled={!newPassword || !confirmPassword}
-            >
-              {profile.has_password ? 'Update Password' : 'Set Password'}
-            </Button>
-            {profile.has_password && nostrKeys.length > 0 && (
-              <Button
-                variant="outline"
-                className="text-destructive hover:text-destructive"
-                onClick={handleRequestRemovePassword}
-              >
-                Remove Password
-              </Button>
+            {profile.has_password && (
+              <div className="space-y-2">
+                <Label htmlFor="acct-current-pw">Current Password</Label>
+                <Input
+                  id="acct-current-pw"
+                  name="current-password"
+                  type="password"
+                  autoComplete="current-password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  disabled={changingPassword}
+                />
+              </div>
             )}
-          </div>
+            <div className="space-y-2">
+              <Label htmlFor="acct-new-pw">
+                {profile.has_password ? 'New Password' : 'Password'}
+              </Label>
+              <Input
+                id="acct-new-pw"
+                name="new-password"
+                type="password"
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="At least 8 characters"
+                disabled={changingPassword}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="acct-confirm-pw">Confirm Password</Label>
+              <Input
+                id="acct-confirm-pw"
+                name="confirm-password"
+                type="password"
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Re-enter password"
+                disabled={changingPassword}
+              />
+            </div>
+            <p className="text-xs text-muted-foreground rounded-md border border-border/70 bg-muted/40 p-2.5 leading-relaxed">
+              This signs out your other devices and stops your agent keys and links to other apps.
+              You will need to make those again.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="submit"
+                disabled={
+                  changingPassword ||
+                  !newPassword ||
+                  !confirmPassword ||
+                  (profile.has_password && !currentPassword)
+                }
+              >
+                {changingPassword && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}
+                {profile.has_password ? 'Update Password' : 'Set Password'}
+              </Button>
+              {profile.has_password && nostrKeys.length > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="text-destructive hover:text-destructive"
+                  onClick={handleRequestRemovePassword}
+                  disabled={changingPassword}
+                >
+                  Remove Password
+                </Button>
+              )}
+            </div>
+          </form>
         </CardContent>
       </Card>
 
@@ -500,7 +575,9 @@ export function AccountSecurityTab() {
             Nostr Sign-In Keys
           </CardTitle>
           <CardDescription>
-            Keys allowed to sign in to this account via NIP-07, NIP-46 bunker, or Amber.
+            Keys allowed to sign in to this account via NIP-07, NIP-46 bunker, or Amber. Your
+            records belong to your account, not your key — losing a key never loses records on your
+            server. Your Nostr identity outside our apps can’t be recovered.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">

@@ -12,7 +12,7 @@ describe('AppFooter', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText(`Cypher Log v${APP_VERSION}`)).toBeInTheDocument();
+    expect(screen.getByText(`CypherLog v${APP_VERSION}`)).toBeInTheDocument();
 
     const labels = ['FAQ', 'Privacy Policy', 'Terms of Use', 'MIT License'];
     const links = labels.map((label) => screen.getByRole('link', { name: label }));

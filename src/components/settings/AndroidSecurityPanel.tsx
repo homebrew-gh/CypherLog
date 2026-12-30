@@ -368,7 +368,7 @@ export function AndroidSecurityPanel() {
                 App Lock Controls
               </CardTitle>
               <CardDescription>
-                Lock Cypher Log immediately, rotate your PIN, or return to device-key encryption.
+                Lock CypherLog immediately, rotate your PIN, or return to device-key encryption.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -544,7 +544,7 @@ export function AndroidSecurityPanel() {
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">
-                  How long Cypher Log stays unlocked after switching away from the app.
+                  How long CypherLog stays unlocked after switching away from the app.
                 </p>
               </div>
 

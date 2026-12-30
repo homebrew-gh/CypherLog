@@ -181,6 +181,7 @@ export function DesktopMaintenanceWorkspace({ scrollTarget }: DesktopMaintenance
     homeFeature?: string;
     vehicleId?: string;
     maintenance?: MaintenanceSchedule;
+    allowModeSwitch?: boolean;
   }>({ open: false, mode: 'appliance' });
   const [detailTarget, setDetailTarget] = useState<{
     maintenance: MaintenanceSchedule;
@@ -798,30 +799,57 @@ export function DesktopMaintenanceWorkspace({ scrollTarget }: DesktopMaintenance
                 ))}
               </div>
             ) : subTab === 'schedules' ? (
-              filteredSchedules.length === 0 ? (
-                <div className="px-6 py-16 flex flex-col items-center justify-center text-center gap-3">
-                  <Wrench className="h-9 w-9 text-muted-foreground/40" />
-                  <p className="text-sm text-muted-foreground">
-                    {showArchived
-                      ? 'No archived maintenance schedules.'
-                      : 'No maintenance schedules match this filter.'}
-                  </p>
-                  {!showArchived && (
-                    <div className="flex items-center gap-2">
-                      <Button variant="outline" size="sm" onClick={() => setAddHomeOpen(true)}>
-                        <Plus className="h-3.5 w-3.5 mr-1" />
-                        Add Home Task
-                      </Button>
-                      {activeVehicles.length > 0 && (
-                        <Button variant="outline" size="sm" onClick={() => setAddVehicleOpen(true)}>
-                          <Plus className="h-3.5 w-3.5 mr-1" />
-                          Add Vehicle Task
+              filteredSchedules.length === 0 ? (() => {
+                const hasAnySchedules = allResolvedSchedules.some((s) => !s.maintenance.isArchived);
+                const hasScheduleFilters =
+                  showArchived ||
+                  scope !== 'all' ||
+                  statusFilter !== 'all' ||
+                  searchQuery.trim().length > 0;
+                return (
+                  <div className="px-6 py-16 flex flex-col items-center justify-center text-center gap-3">
+                    <Wrench className="h-9 w-9 text-muted-foreground/40" />
+                    {!hasAnySchedules && !hasScheduleFilters ? (
+                      <>
+                        <p className="text-sm text-muted-foreground">
+                          No maintenance tasks yet. Schedule recurring home or vehicle upkeep or log past work.
+                        </p>
+                        <Button
+                          size="sm"
+                          onClick={() =>
+                            setRecurringTarget({
+                              open: true,
+                              mode: 'appliance',
+                              allowModeSwitch: true,
+                            })
+                          }
+                        >
+                          <Plus className="h-3.5 w-3.5 mr-1.5" />
+                          Add maintenance
                         </Button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              ) : (
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-sm text-muted-foreground">
+                          No maintenance tasks match your filters.
+                        </p>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setScope('all');
+                            setStatusFilter('all');
+                            setSearchQuery('');
+                            setShowArchived(false);
+                          }}
+                        >
+                          Clear filters
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                );
+              })() : (
                 filteredSchedules.map((s) => {
                   const { maintenance: m, status } = s;
                   const isSelected =
@@ -1902,6 +1930,7 @@ export function DesktopMaintenanceWorkspace({ scrollTarget }: DesktopMaintenance
         preselectedApplianceId={recurringTarget.applianceId}
         preselectedHomeFeature={recurringTarget.homeFeature}
         preselectedVehicleId={recurringTarget.vehicleId}
+        allowModeSwitch={recurringTarget.allowModeSwitch}
       />
 
       {detailTarget && (

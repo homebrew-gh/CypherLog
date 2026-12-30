@@ -100,7 +100,7 @@ type IndexQuickAddAction = QuickAddAction | 'log-vehicle-maintenance';
 
 const Index = () => {
   useSeoMeta({
-    title: 'Cypher Log - Home Ownership Management',
+    title: 'CypherLog - Home Ownership Management',
     description: 'Manage your home appliances, vehicles, warranties, pets, projects, and maintenance schedules.',
   });
 
@@ -540,7 +540,7 @@ const Index = () => {
               className="flex items-center gap-1.5 sm:gap-2 min-w-0 hover:opacity-80 transition-opacity"
             >
               <Logo className="h-8 w-8 sm:h-9 sm:w-9 shrink-0" />
-              <span className="font-bold text-lg text-theme-heading truncate whitespace-nowrap">Cypher Log</span>
+              <span className="font-bold text-lg text-theme-heading truncate whitespace-nowrap">CypherLog</span>
             </button>
           </div>
 

@@ -50,19 +50,12 @@ export const createAdmin = sdk.Action.withInput(
       description: 'Lowercase letters, digits, "-" or "_".',
       required: true,
       default: null,
-      placeholder: 'sam',
+      placeholder: 'alex',
       patterns: [{ regex: '^[a-z0-9_-]{1,64}$', description: 'Lowercase letters, digits, "-" or "_"' }],
     }),
-    method: Value.select({
-      name: 'Sign In With',
-      description:
-        'Nostr: sign in with your key (browser extension, bunker, or Amber on Android). Password: this action makes one and shows it once.',
-      default: 'nostr',
-      values: { nostr: 'My Nostr key (npub)', password: 'A password' },
-    }),
     npub: Value.text({
-      name: 'Your npub',
-      description: 'Only for "My Nostr key". Your public key, npub1… or hex.',
+      name: 'Nostr public key (optional)',
+      description: 'Leave empty unless you already use Nostr. Your public key, npub1… or 64-character hex.',
       required: false,
       default: null,
       placeholder: 'npub1…',
@@ -81,25 +74,50 @@ export const createAdmin = sdk.Action.withInput(
   async () => null,
 
   async ({ effects, input }) => {
-    const args = ['bootstrap', '--username', input.username, '--household', slugOf(input.household), '--title', input.household.trim()]
-    let password: string | null = null
-    if (input.method === 'nostr') {
-      if (!input.npub) throw new Error('Enter your npub, or choose "A password".')
-      args.push('--npub', input.npub)
-    } else {
-      password = utils.getDefaultString({ charset: 'a-k,m-z,A-H,J-N,P-Z,2-9', len: 24 })
-      args.push('--password-stdin')
+    const password = utils.getDefaultString({ charset: 'a-k,m-z,A-H,J-N,P-Z,2-9', len: 24 })
+    const args = [
+      'bootstrap',
+      '--username',
+      input.username,
+      '--household',
+      slugOf(input.household),
+      '--title',
+      input.household.trim(),
+      '--password-stdin',
+    ]
+    const npub = input.npub?.trim()
+    if (npub) {
+      args.push('--npub', npub)
     }
-    await cli(effects, args, password ? `${password}\n` : undefined)
+    await cli(effects, args, `${password}\n`)
     return {
       version: '1',
       title: 'Account created',
-      message: password
-        ? `Start CypherLog, open the Web UI and sign in as "${input.username}" with this password. It is shown only once; change it in the app.`
-        : `Start CypherLog, open the Web UI and sign in with your Nostr key.`,
-      result: password
-        ? { type: 'single', value: password, masked: true, copyable: true, qr: false }
-        : null,
+      message:
+        'Save both in your password manager now, in an entry named CypherLog. The password is shown only once. Then start CypherLog, open the Web UI and sign in.',
+      result: {
+        type: 'group',
+        value: [
+          {
+            type: 'single',
+            name: 'Username',
+            description: null,
+            value: input.username,
+            masked: false,
+            copyable: true,
+            qr: false,
+          },
+          {
+            type: 'single',
+            name: 'Password',
+            description: null,
+            value: password,
+            masked: true,
+            copyable: true,
+            qr: false,
+          },
+        ],
+      },
     }
   },
 )
@@ -123,7 +141,7 @@ export const reclaimAccount = sdk.Action.withInput(
       description: 'The account to reset.',
       required: true,
       default: null,
-      placeholder: 'sam',
+      placeholder: 'alex',
     }),
   }),
 

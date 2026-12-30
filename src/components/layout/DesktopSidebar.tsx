@@ -138,7 +138,7 @@ export function DesktopSidebar({ onAddTabClick, onOpenSettings }: DesktopSidebar
               >
                 <Logo className="h-8 w-8 shrink-0" />
                 <span className="font-bold text-base text-theme-heading truncate whitespace-nowrap">
-                  Cypher Log
+                  CypherLog
                 </span>
               </button>
               <Button
@@ -176,7 +176,7 @@ export function DesktopSidebar({ onAddTabClick, onOpenSettings }: DesktopSidebar
               <button
                 type="button"
                 onClick={() => setActiveTab('home')}
-                title="Cypher Log"
+                title="CypherLog"
                 className="w-full flex items-center justify-center py-1.5 mb-1.5 hover:opacity-80 transition-opacity"
               >
                 <Logo className="h-7 w-7" />

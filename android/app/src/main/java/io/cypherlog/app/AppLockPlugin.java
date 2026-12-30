@@ -304,7 +304,7 @@ public class AppLockPlugin extends Plugin {
         activity,
         encryptCipher,
         "Enable Biometric Unlock",
-        "Confirm fingerprint or face to unlock Cypher Log",
+        "Confirm fingerprint or face to unlock CypherLog",
         new BiometricHelper.AuthCallback() {
           @Override
           public void onSucceeded(Cipher authenticatedCipher) {

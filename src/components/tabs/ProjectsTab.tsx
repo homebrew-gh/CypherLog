@@ -244,15 +244,14 @@ export function ProjectsTab() {
                   onClick={() => setShowArchived(false)}
                   variant="outline"
                 >
-                  <ArrowLeft className="h-4 w-4 mr-2" />
-                  Back to Projects
+                  Clear filters
                 </Button>
               </>
             ) : (
               <>
                 <FolderKanban className="h-12 w-12 text-primary/30 mx-auto mb-4" />
                 <p className="text-muted-foreground mb-4">
-                  No projects added yet. Start planning your home improvements!
+                  No projects yet. Plan home improvements with tasks, materials, and budgets.
                 </p>
                 <Button
                   onClick={() => {
@@ -263,7 +262,7 @@ export function ProjectsTab() {
                   className="border-primary/30 hover:bg-primary/10"
                 >
                   <Plus className="h-4 w-4 mr-2" />
-                  Add Your First Project
+                  Add a project
                 </Button>
               </>
             )}

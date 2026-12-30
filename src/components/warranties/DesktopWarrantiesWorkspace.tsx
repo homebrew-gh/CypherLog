@@ -534,7 +534,7 @@ export function DesktopWarrantiesWorkspace({ scrollTarget }: DesktopWarrantiesWo
               ) : hasFilters ? (
                 <>
                   <Search className="h-10 w-10 text-muted-foreground/40" />
-                  <p className="text-sm text-muted-foreground">No warranties match the current filters.</p>
+                  <p className="text-sm text-muted-foreground">No warranties match your filters.</p>
                   <Button
                     variant="outline"
                     size="sm"
@@ -551,7 +551,7 @@ export function DesktopWarrantiesWorkspace({ scrollTarget }: DesktopWarrantiesWo
                 <>
                   <Shield className="h-10 w-10 text-primary/40" />
                   <p className="text-sm text-muted-foreground">
-                    Store warranty documents, track expiration dates, and never miss a coverage deadline again.
+                    No warranties yet. Store coverage details, documents, and expiration dates.
                   </p>
                   <Button
                     size="sm"
@@ -561,7 +561,7 @@ export function DesktopWarrantiesWorkspace({ scrollTarget }: DesktopWarrantiesWo
                     }}
                   >
                     <Plus className="h-3.5 w-3.5 mr-1.5" />
-                    Add Your First Warranty
+                    Add a warranty
                   </Button>
                 </>
               )}

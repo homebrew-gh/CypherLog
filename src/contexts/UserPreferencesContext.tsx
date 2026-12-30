@@ -1,9 +1,16 @@
 import { createContext, useContext, useEffect, useRef, useCallback, useState, type ReactNode } from 'react';
 import { useHouseholdSlug } from '@/contexts/ServerSessionContext';
-import { api } from '@/lib/api/client';
+import { api, ApiError } from '@/lib/api/client';
 import { useQuery } from '@tanstack/react-query';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { logger } from '@/lib/logger';
+
+export interface OnboardingState {
+  started: boolean;
+  phoneConnected?: boolean;
+  backupMade?: boolean;
+  dismissed?: boolean;
+}
 
 export type TabId = 
   | 'home'
@@ -104,6 +111,8 @@ export interface UserPreferences {
   petsViewMode: 'list' | 'card';
   // Projects view mode
   projectsViewMode: 'list' | 'card';
+  // Getting started checklist state (synced per person and household)
+  onboarding?: OnboardingState;
   // Version for future migrations
   version: number;
 }
@@ -202,6 +211,10 @@ interface UserPreferencesContextType {
   // Weight unit actions
   setEntryWeightUnit: (unit: 'kg' | 'lb') => void;
   setDisplayWeightUnit: (unit: 'kg' | 'lb') => void;
+  // Onboarding checklist actions
+  hasSyncedFromRemote: boolean;
+  updateOnboarding: (patch: Partial<OnboardingState>) => void;
+  reopenGettingStarted: () => void;
 }
 
 export const UserPreferencesContext = createContext<UserPreferencesContextType | null>(null);
@@ -219,11 +232,14 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
   // Always default to 'home' on initial load for consistent UX
   const [activeTab, setActiveTabState] = useState<TabId>('home');
 
-  // Track if we've synced from remote on this session
-  // Using state instead of ref so changes trigger re-render
+  // Track if we've synced from remote on this session (true only after a successful GET)
   const [hasSyncedFromRemote, setHasSyncedFromRemote] = useState(false);
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const isPublishingRef = useRef(false);
+  const writeChainRef = useRef<Promise<void>>(Promise.resolve());
+  const serverVersionRef = useRef<number | null>(null);
+  const rawServerPrefsRef = useRef<Record<string, unknown>>({});
+  const latestPrefsRef = useRef<UserPreferences>(localPreferences);
+  latestPrefsRef.current = localPreferences;
 
   // Fetch preferences from the server (background sync); local storage is the primary
   // source for instant loading.
@@ -232,15 +248,27 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
     queryKey: ['user-preferences', slug],
     queryFn: async (c) => {
       // Preferences live on the CypherLog server, per person and household (SCHEMA §2.18).
-      if (!slug) return null;
+      if (!slug) return { ok: false as const, prefs: null, version: 0, rawPrefs: {} as Record<string, unknown> };
       try {
-        const r = await api.get<{ preferences: Partial<UserPreferences>; version: number }>(
+        const r = await api.get<{ preferences: Record<string, unknown>; version: number }>(
           `/api/v1/households/${encodeURIComponent(slug)}/preferences`, undefined, c.signal);
-        if (!r.preferences || Object.keys(r.preferences).length === 0) return null;
-        return { ...DEFAULT_PREFERENCES, ...r.preferences } as UserPreferences;
+        const version = typeof r.version === 'number' ? r.version : 0;
+        const rawPrefs =
+          r.preferences && typeof r.preferences === 'object' ? { ...r.preferences } : {};
+        serverVersionRef.current = version;
+        rawServerPrefsRef.current = { ...rawPrefs };
+        if (Object.keys(rawPrefs).length === 0) {
+          return { ok: true as const, prefs: null, version, rawPrefs };
+        }
+        return {
+          ok: true as const,
+          prefs: { ...DEFAULT_PREFERENCES, ...rawPrefs } as UserPreferences,
+          version,
+          rawPrefs,
+        };
       } catch (error) {
         logger.warn('[UserPreferences] Server fetch failed, using local storage:', error);
-        return null;
+        return { ok: false as const, prefs: null, version: 0, rawPrefs: {} as Record<string, unknown> };
       }
     },
     enabled: !!slug,
@@ -263,11 +291,15 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
       // User logged out, reset sync state
       setHasSyncedFromRemote(false);
       lastSyncedSlugRef.current = null;
+      serverVersionRef.current = null;
+      rawServerPrefsRef.current = {};
       return;
     }
 
     if (lastSyncedSlugRef.current !== slug) {
       setHasSyncedFromRemote(false);
+      serverVersionRef.current = null;
+      rawServerPrefsRef.current = {};
     }
 
     lastSyncedSlugRef.current = slug;
@@ -276,18 +308,104 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
   // Apply remote preferences when fetched for this household (preserving transient activeTab and exchangeRates)
   useEffect(() => {
     if (isFetched && !hasSyncedFromRemote && slug) {
-      if (remotePreferences) {
+      if (remotePreferences?.ok) {
+        serverVersionRef.current = remotePreferences.version;
+        rawServerPrefsRef.current = { ...remotePreferences.rawPrefs };
+      }
+      if (remotePreferences?.prefs) {
         logger.log('[UserPreferences] Syncing preferences from server for household:', slug);
         setLocalPreferences((prev) => ({
           ...DEFAULT_PREFERENCES,
-          ...remotePreferences,
+          ...remotePreferences.prefs,
           activeTab: prev.activeTab,
-          exchangeRates: prev.exchangeRates ?? remotePreferences.exchangeRates,
+          exchangeRates: prev.exchangeRates ?? remotePreferences.prefs?.exchangeRates,
         }));
       }
-      setHasSyncedFromRemote(true);
+      if (remotePreferences?.ok) {
+        setHasSyncedFromRemote(true);
+      }
     }
   }, [isFetched, hasSyncedFromRemote, remotePreferences, setLocalPreferences, slug]);
+
+  const putToServer = useCallback(
+    async (
+      preferences: UserPreferences,
+      options?: { onlyPatch?: Record<string, unknown>; overlayOnConflict?: Record<string, unknown> },
+    ) => {
+      if (!slug) return;
+      const targetSlug = slug;
+      const run = async () => {
+        if (lastSyncedSlugRef.current !== targetSlug) return;
+        try {
+          // Transient UI state, cached rates, and any legacy relay-era keys in localStorage stay off the server.
+          const {
+            activeTab: _activeTab,
+            exchangeRates: _exchangeRates,
+            blossomServers: _b,
+            privateRelays: _p,
+            ...rest
+          } = preferences as UserPreferences & { blossomServers?: unknown; privateRelays?: unknown };
+          const patch = options?.onlyPatch ?? rest;
+          const merged: Record<string, unknown> = {
+            ...rawServerPrefsRef.current,
+            ...patch,
+            activeTab: 'home',
+          };
+          const path = `/api/v1/households/${encodeURIComponent(targetSlug)}/preferences`;
+          try {
+            const res = await api.put<{ status?: string; version?: number }>(path, {
+              preferences: merged,
+              ...(serverVersionRef.current !== null
+                ? { expected_version: serverVersionRef.current }
+                : {}),
+            });
+            if (lastSyncedSlugRef.current === targetSlug) {
+              rawServerPrefsRef.current = merged;
+              if (typeof res?.version === 'number') {
+                serverVersionRef.current = res.version;
+              }
+            }
+          } catch (err) {
+            if (err instanceof ApiError && err.status === 409) {
+              const latest = await api.get<{ preferences: Record<string, unknown>; version: number }>(
+                path,
+              );
+              const latestPrefs =
+                latest.preferences && typeof latest.preferences === 'object'
+                  ? latest.preferences
+                  : {};
+              const latestVersion = typeof latest.version === 'number' ? latest.version : 0;
+              if (lastSyncedSlugRef.current !== targetSlug) return;
+              serverVersionRef.current = latestVersion;
+              rawServerPrefsRef.current = { ...latestPrefs };
+              const retried: Record<string, unknown> = {
+                ...latestPrefs,
+                ...(options?.overlayOnConflict ?? patch),
+                activeTab: 'home',
+              };
+              const retryRes = await api.put<{ status?: string; version?: number }>(path, {
+                preferences: retried,
+                expected_version: latestVersion,
+              });
+              if (lastSyncedSlugRef.current === targetSlug) {
+                rawServerPrefsRef.current = retried;
+                if (typeof retryRes?.version === 'number') {
+                  serverVersionRef.current = retryRes.version;
+                }
+              }
+            } else {
+              throw err;
+            }
+          }
+        } catch (error) {
+          logger.error('Failed to save preferences to the server:', error);
+        }
+      };
+      writeChainRef.current = writeChainRef.current.then(run, run);
+      return writeChainRef.current;
+    },
+    [slug],
+  );
 
   // Save preferences to the server (debounced)
   const saveToServer = useCallback(
@@ -296,22 +414,12 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
       if (saveTimeoutRef.current) {
         clearTimeout(saveTimeoutRef.current);
       }
-      saveTimeoutRef.current = setTimeout(async () => {
-        if (isPublishingRef.current) return;
-        isPublishingRef.current = true;
-        try {
-          // Transient UI state, cached rates, and any legacy relay-era keys in localStorage stay off the server.
-          const { activeTab: _activeTab, exchangeRates: _exchangeRates, blossomServers: _b, privateRelays: _p, ...rest } =
-            preferences as UserPreferences & { blossomServers?: unknown; privateRelays?: unknown };
-          await api.put(`/api/v1/households/${encodeURIComponent(slug)}/preferences`, { preferences: { ...rest, activeTab: 'home' } });
-        } catch (error) {
-          logger.error('Failed to save preferences to the server:', error);
-        } finally {
-          isPublishingRef.current = false;
-        }
+      saveTimeoutRef.current = setTimeout(() => {
+        saveTimeoutRef.current = null;
+        void putToServer(preferences);
       }, 1000);
     },
-    [slug]
+    [slug, putToServer]
   );
 
   // Update preferences (both local and remote)
@@ -319,15 +427,53 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
     (updater: (prev: UserPreferences) => UserPreferences) => {
       setLocalPreferences((prev) => {
         const newPrefs = updater(prev);
+        latestPrefsRef.current = newPrefs;
         // Save to the server when signed in to a household
         if (slug) {
-          saveToServer(newPrefs);
+          void saveToServer(newPrefs);
         }
         return newPrefs;
       });
     },
     [setLocalPreferences, saveToServer, slug]
   );
+
+  const updateOnboarding = useCallback(
+    (patch: Partial<OnboardingState>) => {
+      const hadPendingOtherSave = saveTimeoutRef.current !== null;
+      if (saveTimeoutRef.current) {
+        clearTimeout(saveTimeoutRef.current);
+        saveTimeoutRef.current = null;
+      }
+      const prev = latestPrefsRef.current;
+      const nextOnboarding: OnboardingState = {
+        ...(prev.onboarding ?? { started: false }),
+        ...patch,
+      };
+      const nextPrefs: UserPreferences = {
+        ...prev,
+        onboarding: nextOnboarding,
+      };
+      latestPrefsRef.current = nextPrefs;
+      setLocalPreferences(nextPrefs);
+      if (slug) {
+        void putToServer(
+          nextPrefs,
+          hadPendingOtherSave
+            ? { overlayOnConflict: { onboarding: nextOnboarding } }
+            : { onlyPatch: { onboarding: nextOnboarding }, overlayOnConflict: { onboarding: nextOnboarding } },
+        );
+      }
+    },
+    [setLocalPreferences, putToServer, slug],
+  );
+
+  const reopenGettingStarted = useCallback(() => {
+    updateOnboarding({
+      started: true,
+      dismissed: false,
+    });
+  }, [updateOnboarding]);
 
   // Tab actions
   const addTab = useCallback((tabId: TabId) => {
@@ -796,6 +942,7 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
     hiddenDefaultPetTypes: Array.isArray(localPreferences.hiddenDefaultPetTypes) ? localPreferences.hiddenDefaultPetTypes : [],
     petsViewMode: localPreferences.petsViewMode || 'card',
     projectsViewMode: localPreferences.projectsViewMode || 'card',
+    onboarding: localPreferences.onboarding,
     version: localPreferences.version || 1,
   };
 
@@ -856,6 +1003,9 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
         setExchangeRates,
         setEntryWeightUnit,
         setDisplayWeightUnit,
+        hasSyncedFromRemote,
+        updateOnboarding,
+        reopenGettingStarted,
       }}
     >
       {children}

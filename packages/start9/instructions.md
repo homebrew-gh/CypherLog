@@ -5,12 +5,18 @@ providers, pets and projects) kept on your own StartOS server.
 
 ## First run
 
-1. Before starting the service, run the **Create First Account** action. Choose a username and
-   either your **npub** (to sign in with your Nostr key) or **A password** (the action shows it
-   once). It also creates your first household.
-2. Start the service and open the **Web UI**.
-3. Sign in. With a Nostr key, use a browser extension, a bunker (NIP-46), or Amber on Android.
-4. Invite the rest of your household from the app's account menu.
+See [Get started](https://scrappletown.com/get-started) for the full guide.
+
+1. Before starting CypherLog, run **Create First Account** and choose a username (and a household
+   name). StartOS makes a password and shows both once. Leave the Nostr public key empty unless
+   you already use Nostr.
+2. Save both in your password manager now, in an entry named **CypherLog**. The password is shown
+   only once.
+3. Start CypherLog, open the **Web UI** at an `https://` address, and sign in with the saved
+   username and password.
+4. Make a StartOS backup (**System**, then **Backups**, and choose **Create**).
+5. Optional: invite someone in **Household & Server → Members**. People who already use Nostr can
+   add their key under **Household & Server → Account** after signing in.
 
 ## Addresses
 
@@ -19,16 +25,25 @@ home, the StartTunnel address away from home, Tor. A sign-in is kept per address
 once at each address you use. **Choose Link Address** only picks which address goes into
 invitation and password-reset links.
 
-[Trust this server's root certificate](https://docs.start9.com/user-manual/trust-ca.html) on
+[Trust this server's root certificate](https://docs.start9.com/start-os/trust-ca.html) on
 each computer and phone, so the `https://` address opens without warnings.
 
 ## Android app
 
-At first run the app asks for the server's address. Enter the one that reaches your server from
-wherever the phone is: the StartTunnel address works at home and away; the `.local` address only
-on your home Wi-Fi. Edits made while the phone is away from home are sent when it
-reconnects; if someone changed the same record meanwhile, the app shows both versions and you
-pick.
+First trust the server's certificate on the phone (and turn on WireGuard if you use StartTunnel
+away from home). See [the phone guide](https://scrappletown.com/start9/) for those two steps.
+
+1. Install the **CypherLog** app.
+2. In StartOS, open **CypherLog** and choose **Interfaces**.
+3. Find the `https://` address marked **Private** under your StartTunnel gateway. If you don't use
+   StartTunnel, find the `.local` one.
+4. Click **QR** next to it and scan the code in the app. (This **CypherLog address code** is
+   different from the **WireGuard code** shown in StartTunnel, which is scanned in the WireGuard
+   app.)
+5. Sign in with the username and password you saved.
+
+Edits made while the phone is offline are sent when it reconnects; if someone changed the same
+record meanwhile, the app shows both versions and you pick.
 
 ## With FiatLife
 

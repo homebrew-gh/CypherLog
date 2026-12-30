@@ -85,9 +85,9 @@ function useOfflineStore<T>(read: () => T): T {
 }
 
 export function ServerSync() {
-  const { status, slug } = useServerSession();
+  const { status, slug, pendingAccountSwitch, confirmDropUnsentAndSwitch, cancelAccountSwitch } = useServerSession();
   const qc = useQueryClient();
-  const active = status === 'signed-in' && !!slug;
+  const active = status === 'signed-in' && !!slug && !pendingAccountSwitch;
   const cursor = useRef<{ slug: string; value: string } | null>(null);
   const busy = useRef(false);
 
@@ -144,12 +144,75 @@ export function ServerSync() {
   const list = useOfflineStore(readSlugConflicts);
   const showAndroidReminderSync = isNativeApp() && active;
   const showConflictDialog = active && !!slug && list.length > 0;
-  if (!showAndroidReminderSync && !showConflictDialog) return null;
+  if (!pendingAccountSwitch && !showAndroidReminderSync && !showConflictDialog) return null;
   return (
     <>
+      {pendingAccountSwitch && (
+        <AccountSwitchDialog
+          previousUsername={pendingAccountSwitch.previousUsername}
+          unsentCount={pendingAccountSwitch.unsentCount}
+          onKeep={cancelAccountSwitch}
+          onDrop={confirmDropUnsentAndSwitch}
+        />
+      )}
       {showAndroidReminderSync && <AndroidReminderSync />}
       {showConflictDialog && <ConflictDialog slug={slug} conflict={list[0]} remaining={list.length} />}
     </>
+  );
+}
+
+function AccountSwitchDialog({
+  previousUsername,
+  unsentCount,
+  onKeep,
+  onDrop,
+}: {
+  previousUsername: string | null;
+  unsentCount: number;
+  onKeep: () => Promise<void>;
+  onDrop: () => Promise<void>;
+}) {
+  const [busy, setBusy] = useState<'keep' | 'drop' | null>(null);
+  const who = previousUsername ? `@${previousUsername}` : 'the previous account';
+  return (
+    <Dialog open onOpenChange={() => {}}>
+      <DialogContent
+        className="max-w-md"
+        hideCloseButton
+        onEscapeKeyDown={(e) => e.preventDefault()}
+        onInteractOutside={(e) => e.preventDefault()}
+      >
+        <DialogHeader>
+          <DialogTitle>Unsent changes on this phone</DialogTitle>
+          <DialogDescription>
+            {who} has {unsentCount} unsent change{unsentCount === 1 ? '' : 's'} waiting on this phone.
+            Continuing as a different account drops them.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter className="gap-2 sm:gap-0">
+          <Button
+            variant="outline"
+            disabled={busy !== null}
+            onClick={() => {
+              setBusy('keep');
+              void onKeep().finally(() => setBusy(null));
+            }}
+          >
+            Sign out and keep changes
+          </Button>
+          <Button
+            variant="destructive"
+            disabled={busy !== null}
+            onClick={() => {
+              setBusy('drop');
+              void onDrop().finally(() => setBusy(null));
+            }}
+          >
+            Drop unsent changes and continue
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
